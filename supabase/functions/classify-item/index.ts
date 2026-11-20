@@ -1,7 +1,7 @@
 // Classificeert een geüpload kledingstuk met Claude vision.
 // POST { item_id: string }
 import { betaZodOutputFormat } from "../_shared/deps.ts";
-import { anthropic, assertNotRefused, CLAUDE_MODEL, fallbackOptions } from "../_shared/claude.ts";
+import { anthropic, assertNotRefused, CLAUDE_MODEL, claudeConfigured, fallbackOptions } from "../_shared/claude.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { downloadAsBase64, logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 import { ClassificationSchema } from "../_shared/taxonomy.ts";
@@ -21,6 +21,11 @@ serve(async (req) => {
 
   const { supabase, userId } = await userClient(req);
 
+  // Gratis modus: geen AI-sleutel, de gebruiker vult de kenmerken zelf in.
+  if (!claudeConfigured) {
+    throw new HttpError(503, "Automatisch herkennen staat uit (gratis modus). Vul de kenmerken zelf in.");
+  }
+
   if ((await usageLast24h(supabase, "classify")) >= DAILY_CLASSIFY_LIMIT) {
     throw new HttpError(429, "Daglimiet voor classificeren bereikt");
   }
@@ -37,7 +42,7 @@ serve(async (req) => {
   try {
     const image = await downloadAsBase64(supabase, "wardrobe", item.image_path);
 
-    const message = await anthropic.beta.messages.parse({
+    const message = await anthropic().beta.messages.parse({
       model: CLAUDE_MODEL,
       max_tokens: 4000,
       ...fallbackOptions(),

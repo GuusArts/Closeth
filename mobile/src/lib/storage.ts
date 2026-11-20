@@ -54,16 +54,16 @@ export async function getSignedUrl(bucket: Bucket, path: string): Promise<string
 export function useSignedUrls(bucket: Bucket, paths: (string | null | undefined)[]): Record<string, string> {
   const list = paths.filter((p): p is string => Boolean(p));
   const signature = list.join("|");
-  const [urls, setUrls] = useState<Record<string, string>>(() => collect(bucket, list));
+  // Teller om te her-renderen zodra nieuwe URL's in de (module-)cache staan.
+  const [, setVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     const current = signature ? signature.split("|") : [];
-    setUrls(collect(bucket, current));
     if (current.length === 0) return;
     sign(bucket, current)
       .then(() => {
-        if (!cancelled) setUrls(collect(bucket, current));
+        if (!cancelled) setVersion((v) => v + 1);
       })
       .catch((err) => console.warn("signed urls", err));
     return () => {
@@ -71,7 +71,7 @@ export function useSignedUrls(bucket: Bucket, paths: (string | null | undefined)
     };
   }, [bucket, signature]);
 
-  return urls;
+  return collect(bucket, list);
 }
 
 export function useSignedUrl(bucket: Bucket, path: string | null | undefined): string | undefined {

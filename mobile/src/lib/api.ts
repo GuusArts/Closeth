@@ -103,7 +103,7 @@ export function generateOutfits(params: {
 }
 
 export function tryOn(outfitId: string, photoPath?: string) {
-  return invoke<{ tryon: TryOnResult; result_url?: string; skipped: number }>("try-on", {
+  return invoke<{ tryon: TryOnResult; result_url?: string; skipped: number; note?: string }>("try-on", {
     outfit_id: outfitId,
     ...(photoPath ? { photo_path: photoPath } : {}),
   });
@@ -111,3 +111,13 @@ export function tryOn(outfitId: string, photoPath?: string) {
 
 export const OUTFIT_SELECT =
   "id, name, source, occasion, season, reasoning, is_favorite, created_at, outfit_items ( position, clothing_items ( * ) )";
+
+/** Kiest/maakt een pasfoto, uploadt hem en zet hem als standaard in het profiel. */
+export async function replaceBodyPhoto(userId: string, source: PickSource): Promise<string | undefined> {
+  const uri = await pickImage(source);
+  if (!uri) return undefined;
+  const path = await uploadImage({ uri, bucket: "photos", folder: `${userId}/body`, maxWidth: 1080 });
+  const { error } = await supabase.from("profiles").update({ default_photo_path: path }).eq("id", userId);
+  if (error) throw new AppError(`Opslaan mislukt: ${error.message}`);
+  return path;
+}

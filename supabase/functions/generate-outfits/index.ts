@@ -1,9 +1,11 @@
 // Genereert outfits uit de kledingkast van de gebruiker.
 // POST { occasion?: string, season?: string, weather?: string, count?: number, anchor_item_id?: string }
 import { betaZodOutputFormat, z } from "../_shared/deps.ts";
-import { anthropic, assertNotRefused, CLAUDE_MODEL, fallbackOptions } from "../_shared/claude.ts";
+import { anthropic, assertNotRefused, CLAUDE_MODEL, claudeConfigured, fallbackOptions } from "../_shared/claude.ts";
+import { ruleBasedOutfits, type Suggestion, type WardrobeItem } from "../_shared/rules.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
+import type { SupabaseClient } from "../_shared/deps.ts";
 
 const DAILY_GENERATE_LIMIT = Number(Deno.env.get("DAILY_GENERATE_LIMIT") ?? "30");
 const MAX_ITEMS_IN_PROMPT = 400;
@@ -28,11 +30,7 @@ Regels voor een complete outfit:
 - Houd rekening met seizoen, warmte (1-5), formaliteit en kleurharmonie.
 - Varieer tussen outfits; herhaal niet steeds dezelfde stukken.`;
 
-type Item = {
-  id: string; name: string | null; category: string | null; subcategory: string | null;
-  primary_color: string | null; colors: string[]; pattern: string | null; materials: string[];
-  seasons: string[]; formality: string | null; warmth: number | null; style_tags: string[];
-};
+type Item = WardrobeItem;
 
 function isComplete(categories: string[]): boolean {
   const count = (c: string) => categories.filter((x) => x === c).length;
@@ -71,56 +69,13 @@ serve(async (req) => {
     throw new HttpError(400, "Voeg minstens een bovenstuk en een broek/rok (of een jurk) toe.");
   }
 
-  // Korte referenties i.p.v. UUID's: minder tokens en geen verhaspelde ID's.
-  const refToItem = new Map<string, Item>();
-  const lines = wardrobe.map((item, idx) => {
-    const ref = `i${idx + 1}`;
-    refToItem.set(ref, item);
-    return [
-      ref, item.category, item.subcategory, item.name, `kleur:${item.primary_color ?? "?"}`,
-      item.colors.length ? `kleuren:${item.colors.join("/")}` : "", item.pattern ?? "",
-      item.materials.length ? `materiaal:${item.materials.join("/")}` : "",
-      `seizoen:${item.seasons.join("/") || "?"}`, `formeel:${item.formality ?? "?"}`,
-      `warmte:${item.warmth ?? "?"}`, item.style_tags.length ? `stijl:${item.style_tags.join("/")}` : "",
-    ].filter(Boolean).join(" | ");
-  });
-
-  const anchorRef = anchorId
-    ? [...refToItem.entries()].find(([, it]) => it.id === anchorId)?.[0]
-    : undefined;
-
-  const request = [
-    `Stel ${count} verschillende outfits samen.`,
-    occasion && `Gelegenheid: ${occasion}.`,
-    season && `Seizoen: ${season}.`,
-    weather && `Weer: ${weather}.`,
-    anchorRef && `Elke outfit moet ${anchorRef} bevatten.`,
-  ].filter(Boolean).join("\n");
-
-  const message = await anthropic.beta.messages.parse({
-    model: CLAUDE_MODEL,
-    max_tokens: 8000,
-    ...fallbackOptions(),
-    output_config: { effort: "medium", format: betaZodOutputFormat(OutfitsSchema) },
-    system: [
-      { type: "text", text: SYSTEM },
-      // Kledingkast als apart blok met cache-breakpoint: herhaalde verzoeken van
-      // dezelfde gebruiker lezen dit uit de cache (goedkoper en sneller).
-      { type: "text", text: `Kledingkast:\n${lines.join("\n")}`, cache_control: { type: "ephemeral" } },
-    ],
-    messages: [{ role: "user", content: request }],
-  });
-
-  assertNotRefused(message);
-  const parsed = message.parsed_output;
-  if (!parsed) throw new HttpError(502, "Kon AI-antwoord niet lezen");
-  await logUsage(supabase, userId, "generate", message.usage);
+  const suggestions: Suggestion[] = claudeConfigured
+    ? await claudeOutfits(supabase, userId, wardrobe, { occasion, season, weather, count, anchorId })
+    : ruleBasedOutfits(wardrobe, { occasion, season, weather, count, anchorId });
 
   const saved = [];
-  for (const outfit of parsed.outfits.slice(0, count)) {
-    const chosen = [...new Set(outfit.item_refs)]
-      .map((ref) => refToItem.get(ref.trim()))
-      .filter((x): x is Item => Boolean(x));
+  for (const outfit of suggestions.slice(0, count)) {
+    const chosen = outfit.items;
     if (!isComplete(chosen.map((c) => c.category ?? ""))) continue;
     if (anchorId && !chosen.some((c) => c.id === anchorId)) continue;
 
@@ -149,3 +104,66 @@ serve(async (req) => {
   if (saved.length === 0) throw new HttpError(502, "De AI kwam niet met geldige outfits, probeer het opnieuw.");
   return { outfits: saved };
 });
+
+async function claudeOutfits(
+  supabase: SupabaseClient,
+  userId: string,
+  wardrobe: Item[],
+  opts: { occasion?: string; season?: string; weather?: string; count: number; anchorId?: string },
+): Promise<Suggestion[]> {
+  const { occasion, season, weather, count, anchorId } = opts;
+  // Korte referenties i.p.v. UUID's: minder tokens en geen verhaspelde ID's.
+  const refToItem = new Map<string, Item>();
+  const lines = wardrobe.map((item, idx) => {
+    const ref = `i${idx + 1}`;
+    refToItem.set(ref, item);
+    return [
+      ref, item.category, item.subcategory, item.name, `kleur:${item.primary_color ?? "?"}`,
+      item.colors.length ? `kleuren:${item.colors.join("/")}` : "", item.pattern ?? "",
+      item.materials.length ? `materiaal:${item.materials.join("/")}` : "",
+      `seizoen:${item.seasons.join("/") || "?"}`, `formeel:${item.formality ?? "?"}`,
+      `warmte:${item.warmth ?? "?"}`, item.style_tags.length ? `stijl:${item.style_tags.join("/")}` : "",
+    ].filter(Boolean).join(" | ");
+  });
+
+  const anchorRef = anchorId
+    ? [...refToItem.entries()].find(([, it]) => it.id === anchorId)?.[0]
+    : undefined;
+
+  const request = [
+    `Stel ${count} verschillende outfits samen.`,
+    occasion && `Gelegenheid: ${occasion}.`,
+    season && `Seizoen: ${season}.`,
+    weather && `Weer: ${weather}.`,
+    anchorRef && `Elke outfit moet ${anchorRef} bevatten.`,
+  ].filter(Boolean).join("\n");
+
+  const message = await anthropic().beta.messages.parse({
+    model: CLAUDE_MODEL,
+    max_tokens: 8000,
+    ...fallbackOptions(),
+    output_config: { effort: "medium", format: betaZodOutputFormat(OutfitsSchema) },
+    system: [
+      { type: "text", text: SYSTEM },
+      // Kledingkast als apart blok met cache-breakpoint: herhaalde verzoeken van
+      // dezelfde gebruiker lezen dit uit de cache (goedkoper en sneller).
+      { type: "text", text: `Kledingkast:\n${lines.join("\n")}`, cache_control: { type: "ephemeral" } },
+    ],
+    messages: [{ role: "user", content: request }],
+  });
+
+  assertNotRefused(message);
+  const parsed = message.parsed_output;
+  if (!parsed) throw new HttpError(502, "Kon AI-antwoord niet lezen");
+  await logUsage(supabase, userId, "generate", message.usage);
+
+  return parsed.outfits.map((o) => ({
+    name: o.name,
+    occasion: o.occasion,
+    reasoning: o.reasoning,
+    items: [...new Set(o.item_refs)]
+      .map((ref) => refToItem.get(ref.trim()))
+      .filter((x): x is Item => Boolean(x)),
+  }));
+
+}

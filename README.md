@@ -9,11 +9,27 @@ een foto van jezelf.
 - `supabase/`: databaseschema (met RLS), storage-buckets en edge functions
 - `docs/ARCHITECTUUR.md`: technologiekeuze, kosten en schaalbaarheid
 
+## Gratis gebruiken (persoonlijk)
+
+Closeth draait voor eigen gebruik volledig gratis:
+
+| Onderdeel | Gratis via | Let op |
+|---|---|---|
+| Database, login, opslag, serverfuncties | Supabase Free | 500 MB database, 1 GB foto's (±4.000 kledingstukken). Het project pauzeert na 7 dagen zonder gebruik; hervat het met één klik in het dashboard. |
+| App op je telefoon | Expo Go (App Store / Play Store) | Geen Apple-ontwikkelaarsaccount nodig. |
+| Kenmerken van kleding | Zelf invullen in de app | Automatisch herkennen kan met een Claude-sleutel (zie onder). |
+| Outfits genereren | Ingebouwde regelgenerator | Kijkt naar seizoen, formaliteit, warmte en kleurcombinaties. |
+| Virtueel passen | Publieke IDM-VTON Space op Hugging Face | Alleen bovenstukken en jassen. Kan druk zijn of een dagquotum hebben; een gratis `HF_TOKEN` geeft meer quotum. Licentie alleen voor niet-commercieel gebruik. |
+
+**Optioneel, bijna gratis:** met een `ANTHROPIC_API_KEY` herkent Claude Haiku 5.5 je
+kleding automatisch (rond $0,0005 per stuk, dus 200 stukken ≈ $0,10) en stelt
+AI de outfits samen. Hiervoor moet je wel tegoed kopen bij Anthropic.
+
 ## Snel starten
 
 ### 1. Supabase
 
-Maak een project op [supabase.com](https://supabase.com). Installeer daarna de
+Maak een gratis project op [supabase.com](https://supabase.com). Installeer daarna de
 [Supabase CLI](https://supabase.com/docs/guides/cli).
 
 ```bash
@@ -25,17 +41,17 @@ supabase db push
 ```
 
 ```bash
+supabase functions deploy classify-item generate-outfits try-on
+```
+
+Alleen als je optionele sleutels wilt gebruiken:
+
+```bash
 cp supabase/functions/.env.example supabase/functions/.env
 ```
 
-Vul `ANTHROPIC_API_KEY` en `FAL_KEY` in `supabase/functions/.env` in, en zet ze als secrets:
-
 ```bash
 supabase secrets set --env-file supabase/functions/.env
-```
-
-```bash
-supabase functions deploy classify-item generate-outfits try-on
 ```
 
 ### 2. App
@@ -50,20 +66,18 @@ Vul de project-URL en de anon key in (Supabase → Project Settings → API) en 
 npm install && npx expo start
 ```
 
-Expo Go werkt voor ontwikkelen. Voor store-builds:
+Scan de QR-code met de Expo Go-app op je telefoon.
 
-```bash
-npx eas-cli@latest build --platform all
-```
-
-## AI-configuratie
+## Configuratie (secrets, allemaal optioneel)
 
 | Secret | Standaard | Doel |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | – | Classificatie en outfitgeneratie (Claude) |
-| `FAL_KEY` | – | Virtueel passen (FASHN via fal.ai) |
-| `CLAUDE_MODEL` | `claude-opus-5-5` | Bijv. `claude-haiku-5-5` voor ±40× lagere AI-kosten |
+| `ANTHROPIC_API_KEY` | leeg (gratis modus) | Automatisch herkennen en AI-outfits |
+| `CLAUDE_MODEL` | `claude-haiku-5-5` | Bijv. `claude-opus-5-5` voor de hoogste kwaliteit (duurder) |
+| `TRYON_PROVIDER` | `hf` (gratis) | `fal` voor betaald FASHN, ook broeken, rokken en jurken |
+| `HF_TOKEN` | leeg | Gratis Hugging Face-token voor meer pas-quotum |
+| `FAL_KEY` | leeg | Alleen nodig bij `TRYON_PROVIDER=fal` |
 | `DAILY_CLASSIFY_LIMIT` | `100` | Max. classificaties per gebruiker per 24 uur |
-| `DAILY_GENERATE_LIMIT` | `30` | Max. outfitgeneraties per gebruiker per 24 uur |
+| `DAILY_GENERATE_LIMIT` | `30` | Max. AI-generaties per gebruiker per 24 uur |
 
 Het aantal keer passen per dag staat per gebruiker in `profiles.daily_tryon_limit` (standaard 5).

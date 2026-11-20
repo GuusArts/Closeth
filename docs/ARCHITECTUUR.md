@@ -22,27 +22,40 @@ functions, nooit in de app. Alle database- en storage-toegang loopt via Row
 Level Security: ook de edge functions handelen namens de ingelogde gebruiker,
 dus een gebruiker kan nooit bij andermans kleding of foto's.
 
+## Gratis modus (huidige standaard)
+
+Voor persoonlijk gebruik kost Closeth niets. Zonder `ANTHROPIC_API_KEY` vul je
+de kenmerken van een stuk zelf in en genereert een regelgebaseerde generator
+(`supabase/functions/_shared/rules.ts`) de outfits. Virtueel passen gebruikt
+standaard de publieke IDM-VTON Space op Hugging Face (`TRYON_PROVIDER=hf`).
+
+- Die Space past alleen bovenstukken en jassen.
+- Hij draait op gedeelde gratis GPU's, dus soms is het wachten of is je dagquotum op.
+- De licentie (CC BY-NC-SA) staat geen commercieel gebruik toe.
+
+Ga je de app ooit aanbieden aan anderen, schakel dan over op `TRYON_PROVIDER=fal`.
+
 ## Keuzes en waarom
 
 | Laag | Keuze | Waarom | Alternatieven |
 |---|---|---|---|
 | Frontend | **React Native + Expo (SDK 58), Expo Router** | Eén TypeScript-codebase voor iOS en Android (en web). Builds in de cloud via EAS, dus geen Mac nodig voor iOS-builds. Updates zonder nieuwe store-review via `eas update`. | Flutter (andere taal), native Swift/Kotlin (twee codebases) |
 | Backend | **Supabase** (Postgres, Auth, Storage, Edge Functions) | Geen kosten per lees/schrijf-actie, zoals bij Firebase. Gratis tier om te starten, Pro $25/mnd inclusief 100k MAU. Gewone Postgres: geen lock-in, later zelf te hosten. | Firebase (wordt duur bij veel reads), Convex, eigen server op Fly/Render |
-| Classificatie + outfits | **Claude (Anthropic API)** met structured outputs | Herkent foto's goed (kleur, materiaal, patroon). Structured outputs geven gegarandeerd geldige JSON. Outfitgeneratie redeneert over seizoen, formaliteit en kleurharmonie. | OpenAI/Gemini vision, eigen CLIP-model (goedkoper per stuk, maar veel ontwikkelwerk) |
-| Virtueel passen | **FASHN v1.6 via fal.ai** (pay-per-use) | Commercieel bruikbaar, goede kwaliteit, geen eigen GPU nodig. | Replicate IDM-VTON (~$0,02, maar licentie **CC BY-NC-SA: niet commercieel**), Google Virtual Try-On op fal, Kling Kolors (~$0,07) |
+| Classificatie + outfits | **Claude (Anthropic API)**, optioneel; standaard Haiku 5.5, met structured outputs | Herkent foto's goed (kleur, materiaal, patroon). Structured outputs geven gegarandeerd geldige JSON. Outfitgeneratie redeneert over seizoen, formaliteit en kleurharmonie. | OpenAI/Gemini vision, eigen CLIP-model (goedkoper per stuk, maar veel ontwikkelwerk) |
+| Virtueel passen | **Gratis: IDM-VTON Space (Hugging Face)**. Betaald: **FASHN v1.6 via fal.ai** | Gratis variant voor persoonlijk gebruik. FASHN is commercieel bruikbaar, past ook onderstukken en jurken, en heeft geen eigen GPU nodig. | Replicate IDM-VTON (~$0,02), Google Virtual Try-On op fal, Kling Kolors (~$0,07) |
 
 ## Kosten per gebruiker (indicatie)
 
 Aannames: foto's worden op het toestel verkleind tot ~1024 px (±1.900
 beeld-tokens). Kast van 100 stukken. Prijzen november 2026.
 
-| Actie | Claude Opus 5.5 (standaard) | Claude Haiku 5.5 (instelbaar) |
+| Actie | Claude Opus 5.5 (instelbaar) | Claude Haiku 5.5 (standaard) |
 |---|---|---|
 | Kledingstuk classificeren (eenmalig per stuk) | ≈ $0,02 | ≈ $0,0005 |
 | 3 outfits genereren | ≈ $0,05–0,08 | ≈ $0,002 |
-| Virtueel passen (per kledingstuk-laag) | $0,075 (fal FASHN) | $0,075 |
+| Virtueel passen (per kledingstuk-laag) | gratis (HF Space) of $0,075 (fal FASHN) | idem |
 
-**Virtueel passen is verreweg de grootste kostenpost.** Een outfit met
+**Bij de betaalde fal-provider is virtueel passen verreweg de grootste kostenpost.** Een outfit met
 onderstuk, bovenstuk en jas betekent 3 renders, dus ≈ $0,23. Daarom:
 
 - staat er een daglimiet in de database (`profiles.daily_tryon_limit`, standaard 5);
@@ -50,9 +63,8 @@ onderstuk, bovenstuk en jas betekent 3 renders, dus ≈ $0,23. Daarom:
 - wordt elk resultaat opgeslagen, zodat dezelfde outfit niet opnieuw betaald hoeft te worden.
 
 **Model wisselen:** het Claude-model is in te stellen met de secret
-`CLAUDE_MODEL`. Standaard staat Opus 5.5 (beste kwaliteit). Met
-`claude-haiku-5-5` zijn de AI-kosten ruwweg 40× lager. Of de kwaliteit dan nog
-goed genoeg is, test je het best op een set echte foto's.
+`CLAUDE_MODEL`. Standaard staat Haiku 5.5 (goedkoopst). Met `claude-opus-5-5`
+krijg je de hoogste kwaliteit, maar zijn de AI-kosten ruwweg 40× hoger.
 
 ### Infrastructuur
 

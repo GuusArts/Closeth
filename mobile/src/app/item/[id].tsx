@@ -1,5 +1,5 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
@@ -27,15 +27,12 @@ export default function ItemDetail() {
   const [fields, setFields] = useState<ItemFields | null>(null);
   const [busy, setBusy] = useState<null | "save" | "classify" | "delete">(null);
 
-  useEffect(() => {
-    if (item) setFields(fieldsFrom(item));
-  }, [item]);
-
   if (loading && !item) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.accent} />;
-  if (!item || !fields) return <Text style={[type.body, { padding: space.xl }]}>Kledingstuk niet gevonden.</Text>;
+  if (!item) return <Text style={[type.body, { padding: space.xl }]}>Kledingstuk niet gevonden.</Text>;
 
   async function save() {
     setBusy("save");
+    if (!fields) return;
     const { error } = await supabase.from("clothing_items").update(fields).eq("id", id);
     setBusy(null);
     if (error) return Alert.alert("Opslaan mislukt", error.message);
@@ -81,7 +78,13 @@ export default function ItemDetail() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable accessibilityRole="button" onPress={() => (editing ? save() : setEditing(true))} hitSlop={10}>
+            <Pressable accessibilityRole="button" onPress={() => {
+                if (editing) save();
+                else {
+                  setFields(fieldsFrom(item));
+                  setEditing(true);
+                }
+              }} hitSlop={10}>
               <Text style={styles.headerAction}>{editing ? "Gereed" : "Bewerk"}</Text>
             </Pressable>
           ),
@@ -89,7 +92,7 @@ export default function ItemDetail() {
       />
       <ItemImage path={item.image_path} style={styles.image} accessibilityLabel={item.name ?? "Kledingstuk"} />
 
-      {editing ? (
+      {editing && fields ? (
         <View style={{ marginTop: space.xl }}>
           <ItemEditor value={fields} onChange={setFields} />
           <Button label="Opslaan" onPress={save} loading={busy === "save"} size="lg" style={{ marginTop: space.xl }} />

@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { OUTFIT_SELECT } from "./api";
 import { supabase } from "./supabase";
 import type { ClothingItem, Outfit, Profile, TryOnResult } from "./types";
@@ -12,12 +12,14 @@ interface QueryState<T> {
 }
 
 /** Laadt data bij focus van het scherm (bv. terugkomen na toevoegen). */
-function useFocusQuery<T>(initial: T, fetcher: () => Promise<T>, deps: unknown[] = []): QueryState<T> {
+function useFocusQuery<T>(initial: T, fetcher: () => Promise<T>, key = ""): QueryState<T> {
   const [data, setData] = useState<T>(initial);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const fetcherRef = useRef(fetcher);
-  fetcherRef.current = fetcher;
+  useEffect(() => {
+    fetcherRef.current = fetcher;
+  });
 
   const reload = useCallback(async () => {
     try {
@@ -28,8 +30,9 @@ function useFocusQuery<T>(initial: T, fetcher: () => Promise<T>, deps: unknown[]
     } finally {
       setLoading(false);
     }
+    // key verandert als de query andere parameters krijgt (bv. een ander id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [key]);
 
   useFocusEffect(
     useCallback(() => {
@@ -60,7 +63,7 @@ export function useItem(id: string) {
       if (error) throw error;
       return data as ClothingItem | null;
     },
-    [id],
+    id,
   );
 }
 
@@ -83,7 +86,7 @@ export function useOutfit(id: string) {
       if (error) throw error;
       return data as unknown as Outfit | null;
     },
-    [id],
+    id,
   );
 }
 

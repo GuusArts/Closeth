@@ -1,19 +1,29 @@
 import { Anthropic } from "./deps.ts";
 import { HttpError } from "./http.ts";
 
-export const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
+const API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
+
+/** Zonder API-sleutel draait de app in gratis modus (handmatig + regels). */
+export const claudeConfigured = Boolean(API_KEY);
+
+let client: Anthropic | undefined;
+export function anthropic(): Anthropic {
+  if (!API_KEY) throw new HttpError(503, "AI is niet geconfigureerd (ANTHROPIC_API_KEY ontbreekt)");
+  client ??= new Anthropic({ apiKey: API_KEY });
+  return client;
+}
 
 /**
- * Model is instelbaar via de secret CLAUDE_MODEL. Standaard Claude Opus 5.5
- * (beste kwaliteit). Voor lagere kosten kun je bijvoorbeeld
- * `claude-haiku-5-5` instellen; zie docs/ARCHITECTUUR.md voor de afweging.
+ * Model is instelbaar via de secret CLAUDE_MODEL. Standaard Claude Haiku 5.5:
+ * het goedkoopste model (fracties van een cent per kledingstuk), ruim genoeg
+ * voor persoonlijk gebruik. Voor de hoogste kwaliteit: `claude-opus-5-5`.
  */
-export const CLAUDE_MODEL = Deno.env.get("CLAUDE_MODEL") ?? "claude-opus-5-5";
+export const CLAUDE_MODEL = Deno.env.get("CLAUDE_MODEL") ?? "claude-haiku-5-5";
 
 /**
- * Gemeenschappelijke request-opties. Bij een veiligheidsweigering laat de API
- * het verzoek automatisch opnieuw draaien op een geschikt terugvalmodel
- * (server-side fallbacks). Alleen geldig voor modellen die dit ondersteunen.
+ * Bij een veiligheidsweigering laat de API het verzoek automatisch opnieuw
+ * draaien op een geschikt terugvalmodel (server-side fallbacks). Alleen voor
+ * modellen die dit ondersteunen; Haiku heeft geen server-side fallback.
  */
 export function fallbackOptions() {
   const supported = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"];
