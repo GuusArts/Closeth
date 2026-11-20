@@ -45,10 +45,10 @@ Koppelen aan je project (de project-ref staat in de URL van je dashboard: `supab
 npx supabase link --project-ref <project-ref>
 ```
 
-Database en opslag aanmaken:
+Database en opslag aanmaken in je online project (zonder `--remote` probeert de CLI een lokale database met Docker):
 
 ```bash
-npx supabase db push
+npx supabase db push --remote
 ```
 
 Serverfuncties uploaden (zonder Docker):
