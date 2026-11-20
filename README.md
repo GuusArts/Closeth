@@ -9,6 +9,25 @@ een foto van jezelf.
 - `supabase/`: databaseschema (met RLS), storage-buckets en edge functions
 - `docs/ARCHITECTUUR.md`: technologiekeuze, kosten en schaalbaarheid
 
+## Snelste manier (Windows): één bestand
+
+1. Download deze repository: op GitHub **Code → Download ZIP** (branch `claude/focused-allen-d7w19i`), en pak hem uit.
+2. Dubbelklik op **`setup.cmd`**.
+
+Het script regelt alles en herstelt zelf de bekende problemen:
+
+- Het installeert Node.js als dat nodig is.
+- Het logt je in bij Supabase en kiest of maakt je project.
+- Het maakt de database en de opslag aan, en controleert of dat echt gelukt is.
+- Het uploadt de serverfuncties, schrijft de app-configuratie en installeert alles.
+- Daarna start het de app; scan de QR-code met **Expo Go** op je telefoon.
+
+Het vraagt alleen om je Supabase-login (in de browser) en je databasewachtwoord.
+Gaat er iets mis dat het niet zelf kan oplossen, dan staat alles in `setup-log.txt`.
+
+Opties: `setup.cmd -Tunnel` als je telefoon de computer niet kan bereiken,
+`setup.cmd -NoStart` om alleen in te stellen.
+
 ## Gratis gebruiken (persoonlijk)
 
 Closeth draait voor eigen gebruik volledig gratis:

@@ -1,12 +1,13 @@
 -- Closeth: initieel schema
 -- Alle tabellen zijn per gebruiker afgeschermd met Row Level Security (RLS).
+-- Herhaalbaar: veilig om opnieuw uit te voeren na een half gelukte poging.
 
 create extension if not exists "pgcrypto";
 
 -- ---------------------------------------------------------------------------
 -- Profielen
 -- ---------------------------------------------------------------------------
-create table public.profiles (
+create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   display_name text,
   -- pad in de 'photos' bucket van de standaard pasfoto (lichaamsfoto)
@@ -23,6 +24,7 @@ begin
   return new;
 end $$;
 
+drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
@@ -30,12 +32,17 @@ create trigger on_auth_user_created
 -- ---------------------------------------------------------------------------
 -- Kledingstukken
 -- ---------------------------------------------------------------------------
-create type public.clothing_category as enum
-  ('top', 'bottom', 'dress', 'outerwear', 'shoes', 'accessory');
+do $$ begin
+  create type public.clothing_category as enum ('top', 'bottom', 'dress', 'outerwear', 'shoes', 'accessory');
+exception when duplicate_object then null;
+end $$;
 
-create type public.ai_status as enum ('pending', 'processing', 'done', 'failed');
+do $$ begin
+  create type public.ai_status as enum ('pending', 'processing', 'done', 'failed');
+exception when duplicate_object then null;
+end $$;
 
-create table public.clothing_items (
+create table if not exists public.clothing_items (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   image_path text not null,               -- pad in de 'wardrobe' bucket
@@ -59,16 +66,19 @@ create table public.clothing_items (
   updated_at timestamptz not null default now()
 );
 
-create index clothing_items_user_idx on public.clothing_items (user_id, created_at desc);
-create index clothing_items_category_idx on public.clothing_items (user_id, category);
-create index clothing_items_seasons_idx on public.clothing_items using gin (seasons);
+create index if not exists clothing_items_user_idx on public.clothing_items (user_id, created_at desc);
+create index if not exists clothing_items_category_idx on public.clothing_items (user_id, category);
+create index if not exists clothing_items_seasons_idx on public.clothing_items using gin (seasons);
 
 -- ---------------------------------------------------------------------------
 -- Outfits
 -- ---------------------------------------------------------------------------
-create type public.outfit_source as enum ('manual', 'ai');
+do $$ begin
+  create type public.outfit_source as enum ('manual', 'ai');
+exception when duplicate_object then null;
+end $$;
 
-create table public.outfits (
+create table if not exists public.outfits (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   name text not null,
@@ -80,9 +90,9 @@ create table public.outfits (
   created_at timestamptz not null default now()
 );
 
-create index outfits_user_idx on public.outfits (user_id, created_at desc);
+create index if not exists outfits_user_idx on public.outfits (user_id, created_at desc);
 
-create table public.outfit_items (
+create table if not exists public.outfit_items (
   outfit_id uuid not null references public.outfits (id) on delete cascade,
   item_id uuid not null references public.clothing_items (id) on delete cascade,
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
@@ -93,7 +103,7 @@ create table public.outfit_items (
 -- ---------------------------------------------------------------------------
 -- Virtueel passen
 -- ---------------------------------------------------------------------------
-create table public.tryon_results (
+create table if not exists public.tryon_results (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   outfit_id uuid references public.outfits (id) on delete set null,
@@ -105,11 +115,11 @@ create table public.tryon_results (
   created_at timestamptz not null default now()
 );
 
-create index tryon_results_user_idx on public.tryon_results (user_id, created_at desc);
+create index if not exists tryon_results_user_idx on public.tryon_results (user_id, created_at desc);
 
 -- Gebruikslog voor AI-kosten en rate limiting. Alleen insert/select, nooit
 -- update/delete door de gebruiker, zodat limieten niet te omzeilen zijn.
-create table public.ai_usage (
+create table if not exists public.ai_usage (
   id bigint generated always as identity primary key,
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   kind text not null check (kind in ('classify', 'generate', 'tryon')),
@@ -118,14 +128,16 @@ create table public.ai_usage (
   created_at timestamptz not null default now()
 );
 
-create index ai_usage_user_kind_idx on public.ai_usage (user_id, kind, created_at desc);
+create index if not exists ai_usage_user_kind_idx on public.ai_usage (user_id, kind, created_at desc);
 
 -- updated_at bijhouden
 create or replace function public.touch_updated_at()
 returns trigger language plpgsql as $$
 begin new.updated_at = now(); return new; end $$;
 
-create trigger clothing_items_touch before update on public.clothing_items
+drop trigger if exists clothing_items_touch on public.clothing_items;
+create trigger clothing_items_touch
+  before update on public.clothing_items
   for each row execute function public.touch_updated_at();
 
 -- ---------------------------------------------------------------------------
@@ -138,15 +150,19 @@ alter table public.outfit_items enable row level security;
 alter table public.tryon_results enable row level security;
 alter table public.ai_usage enable row level security;
 
+drop policy if exists "own profile" on public.profiles;
 create policy "own profile" on public.profiles
   for all using (id = auth.uid()) with check (id = auth.uid());
 
+drop policy if exists "own items" on public.clothing_items;
 create policy "own items" on public.clothing_items
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+drop policy if exists "own outfits" on public.outfits;
 create policy "own outfits" on public.outfits
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+drop policy if exists "own outfit items" on public.outfit_items;
 create policy "own outfit items" on public.outfit_items
   for all using (user_id = auth.uid())
   with check (
@@ -155,11 +171,14 @@ create policy "own outfit items" on public.outfit_items
     and exists (select 1 from public.clothing_items c where c.id = item_id and c.user_id = auth.uid())
   );
 
+drop policy if exists "own tryons" on public.tryon_results;
 create policy "own tryons" on public.tryon_results
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+drop policy if exists "read own usage" on public.ai_usage;
 create policy "read own usage" on public.ai_usage
   for select using (user_id = auth.uid());
+drop policy if exists "insert own usage" on public.ai_usage;
 create policy "insert own usage" on public.ai_usage
   for insert with check (user_id = auth.uid());
 
@@ -172,11 +191,15 @@ values
   ('photos',   'photos',   false, 10485760, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do nothing;
 
+drop policy if exists "own files read" on storage.objects;
 create policy "own files read" on storage.objects for select
   using (bucket_id in ('wardrobe', 'photos') and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "own files insert" on storage.objects;
 create policy "own files insert" on storage.objects for insert
   with check (bucket_id in ('wardrobe', 'photos') and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "own files update" on storage.objects;
 create policy "own files update" on storage.objects for update
   using (bucket_id in ('wardrobe', 'photos') and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "own files delete" on storage.objects;
 create policy "own files delete" on storage.objects for delete
   using (bucket_id in ('wardrobe', 'photos') and (storage.foldername(name))[1] = auth.uid()::text);
