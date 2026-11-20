@@ -1,0 +1,34 @@
+# Minimale lokale configuratie. Volledige opties: `supabase init` genereert een
+# uitgebreide config; deze waarden zijn wat Closeth nodig heeft.
+project_id = "closeth"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage"]
+
+[db]
+port = 54322
+major_version = 17
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[auth]
+enabled = true
+site_url = "closeth://"
+additional_redirect_urls = ["closeth://**", "exp://**"]
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+[functions.classify-item]
+verify_jwt = true
+
+[functions.generate-outfits]
+verify_jwt = true
+
+[functions.try-on]
+verify_jwt = true

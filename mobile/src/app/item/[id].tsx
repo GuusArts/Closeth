@@ -1,0 +1,193 @@
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Button } from "@/components/Button";
+import { Chip } from "@/components/Chip";
+import { ChipRow } from "@/components/ChipRow";
+import { ItemEditor, WarmthPicker, fieldsFrom, type ItemFields } from "@/components/ItemEditor";
+import { ItemImage } from "@/components/ItemImage";
+import { Screen } from "@/components/Screen";
+import { StatusBadge } from "@/components/StatusBadge";
+import { classifyItem, errorMessage } from "@/lib/api";
+import { useItem } from "@/lib/data";
+import { forgetSignedUrl } from "@/lib/storage";
+import { supabase } from "@/lib/supabase";
+import {
+  CATEGORY_SINGULAR,
+  FORMALITY_LABELS,
+  PATTERN_LABELS,
+  SEASON_LABELS,
+} from "@/lib/taxonomy";
+import { colors, fonts, radius, space, type } from "@/lib/theme";
+
+export default function ItemDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data: item, loading, reload } = useItem(id);
+  const [editing, setEditing] = useState(false);
+  const [fields, setFields] = useState<ItemFields | null>(null);
+  const [busy, setBusy] = useState<null | "save" | "classify" | "delete">(null);
+
+  useEffect(() => {
+    if (item) setFields(fieldsFrom(item));
+  }, [item]);
+
+  if (loading && !item) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.accent} />;
+  if (!item || !fields) return <Text style={[type.body, { padding: space.xl }]}>Kledingstuk niet gevonden.</Text>;
+
+  async function save() {
+    setBusy("save");
+    const { error } = await supabase.from("clothing_items").update(fields).eq("id", id);
+    setBusy(null);
+    if (error) return Alert.alert("Opslaan mislukt", error.message);
+    setEditing(false);
+    reload();
+  }
+
+  async function reclassify() {
+    setBusy("classify");
+    try {
+      await classifyItem(id);
+    } catch (err) {
+      Alert.alert("Analyseren mislukt", errorMessage(err));
+    }
+    setBusy(null);
+    reload();
+  }
+
+  function confirmDelete() {
+    Alert.alert("Verwijderen?", "Dit kledingstuk verdwijnt ook uit je outfits.", [
+      { text: "Annuleren", style: "cancel" },
+      {
+        text: "Verwijderen",
+        style: "destructive",
+        onPress: async () => {
+          if (!item) return;
+          setBusy("delete");
+          const { error } = await supabase.from("clothing_items").delete().eq("id", id);
+          if (error) {
+            setBusy(null);
+            return Alert.alert("Verwijderen mislukt", error.message);
+          }
+          await supabase.storage.from("wardrobe").remove([item.image_path]);
+          forgetSignedUrl("wardrobe", item.image_path);
+          router.back();
+        },
+      },
+    ]);
+  }
+
+  return (
+    <Screen edges={["bottom"]}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable accessibilityRole="button" onPress={() => (editing ? save() : setEditing(true))} hitSlop={10}>
+              <Text style={styles.headerAction}>{editing ? "Gereed" : "Bewerk"}</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      <ItemImage path={item.image_path} style={styles.image} accessibilityLabel={item.name ?? "Kledingstuk"} />
+
+      {editing ? (
+        <View style={{ marginTop: space.xl }}>
+          <ItemEditor value={fields} onChange={setFields} />
+          <Button label="Opslaan" onPress={save} loading={busy === "save"} size="lg" style={{ marginTop: space.xl }} />
+        </View>
+      ) : (
+        <>
+          <View style={styles.titleBlock}>
+            <Text style={type.title}>{item.name ?? "Kledingstuk"}</Text>
+            <StatusBadge status={item.ai_status} />
+          </View>
+          {item.ai_status === "failed" && item.ai_error && (
+            <Text style={[type.small, { color: colors.danger }]}>{item.ai_error}</Text>
+          )}
+
+          <View style={styles.card}>
+            <Row label="Categorie" value={item.category ? CATEGORY_SINGULAR[item.category] : undefined} />
+            <Row label="Type" value={item.subcategory ?? undefined} />
+            <Row label="Formaliteit" value={item.formality ? FORMALITY_LABELS[item.formality] : undefined} />
+            <Row label="Patroon" value={item.pattern ? PATTERN_LABELS[item.pattern] ?? item.pattern : undefined} />
+            <Row label="Merk" value={item.brand ?? undefined} />
+            <View style={styles.row}>
+              <Text style={type.small}>Warmte</Text>
+              <WarmthPicker value={item.warmth} />
+            </View>
+          </View>
+
+          <TagBlock title="Seizoen" values={item.seasons.map((s) => SEASON_LABELS[s])} />
+          <TagBlock title="Materiaal" values={item.materials} />
+          <TagBlock title="Kleuren" values={item.colors} />
+          {item.style_tags.length > 0 && <TagBlock title="Stijl" values={item.style_tags} />}
+
+          <View style={styles.actions}>
+            <Button
+              label="Genereer outfits met dit stuk"
+              icon="zap"
+              size="lg"
+              onPress={() => router.push({ pathname: "/outfit/generate", params: { anchor: id } })}
+            />
+            <Button
+              label="Opnieuw analyseren"
+              icon="refresh-cw"
+              variant="secondary"
+              onPress={reclassify}
+              loading={busy === "classify"}
+            />
+            <Button label="Verwijderen" icon="trash-2" variant="danger" onPress={confirmDelete} loading={busy === "delete"} />
+          </View>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function Row({ label, value }: { label: string; value?: string }) {
+  return (
+    <View style={styles.row}>
+      <Text style={type.small}>{label}</Text>
+      <Text style={type.bodyMedium}>{value ?? "—"}</Text>
+    </View>
+  );
+}
+
+function TagBlock({ title, values }: { title: string; values: string[] }) {
+  return (
+    <View style={{ gap: space.sm, marginTop: space.lg }}>
+      <Text style={type.label}>{title}</Text>
+      {values.length ? (
+        <ChipRow wrap>
+          {values.map((v) => (
+            <Chip key={v} label={v} />
+          ))}
+        </ChipRow>
+      ) : (
+        <Text style={type.small}>—</Text>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  image: { width: "100%", aspectRatio: 3 / 4, borderRadius: radius.card, marginTop: space.sm },
+  titleBlock: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", marginTop: space.xl, marginBottom: space.sm },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: space.lg,
+    marginTop: space.md,
+  },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    minHeight: 48,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  actions: { gap: space.md, marginTop: space.xxl },
+  headerAction: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.accent },
+});

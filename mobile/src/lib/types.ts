@@ -1,0 +1,68 @@
+import type { Category, Formality, Season } from "./taxonomy";
+
+export type AiStatus = "pending" | "processing" | "done" | "failed";
+
+export interface ClothingItem {
+  id: string;
+  user_id: string;
+  image_path: string;
+  name: string | null;
+  category: Category | null;
+  subcategory: string | null;
+  colors: string[];
+  primary_color: string | null;
+  pattern: string | null;
+  materials: string[];
+  seasons: Season[];
+  formality: Formality | null;
+  warmth: number | null;
+  style_tags: string[];
+  brand: string | null;
+  notes: string | null;
+  ai_status: AiStatus;
+  ai_error: string | null;
+  times_worn: number;
+  created_at: string;
+}
+
+export interface OutfitItemLink {
+  position: number;
+  clothing_items: ClothingItem | null;
+}
+
+export interface Outfit {
+  id: string;
+  name: string;
+  source: "manual" | "ai";
+  occasion: string | null;
+  season: string | null;
+  reasoning: string | null;
+  is_favorite: boolean;
+  created_at: string;
+  outfit_items?: OutfitItemLink[];
+}
+
+export interface TryOnResult {
+  id: string;
+  outfit_id: string | null;
+  photo_path: string;
+  result_path: string | null;
+  status: AiStatus;
+  error: string | null;
+  created_at: string;
+}
+
+export interface Profile {
+  id: string;
+  display_name: string | null;
+  default_photo_path: string | null;
+  daily_tryon_limit: number;
+}
+
+/** Items van een outfit, gesorteerd op positie. */
+export function outfitItems(outfit: Outfit): ClothingItem[] {
+  return [...(outfit.outfit_items ?? [])]
+    .sort((a, b) => a.position - b.position)
+    .map((l) => l.clothing_items)
+    .filter((x): x is ClothingItem => Boolean(x));
+}

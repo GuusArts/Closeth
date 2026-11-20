@@ -1,0 +1,80 @@
+# Closeth – architectuur en technologiekeuze
+
+Doel: een mobiele AI-kledingkast die **goedkoop start** (≈ €0 tot de eerste
+gebruikers) en **zonder herbouw doorschaalt** naar tienduizenden gebruikers.
+
+## Overzicht
+
+```
+┌──────────────────────────┐        ┌──────────────────────────────────────┐
+│  Mobiele app (Expo / RN) │        │              Supabase                │
+│  iOS · Android · (web)   │──JWT──▶│  Auth  ·  Postgres + RLS  ·  Storage │
+│                          │        │                                      │
+│  - foto's verkleinen op  │        │  Edge Functions (Deno)               │
+│    het toestel (≤1080px) │──────▶ │   classify-item   ──▶ Claude (vision)│
+│  - uploaden naar Storage │        │   generate-outfits ─▶ Claude         │
+│                          │        │   try-on          ──▶ fal.ai FASHN   │
+└──────────────────────────┘        └──────────────────────────────────────┘
+```
+
+API-sleutels (Anthropic, fal.ai) staan **alleen** als secrets in de edge
+functions, nooit in de app. Alle database- en storage-toegang loopt via Row
+Level Security: ook de edge functions handelen namens de ingelogde gebruiker,
+dus een gebruiker kan nooit bij andermans kleding of foto's.
+
+## Keuzes en waarom
+
+| Laag | Keuze | Waarom | Alternatieven |
+|---|---|---|---|
+| Frontend | **React Native + Expo (SDK 58), Expo Router** | Eén TypeScript-codebase voor iOS en Android (en web). Builds in de cloud via EAS, dus geen Mac nodig voor iOS-builds. Updates zonder nieuwe store-review via `eas update`. | Flutter (andere taal), native Swift/Kotlin (twee codebases) |
+| Backend | **Supabase** (Postgres, Auth, Storage, Edge Functions) | Geen kosten per lees/schrijf-actie, zoals bij Firebase. Gratis tier om te starten, Pro $25/mnd inclusief 100k MAU. Gewone Postgres: geen lock-in, later zelf te hosten. | Firebase (wordt duur bij veel reads), Convex, eigen server op Fly/Render |
+| Classificatie + outfits | **Claude (Anthropic API)** met structured outputs | Herkent foto's goed (kleur, materiaal, patroon). Structured outputs geven gegarandeerd geldige JSON. Outfitgeneratie redeneert over seizoen, formaliteit en kleurharmonie. | OpenAI/Gemini vision, eigen CLIP-model (goedkoper per stuk, maar veel ontwikkelwerk) |
+| Virtueel passen | **FASHN v1.6 via fal.ai** (pay-per-use) | Commercieel bruikbaar, goede kwaliteit, geen eigen GPU nodig. | Replicate IDM-VTON (~$0,02, maar licentie **CC BY-NC-SA: niet commercieel**), Google Virtual Try-On op fal, Kling Kolors (~$0,07) |
+
+## Kosten per gebruiker (indicatie)
+
+Aannames: foto's worden op het toestel verkleind tot ~1024 px (±1.900
+beeld-tokens). Kast van 100 stukken. Prijzen november 2026.
+
+| Actie | Claude Opus 5.5 (standaard) | Claude Haiku 5.5 (instelbaar) |
+|---|---|---|
+| Kledingstuk classificeren (eenmalig per stuk) | ≈ $0,02 | ≈ $0,0005 |
+| 3 outfits genereren | ≈ $0,05–0,08 | ≈ $0,002 |
+| Virtueel passen (per kledingstuk-laag) | $0,075 (fal FASHN) | $0,075 |
+
+**Virtueel passen is verreweg de grootste kostenpost.** Een outfit met
+onderstuk, bovenstuk en jas betekent 3 renders, dus ≈ $0,23. Daarom:
+
+- staat er een daglimiet in de database (`profiles.daily_tryon_limit`, standaard 5);
+- worden schoenen en accessoires niet gerenderd;
+- wordt elk resultaat opgeslagen, zodat dezelfde outfit niet opnieuw betaald hoeft te worden.
+
+**Model wisselen:** het Claude-model is in te stellen met de secret
+`CLAUDE_MODEL`. Standaard staat Opus 5.5 (beste kwaliteit). Met
+`claude-haiku-5-5` zijn de AI-kosten ruwweg 40× lager. Of de kwaliteit dan nog
+goed genoeg is, test je het best op een set echte foto's.
+
+### Infrastructuur
+
+| Fase | Supabase | Overig |
+|---|---|---|
+| Ontwikkelen / beta | Free: 500 MB DB, 1 GB storage, 50k MAU (project pauzeert na 1 week inactiviteit) | Expo/EAS free tier |
+| Lancering | Pro $25/mnd: 8 GB DB, 100 GB storage, 250 GB egress, 100k MAU | Apple Developer $99/jaar, Google Play $25 eenmalig |
+| Groei | + storage $0,021/GB, egress $0,09/GB boven de bundel | EAS Production indien veel builds |
+
+Opslag: ±250 KB per kledingstukfoto, dus 100 stukken is ±25 MB per
+gebruiker. 100 GB is genoeg voor ±4.000 gebruikers met een volle kast.
+
+## Schaalbaarheid
+
+- **Database:** indexes op `(user_id, created_at)`, `category` en GIN op `seasons`. RLS-policies filteren op `user_id`. Supabase-compute is op te schalen zonder codewijziging.
+- **Edge Functions:** stateless en horizontaal geschaald door Supabase. Lange try-on-calls (20–60 s) blijven binnen de limiet van 150 s (Free) of 400 s (Pro).
+- **AI-kosten onder controle:** rate limits per gebruiker via `ai_usage` (alleen insert/select voor de gebruiker, dus niet te omzeilen). De kast staat als prompt-cache-blok in het verzoek, zodat herhaalde generaties goedkoper zijn. Classificatie draait op `effort: low`.
+- **Later uit te breiden:** try-on asynchroon maken met de fal-queue en een webhook (de gebruiker hoeft niet te wachten), embeddings voor "vergelijkbare stukken", weer-API voor automatische outfitsuggesties, en een betaald abonnement met hogere try-on-limieten (bijv. RevenueCat).
+
+## Bronnen
+
+- Supabase-prijzen: https://supabase.com/pricing
+- Supabase vs Firebase (kosten bij schaal): https://www.getmonetizely.com/articles/supabase-vs-firebase-which-baas-pricing-model-actually-saves-you-money-2cc4f
+- Try-on-API's vergeleken: https://fal.ai/learn/tools/best-virtual-try-on-apis-2026 en https://innvesti.com/reports/best-virtual-try-on-apis-developers-2026/
+- FASHN op fal: https://fal.ai/models/fal-ai/fashn/tryon/v1.6

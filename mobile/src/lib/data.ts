@@ -1,0 +1,124 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { OUTFIT_SELECT } from "./api";
+import { supabase } from "./supabase";
+import type { ClothingItem, Outfit, Profile, TryOnResult } from "./types";
+
+interface QueryState<T> {
+  data: T;
+  loading: boolean;
+  error: string | null;
+  reload: () => Promise<void>;
+}
+
+/** Laadt data bij focus van het scherm (bv. terugkomen na toevoegen). */
+function useFocusQuery<T>(initial: T, fetcher: () => Promise<T>, deps: unknown[] = []): QueryState<T> {
+  const [data, setData] = useState<T>(initial);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const fetcherRef = useRef(fetcher);
+  fetcherRef.current = fetcher;
+
+  const reload = useCallback(async () => {
+    try {
+      setError(null);
+      setData(await fetcherRef.current());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Laden mislukt");
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
+
+  return { data, loading, error, reload };
+}
+
+export function useItems() {
+  return useFocusQuery<ClothingItem[]>([], async () => {
+    const { data, error } = await supabase
+      .from("clothing_items")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as ClothingItem[];
+  });
+}
+
+export function useItem(id: string) {
+  return useFocusQuery<ClothingItem | null>(
+    null,
+    async () => {
+      if (!id) return null;
+      const { data, error } = await supabase.from("clothing_items").select("*").eq("id", id).maybeSingle();
+      if (error) throw error;
+      return data as ClothingItem | null;
+    },
+    [id],
+  );
+}
+
+export function useOutfits() {
+  return useFocusQuery<Outfit[]>([], async () => {
+    const { data, error } = await supabase
+      .from("outfits")
+      .select(OUTFIT_SELECT)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as unknown as Outfit[];
+  });
+}
+
+export function useOutfit(id: string) {
+  return useFocusQuery<Outfit | null>(
+    null,
+    async () => {
+      const { data, error } = await supabase.from("outfits").select(OUTFIT_SELECT).eq("id", id).maybeSingle();
+      if (error) throw error;
+      return data as unknown as Outfit | null;
+    },
+    [id],
+  );
+}
+
+export function useProfile() {
+  return useFocusQuery<Profile | null>(null, async () => {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return null;
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, display_name, default_photo_path, daily_tryon_limit")
+      .eq("id", auth.user.id)
+      .maybeSingle();
+    if (error) throw error;
+    return data as Profile | null;
+  });
+}
+
+export function useTryOns() {
+  return useFocusQuery<TryOnResult[]>([], async () => {
+    const { data, error } = await supabase
+      .from("tryon_results")
+      .select("id, outfit_id, photo_path, result_path, status, error, created_at")
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (error) throw error;
+    return (data ?? []) as TryOnResult[];
+  });
+}
+
+export async function tryOnsUsedToday(): Promise<number> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count } = await supabase
+    .from("ai_usage")
+    .select("id", { count: "exact", head: true })
+    .eq("kind", "tryon")
+    .gte("created_at", since);
+  return count ?? 0;
+}
