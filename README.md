@@ -29,19 +29,32 @@ AI de outfits samen. Hiervoor moet je wel tegoed kopen bij Anthropic.
 
 ### 1. Supabase
 
-Maak een gratis project op [supabase.com](https://supabase.com). Installeer daarna de
-[Supabase CLI](https://supabase.com/docs/guides/cli).
+Maak een gratis project op [supabase.com](https://supabase.com). De Supabase CLI
+hoef je niet te installeren: `npx` (onderdeel van Node.js) haalt hem
+automatisch op. Voer de commando's uit in de hoofdmap van deze repository.
+
+Inloggen (opent je browser):
 
 ```bash
-supabase link --project-ref <project-ref>
+npx supabase login
 ```
 
-```bash
-supabase db push
-```
+Koppelen aan je project (de project-ref staat in de URL van je dashboard: `supabase.com/dashboard/project/<project-ref>`). Je wordt om het databasewachtwoord gevraagd:
 
 ```bash
-supabase functions deploy classify-item generate-outfits try-on
+npx supabase link --project-ref <project-ref>
+```
+
+Database en opslag aanmaken:
+
+```bash
+npx supabase db push
+```
+
+Serverfuncties uploaden (zonder Docker):
+
+```bash
+npx supabase functions deploy classify-item generate-outfits try-on --use-api
 ```
 
 Alleen als je optionele sleutels wilt gebruiken:
@@ -51,8 +64,12 @@ cp supabase/functions/.env.example supabase/functions/.env
 ```
 
 ```bash
-supabase secrets set --env-file supabase/functions/.env
+npx supabase secrets set --env-file supabase/functions/.env
 ```
+
+Liever een vaste installatie? Op macOS kan dat met `brew install supabase/tap/supabase`,
+op Windows met `scoop install supabase` (na `scoop bucket add supabase https://github.com/supabase/scoop-bucket.git`).
+Daarna kun je overal `npx supabase` vervangen door `supabase`.
 
 ### 2. App
 
