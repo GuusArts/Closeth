@@ -14,24 +14,27 @@ export function EmptyState({ icon, title, text, action }: Props) {
   return (
     <View style={styles.root}>
       <View style={styles.icon}>
-        <Feather name={icon} size={26} color={colors.accent} />
+        <Feather name={icon} size={24} color={colors.gold} />
       </View>
       <Text style={[type.h2, styles.center]}>{title}</Text>
-      {text && <Text style={[type.small, styles.center]}>{text}</Text>}
-      {action}
+      {text && <Text style={[type.small, styles.center, styles.text]}>{text}</Text>}
+      {action && <View style={styles.action}>{action}</View>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { alignItems: "center", gap: space.md, paddingVertical: space.xxl, paddingHorizontal: space.xl },
+  root: { alignItems: "center", gap: space.md, paddingVertical: space.xxxl, paddingHorizontal: space.xl },
   icon: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.goldSoft,
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: space.xs,
   },
   center: { textAlign: "center" },
+  text: { maxWidth: 300 },
+  action: { alignSelf: "stretch", marginTop: space.md },
 });

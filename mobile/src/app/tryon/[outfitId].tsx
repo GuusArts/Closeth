@@ -2,17 +2,16 @@ import { Feather } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/Button";
-import { Chip } from "@/components/Chip";
-import { ChipRow } from "@/components/ChipRow";
+import { Glass } from "@/components/Glass";
 import { ItemImage } from "@/components/ItemImage";
 import { OutfitCollage } from "@/components/OutfitCollage";
 import { Screen } from "@/components/Screen";
 import { errorMessage, replaceBodyPhoto, tryOn, type PickSource } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { useOutfit, useProfile } from "@/lib/data";
-import { colors, radius, space, type } from "@/lib/theme";
+import { colors, fonts, radius, space, type } from "@/lib/theme";
 import { outfitItems } from "@/lib/types";
 
 type State =
@@ -62,9 +61,9 @@ export default function TryOnOutfit() {
       <Screen edges={["bottom"]}>
         <View style={styles.noPhoto}>
           <View style={styles.icon}>
-            <Feather name="user" size={30} color={colors.accent} />
+            <Feather name="user" size={28} color={colors.gold} />
           </View>
-          <Text style={[type.h2, styles.center]}>Eerst een foto van jezelf</Text>
+          <Text style={[type.display, styles.center]}>Eerst een foto van jezelf</Text>
           <Text style={[type.small, styles.center]}>
             Gebruik een foto van top tot teen, recht van voren, tegen een rustige achtergrond. Je foto blijft privé.
           </Text>
@@ -83,23 +82,22 @@ export default function TryOnOutfit() {
         ) : (
           <ItemImage path={photoPath} bucket="photos" style={StyleSheet.absoluteFill} accessibilityLabel="Je pasfoto" />
         )}
+        {state.kind === "done" && (
+          <Glass style={styles.toggle}>
+            <View style={styles.toggleRow} accessibilityRole="tablist">
+              <Segment label="Voor" selected={showBefore} onPress={() => setShowBefore(true)} />
+              <Segment label="Na" selected={!showBefore} onPress={() => setShowBefore(false)} />
+            </View>
+          </Glass>
+        )}
         {state.kind === "running" && (
           <View style={styles.overlay}>
-            <ActivityIndicator size="large" color={colors.onAccent} />
+            <ActivityIndicator size="large" color={colors.onInk} />
             <Text style={styles.overlayTitle}>Outfit wordt aangepast…</Text>
             <Text style={styles.overlayText}>Elk kledingstuk wordt apart aangebracht. Dit duurt meestal 20 tot 60 seconden.</Text>
           </View>
         )}
       </View>
-
-      {state.kind === "done" && (
-        <View style={styles.toggle}>
-          <ChipRow>
-            <Chip label="Na" selected={!showBefore} onPress={() => setShowBefore(false)} />
-            <Chip label="Voor" selected={showBefore} onPress={() => setShowBefore(true)} />
-          </ChipRow>
-        </View>
-      )}
 
       {state.kind === "done" && state.skipped > 0 && (
         <Text style={[type.small, styles.note]}>
@@ -111,8 +109,8 @@ export default function TryOnOutfit() {
       {outfit && (
         <View style={styles.outfitRow}>
           <OutfitCollage items={items} size={56} />
-          <View style={{ flex: 1 }}>
-            <Text style={type.bodyMedium} numberOfLines={1}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={type.h2} numberOfLines={1}>
               {outfit.name}
             </Text>
             <Text style={type.small}>{items.length} stukken</Text>
@@ -133,13 +131,26 @@ export default function TryOnOutfit() {
   );
 }
 
+function Segment({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.segment, selected && styles.segmentOn]}
+    >
+      <Text style={[styles.segmentText, selected && { color: colors.onInk }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   noPhoto: { alignItems: "center", gap: space.md, paddingTop: space.xxl },
   icon: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.goldSoft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -148,22 +159,26 @@ const styles = StyleSheet.create({
   stage: {
     width: "100%",
     aspectRatio: 3 / 4,
-    borderRadius: radius.card,
+    borderRadius: radius.hero,
     overflow: "hidden",
     marginTop: space.sm,
-    backgroundColor: "#EFECE7",
+    backgroundColor: colors.surfaceAlt,
   },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(22,22,26,0.62)",
+    backgroundColor: colors.overlay,
     alignItems: "center",
     justifyContent: "center",
     gap: space.md,
     padding: space.xl,
   },
-  overlayTitle: { ...type.h3, color: colors.onAccent },
-  overlayText: { ...type.small, color: "#E9E9EC", textAlign: "center" },
-  toggle: { marginTop: space.md, alignItems: "center" },
+  overlayTitle: { ...type.h2, color: colors.onInk },
+  overlayText: { ...type.small, color: "#E8E4DE", textAlign: "center" },
+  toggle: { position: "absolute", top: space.md, left: space.md, padding: 4 },
+  toggleRow: { flexDirection: "row", gap: 2 },
+  segment: { height: 34, paddingHorizontal: space.lg, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  segmentOn: { backgroundColor: colors.ink },
+  segmentText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink },
   note: { marginTop: space.sm, textAlign: "center" },
   error: { color: colors.danger, marginTop: space.md, textAlign: "center" },
   outfitRow: {
@@ -174,7 +189,7 @@ const styles = StyleSheet.create({
     padding: space.sm,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
 });

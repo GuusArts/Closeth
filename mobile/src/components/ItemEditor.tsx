@@ -207,7 +207,7 @@ export function WarmthPicker({ value, onChange }: { value: number | null; onChan
           accessibilityLabel={`Warmte ${n}`}
           disabled={!onChange}
           onPress={() => onChange?.(n)}
-          hitSlop={8}
+          hitSlop={{ top: 12, bottom: 12, left: 2, right: 2 }}
           style={[styles.dot, value != null && n <= value && styles.dotOn]}
         />
       ))}
@@ -219,11 +219,11 @@ export function WarmthPicker({ value, onChange }: { value: number | null; onChan
 }
 
 const styles = StyleSheet.create({
-  root: { gap: space.lg },
+  root: { gap: space.xl },
   field: { gap: space.sm },
   input: {
-    minHeight: 46,
-    borderRadius: radius.button,
+    minHeight: 50,
+    borderRadius: radius.input,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.surface,
@@ -234,16 +234,16 @@ const styles = StyleSheet.create({
   },
   tagRow: { flexDirection: "row", gap: space.sm, alignItems: "center" },
   addBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: radius.button,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-  dots: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.surface },
-  dotOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  dots: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 28 },
+  dot: { width: 28, height: 6, borderRadius: 3, backgroundColor: colors.line },
+  dotOn: { backgroundColor: colors.ink },
 });

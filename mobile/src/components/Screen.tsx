@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
-import { colors, space } from "@/lib/theme";
+import { colors, PAGE, space } from "@/lib/theme";
 
 interface Props {
   children: ReactNode;
@@ -9,14 +9,17 @@ interface Props {
   edges?: Edge[];
   style?: ViewStyle;
   padded?: boolean;
+  /** Extra ruimte onderaan, bv. voor de zwevende tabbalk. */
+  bottomSpace?: number;
 }
 
-export function Screen({ children, scroll = true, edges = ["top"], style, padded = true }: Props) {
+export function Screen({ children, scroll = true, edges = ["top"], style, padded = true, bottomSpace }: Props) {
   const inner = padded ? styles.padded : undefined;
+  const bottom = { paddingBottom: bottomSpace ?? space.xxxl };
   return (
     <SafeAreaView style={styles.root} edges={edges}>
       {scroll ? (
-        <ScrollView contentContainerStyle={[inner, styles.scroll, style]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[inner, bottom, style]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       ) : (
@@ -29,6 +32,5 @@ export function Screen({ children, scroll = true, edges = ["top"], style, padded
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   fill: { flex: 1 },
-  padded: { paddingHorizontal: space.lg },
-  scroll: { paddingBottom: space.xxl },
+  padded: { paddingHorizontal: PAGE },
 });

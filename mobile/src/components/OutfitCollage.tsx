@@ -6,7 +6,7 @@ import { ItemImage } from "./ItemImage";
 /** 2x2-collage van de eerste vier kledingstukken van een outfit. */
 export function OutfitCollage({ items, size, style }: { items: ClothingItem[]; size: number; style?: ViewStyle }) {
   const cells = items.slice(0, 4);
-  const cell = (size - 2) / 2;
+  const cell = (size - 3) / 2;
   return (
     <View style={[styles.grid, { width: size, height: size }, style]}>
       {[0, 1, 2, 3].map((i) => (
@@ -26,10 +26,10 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 2,
+    gap: 3,
     borderRadius: radius.card,
     overflow: "hidden",
-    backgroundColor: colors.line,
+    backgroundColor: colors.surface,
   },
-  empty: { backgroundColor: "#EFECE7" },
+  empty: { backgroundColor: colors.surfaceAlt },
 });

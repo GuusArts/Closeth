@@ -6,12 +6,14 @@ import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ItemImage } from "@/components/ItemImage";
 import { Screen } from "@/components/Screen";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useTabBarSpace } from "@/lib/layout";
 import { SectionHeader } from "@/components/SectionHeader";
 import { StatusBadge } from "@/components/StatusBadge";
 import { errorMessage, replaceBodyPhoto, type PickSource } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { useProfile, useTryOns } from "@/lib/data";
-import { colors, radius, space, type } from "@/lib/theme";
+import { colors, PAGE, radius, space, type } from "@/lib/theme";
 
 const TIPS: { icon: "maximize" | "square" | "sun"; text: string }[] = [
   { icon: "maximize", text: "Van top tot teen in beeld, recht van voren" },
@@ -25,7 +27,8 @@ export default function TryOnTab() {
   const { data: results } = useTryOns();
   const [uploading, setUploading] = useState(false);
   const { width } = useWindowDimensions();
-  const tile = (width - space.lg * 2 - space.md * 2) / 3;
+  const tile = (width - PAGE * 2 - space.md * 2) / 3;
+  const tabSpace = useTabBarSpace();
 
   async function upload(source: PickSource) {
     setUploading(true);
@@ -40,16 +43,14 @@ export default function TryOnTab() {
   }
 
   return (
-    <Screen>
-      <Text style={[type.title, { marginTop: space.lg }]} accessibilityRole="header">
-        Passen
-      </Text>
-      <Text style={type.small}>Kies een outfit en zie hoe het jou staat.</Text>
+    <Screen bottomSpace={tabSpace}>
+      <ScreenHeader eyebrow="Virtueel passen" title="Passen" />
+      <Text style={[type.small, { marginTop: space.sm }]}>Kies een outfit en zie hoe het jou staat.</Text>
 
       <View style={styles.photoCard}>
         <ItemImage path={profile?.default_photo_path} bucket="photos" style={styles.photo} accessibilityLabel="Je pasfoto" />
         <View style={{ flex: 1, gap: space.sm }}>
-          <Text style={type.h3}>Je pasfoto</Text>
+          <Text style={type.label}>Je pasfoto</Text>
           <Text style={type.small}>
             {profile?.default_photo_path ? "Deze foto gebruiken we voor virtueel passen." : "Nog geen foto. Voeg er een toe om te kunnen passen."}
           </Text>
@@ -67,13 +68,13 @@ export default function TryOnTab() {
       <View style={styles.tips}>
         {TIPS.map((t) => (
           <View key={t.text} style={styles.tip}>
-            <Feather name={t.icon} size={16} color={colors.accent} />
+            <Feather name={t.icon} size={15} color={colors.gold} />
             <Text style={[type.small, { flex: 1, color: colors.ink }]}>{t.text}</Text>
           </View>
         ))}
       </View>
 
-      <Button label="Kies een outfit om te passen" icon="layers" size="lg" onPress={() => router.push("/(tabs)/outfits")} style={{ marginTop: space.xl }} />
+      <Button label="Kies een outfit om te passen" icon="layers" size="lg" onPress={() => router.push("/(tabs)/outfits")} style={{ marginTop: space.xxl }} />
 
       <SectionHeader title="Eerder gepast" />
       {results.length === 0 ? (
@@ -92,7 +93,7 @@ export default function TryOnTab() {
               <ItemImage path={r.result_path ?? r.photo_path} bucket="photos" style={{ width: tile, height: (tile * 4) / 3, borderRadius: radius.card }} />
               {r.status !== "done" && (
                 <View style={styles.badge}>
-                  <StatusBadge status={r.status} />
+                  <StatusBadge status={r.status} onImage />
                 </View>
               )}
             </Pressable>
@@ -111,12 +112,18 @@ const styles = StyleSheet.create({
     padding: space.md,
     backgroundColor: colors.surface,
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
-  photo: { width: 120, height: 160, borderRadius: 12 },
-  tips: { gap: space.sm, marginTop: space.lg },
-  tip: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  photo: { width: 120, height: 160, borderRadius: radius.sm },
+  tips: {
+    gap: space.md,
+    marginTop: space.lg,
+    padding: space.lg,
+    borderRadius: radius.card,
+    backgroundColor: colors.surfaceAlt,
+  },
+  tip: { flexDirection: "row", alignItems: "center", gap: space.md },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
-  badge: { position: "absolute", top: 6, left: 6 },
+  badge: { position: "absolute", top: 8, left: 8 },
 });

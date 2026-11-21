@@ -1,35 +1,63 @@
-// Ontwerptokens: gelijk aan het Closeth-ontwerpcanvas.
+// Ontwerptokens: gelijk aan het Closeth-ontwerpcanvas (premium, redactioneel).
+import type { TextStyle } from "react-native";
+
 export const colors = {
-  bg: "#F7F5F2",
+  bg: "#F5F2ED", // warm ivoor
   surface: "#FFFFFF",
-  ink: "#16161A",
-  muted: "#5F5F66",
-  line: "#E6E2DC",
-  accent: "#2747D9",
-  onAccent: "#FFFFFF",
-  accentSoft: "#E8ECFC",
-  danger: "#B42318",
-  success: "#1F7A4D",
+  surfaceAlt: "#EDE8E1",
+  ink: "#121212",
+  inkSoft: "#2B2B2B",
+  onInk: "#FFFFFF",
+  muted: "#6B645C", // tekst, voldoet aan 4.5:1 op bg
+  line: "#E2DCD3", // haarlijnen
+  gold: "#A8834A", // alleen decoratief: iconen, stipjes, nooit lopende tekst
+  goldSoft: "#F1E9DA",
+  danger: "#9F2A1D",
+  dangerSoft: "#F6E4E0",
+  success: "#2F6B4A",
+  overlay: "rgba(18,18,18,0.62)",
 } as const;
 
 export const fonts = {
-  heading: "SpaceGrotesk_700Bold",
-  headingSemi: "SpaceGrotesk_600SemiBold",
+  display: "InstrumentSerif_400Regular",
+  displayItalic: "InstrumentSerif_400Regular_Italic",
   body: "Inter_400Regular",
   bodyMedium: "Inter_500Medium",
   bodySemi: "Inter_600SemiBold",
 } as const;
 
-export const radius = { card: 16, chip: 999, button: 14, sm: 10 } as const;
+export const radius = { card: 20, chip: 999, button: 999, sm: 12, input: 16, hero: 28 } as const;
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
+
+/** Horizontale paginamarge. */
+export const PAGE = space.xl;
+
+/** Hoogte en afstand van de zwevende tabbalk (zonder safe-area). */
+export const TAB_BAR = { height: 64, gap: 12 } as const;
+
+const microLabel: TextStyle = {
+  fontFamily: fonts.bodySemi,
+  fontSize: 11,
+  lineHeight: 14,
+  letterSpacing: 1.6,
+  textTransform: "uppercase",
+  color: colors.muted,
+};
 
 export const type = {
-  title: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 34, color: colors.ink },
-  h2: { fontFamily: fonts.headingSemi, fontSize: 20, lineHeight: 26, color: colors.ink },
-  h3: { fontFamily: fonts.headingSemi, fontSize: 16, lineHeight: 22, color: colors.ink },
+  /** Schermtitel in serif. */
+  title: { fontFamily: fonts.display, fontSize: 40, lineHeight: 42, letterSpacing: -0.5, color: colors.ink },
+  /** Grote serif, bv. outfitnaam op detailpagina. */
+  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 33, letterSpacing: -0.3, color: colors.ink },
+  /** Serif tussenkop / outfitnaam in kaarten. */
+  h2: { fontFamily: fonts.display, fontSize: 24, lineHeight: 27, letterSpacing: -0.2, color: colors.ink },
+  h3: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 21, color: colors.ink },
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.ink },
   bodyMedium: { fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 22, color: colors.ink },
   small: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.muted },
-  label: { fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 16, color: colors.muted },
-} as const;
+  /** Kleine kapitalen-label voor secties en formuliervelden. */
+  label: microLabel,
+  /** Regel boven een titel, bv. "48 STUKKEN · HERFST". */
+  eyebrow: microLabel,
+} satisfies Record<string, TextStyle>;

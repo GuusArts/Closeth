@@ -1,7 +1,9 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useTabBarSpace } from "@/lib/layout";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { ChipRow } from "@/components/ChipRow";
@@ -9,7 +11,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { OutfitCard } from "@/components/OutfitCard";
 import { useOutfits } from "@/lib/data";
 import { setFavorite } from "@/lib/outfits";
-import { colors, space, type } from "@/lib/theme";
+import { colors, PAGE, space } from "@/lib/theme";
 
 type Filter = "all" | "manual" | "ai" | "favorites";
 
@@ -23,6 +25,8 @@ const FILTERS: { key: Filter; label: string }[] = [
 export default function Outfits() {
   const { data: outfits, loading, reload } = useOutfits();
   const [filter, setFilter] = useState<Filter>("all");
+  const tabSpace = useTabBarSpace();
+  const aiCount = outfits.filter((o) => o.source === "ai").length;
 
   const visible = useMemo(
     () =>
@@ -37,16 +41,14 @@ export default function Outfits() {
       <FlatList
         data={visible}
         keyExtractor={(o) => o.id}
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.accent} />}
+        contentContainerStyle={[styles.list, { paddingBottom: tabSpace }]}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.ink} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={type.title} accessibilityRole="header">
-              Outfits
-            </Text>
+            <ScreenHeader eyebrow={`${outfits.length} outfits · ${aiCount} door AI`} title="Outfits" />
             <View style={styles.actions}>
-              <Button label="Zelf samenstellen" icon="edit-3" variant="secondary" onPress={() => router.push("/outfit/new")} style={{ flex: 1 }} />
-              <Button label="Genereer met AI" icon="zap" onPress={() => router.push("/outfit/generate")} style={{ flex: 1 }} />
+              <Button label="Genereer met AI" icon="star" onPress={() => router.push("/outfit/generate")} />
+              <Button label="Zelf samenstellen" icon="edit-3" variant="secondary" onPress={() => router.push("/outfit/new")} />
             </View>
             <ChipRow>
               {FILTERS.map((f) => (
@@ -66,7 +68,7 @@ export default function Outfits() {
         )}
         ListEmptyComponent={
           loading ? (
-            <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.accent} />
+            <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.ink} />
           ) : (
             <EmptyState
               icon="layers"
@@ -82,7 +84,7 @@ export default function Outfits() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  list: { paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.md },
-  header: { gap: space.lg, paddingTop: space.lg, paddingBottom: space.sm },
-  actions: { flexDirection: "row", gap: space.md },
+  list: { paddingHorizontal: PAGE, gap: space.md },
+  header: { gap: space.xl, paddingTop: space.sm, paddingBottom: space.md },
+  actions: { gap: space.md },
 });

@@ -35,6 +35,6 @@ export function ItemImage({ path, bucket = "wardrobe", style, contentFit = "cove
 }
 
 const styles = StyleSheet.create({
-  image: { backgroundColor: "#EFECE7" },
-  placeholder: { backgroundColor: "#EFECE7", alignItems: "center", justifyContent: "center" },
+  image: { backgroundColor: colors.surfaceAlt },
+  placeholder: { backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" },
 });

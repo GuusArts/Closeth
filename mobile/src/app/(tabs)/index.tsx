@@ -13,6 +13,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useAboveTabBar, useTabBarSpace } from "@/lib/layout";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { ChipRow } from "@/components/ChipRow";
@@ -25,10 +27,11 @@ import {
   CATEGORY_LABELS,
   SEASONS,
   SEASON_LABELS,
+  currentSeason,
   type Category,
   type Season,
 } from "@/lib/taxonomy";
-import { colors, fonts, radius, space, type } from "@/lib/theme";
+import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 
 export default function Wardrobe() {
@@ -37,7 +40,9 @@ export default function Wardrobe() {
   const [season, setSeason] = useState<Season | null>(null);
   const [query, setQuery] = useState("");
   const { width } = useWindowDimensions();
-  const cardWidth = (width - space.lg * 2 - space.md) / 2;
+  const cardWidth = (width - PAGE * 2 - space.lg) / 2;
+  const tabSpace = useTabBarSpace();
+  const fabBottom = useAboveTabBar();
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -55,17 +60,13 @@ export default function Wardrobe() {
 
   const header = (
     <View style={styles.header}>
-      <View style={styles.titleRow}>
-        <View>
-          <Text style={type.title} accessibilityRole="header">
-            Mijn kast
-          </Text>
-          <Text style={type.small}>{items.length} kledingstukken</Text>
-        </View>
-      </View>
+      <ScreenHeader
+        eyebrow={`${items.length} ${items.length === 1 ? "stuk" : "stukken"} · ${SEASON_LABELS[currentSeason()]}`}
+        title="Mijn kast"
+      />
 
       <View style={styles.search}>
-        <Feather name="search" size={18} color={colors.muted} />
+        <Feather name="search" size={17} color={colors.muted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -107,14 +108,14 @@ export default function Wardrobe() {
         data={filtered}
         keyExtractor={(item) => item.id}
         numColumns={2}
-        columnWrapperStyle={{ gap: space.md }}
-        contentContainerStyle={styles.list}
+        columnWrapperStyle={{ gap: space.lg }}
+        contentContainerStyle={[styles.list, { paddingBottom: tabSpace + 60 }]}
         ListHeaderComponent={header}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.accent} />}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.ink} />}
         renderItem={({ item }) => <ItemCard item={item} width={cardWidth} />}
         ListEmptyComponent={
           loading ? (
-            <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.accent} />
+            <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.ink} />
           ) : items.length === 0 ? (
             <EmptyState
               icon="camera"
@@ -131,9 +132,9 @@ export default function Wardrobe() {
         accessibilityRole="button"
         accessibilityLabel="Kledingstuk toevoegen"
         onPress={() => router.push("/add-item")}
-        style={({ pressed }) => [styles.fab, pressed && { opacity: 0.9 }]}
+        style={({ pressed }) => [styles.fab, { bottom: fabBottom }, pressed && { opacity: 0.9 }]}
       >
-        <Feather name="plus" size={26} color={colors.onAccent} />
+        <Feather name="plus" size={26} color={colors.onInk} />
       </Pressable>
     </SafeAreaView>
   );
@@ -152,7 +153,7 @@ function ItemCard({ item, width }: { item: ClothingItem; width: number }) {
         <ItemImage path={item.image_path} style={{ width, height: (width * 4) / 3, borderRadius: radius.card }} />
         {item.ai_status !== "done" && (
           <View style={styles.badge}>
-            <StatusBadge status={item.ai_status} />
+            <StatusBadge status={item.ai_status} onImage />
           </View>
         )}
       </View>
@@ -160,7 +161,7 @@ function ItemCard({ item, width }: { item: ClothingItem; width: number }) {
         {item.name ?? "Nieuw kledingstuk"}
       </Text>
       {subtitle ? (
-        <Text style={type.small} numberOfLines={1}>
+        <Text style={styles.cardMeta} numberOfLines={1}>
           {subtitle}
         </Text>
       ) : null}
@@ -170,36 +171,35 @@ function ItemCard({ item, width }: { item: ClothingItem; width: number }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  list: { paddingHorizontal: space.lg, paddingBottom: 120, gap: space.lg },
-  header: { gap: space.md, paddingTop: space.lg, paddingBottom: space.sm },
-  titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
+  list: { paddingHorizontal: PAGE, gap: space.xl },
+  header: { gap: space.lg, paddingTop: space.sm, paddingBottom: space.sm },
   search: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
-    minHeight: 46,
-    paddingHorizontal: space.md,
+    minHeight: 50,
+    paddingHorizontal: space.lg,
     borderRadius: radius.button,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
   },
   searchInput: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.ink, paddingVertical: 10 },
-  card: { gap: 4 },
-  cardTitle: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink, marginTop: 6 },
-  badge: { position: "absolute", top: 8, left: 8 },
+  card: { gap: 2 },
+  cardTitle: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, marginTop: space.sm },
+  cardMeta: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: colors.muted },
+  badge: { position: "absolute", top: 10, left: 10 },
   fab: {
     position: "absolute",
-    right: space.lg,
-    bottom: space.xl,
+    right: PAGE,
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.ink,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000",
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.2,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 6,

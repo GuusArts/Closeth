@@ -30,9 +30,14 @@ export default function Login() {
     <SafeAreaView style={styles.root}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.inner}>
         <View style={styles.brand}>
-          <Text style={styles.logo}>Closeth</Text>
+          <Text style={type.eyebrow}>Persoonlijke kledingkast</Text>
+          <Text style={styles.logo} accessibilityRole="header">
+            Closeth
+          </Text>
+          <Text style={styles.tagline}>Je kast, slimmer.</Text>
+          <View style={styles.rule} />
           <Text style={[type.body, { color: colors.muted }]}>
-            Je kledingkast, slim georganiseerd. Outfits samenstellen en digitaal passen.
+            Al je kleding op één plek. Stel outfits samen, laat ze voorstellen en pas ze digitaal.
           </Text>
         </View>
 
@@ -96,18 +101,20 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  inner: { flex: 1, padding: space.xl, justifyContent: "center", gap: space.xxl },
+  inner: { flex: 1, paddingHorizontal: space.xl, paddingVertical: space.xxl, justifyContent: "center", gap: space.xxxl },
   brand: { gap: space.sm },
-  logo: { fontFamily: fonts.heading, fontSize: 40, color: colors.ink, letterSpacing: -1 },
+  logo: { fontFamily: fonts.display, fontSize: 56, lineHeight: 58, letterSpacing: -1, color: colors.ink, marginTop: space.sm },
+  tagline: { fontFamily: fonts.displayItalic, fontSize: 26, lineHeight: 30, color: colors.inkSoft },
+  rule: { width: 32, height: 1, backgroundColor: colors.gold, marginVertical: space.md },
   form: { gap: space.lg },
-  field: { gap: 6 },
+  field: { gap: space.sm },
   input: {
-    minHeight: 50,
+    height: 54,
     borderRadius: radius.button,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.surface,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.xl,
     fontFamily: fonts.body,
     fontSize: 16,
     color: colors.ink,

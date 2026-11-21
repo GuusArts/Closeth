@@ -3,6 +3,8 @@ import { useCallback, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/Button";
 import { Screen } from "@/components/Screen";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useTabBarSpace } from "@/lib/layout";
 import { SectionHeader } from "@/components/SectionHeader";
 import { useAuth } from "@/lib/auth";
 import { tryOnsUsedToday, useItems, useOutfits, useProfile } from "@/lib/data";
@@ -16,6 +18,7 @@ export default function Profile() {
   const { data: items } = useItems();
   const { data: outfits } = useOutfits();
   const [used, setUsed] = useState(0);
+  const tabSpace = useTabBarSpace();
 
   useFocusEffect(
     useCallback(() => {
@@ -33,11 +36,8 @@ export default function Profile() {
   const pct = Math.min(1, used / limit);
 
   return (
-    <Screen>
-      <Text style={[type.title, { marginTop: space.lg }]} accessibilityRole="header">
-        Profiel
-      </Text>
-      <Text style={type.small}>{session?.user.email}</Text>
+    <Screen bottomSpace={tabSpace}>
+      <ScreenHeader eyebrow={session?.user.email ?? "Account"} title="Profiel" />
 
       <View style={styles.stats}>
         <Stat label="Kledingstukken" value={items.length} />
@@ -46,9 +46,10 @@ export default function Profile() {
 
       <SectionHeader title="Virtueel passen vandaag" />
       <View style={styles.card}>
-        <Text style={type.bodyMedium}>
-          {used} van {limit} gebruikt
-        </Text>
+        <View style={styles.usage}>
+          <Text style={styles.usageValue}>{used}</Text>
+          <Text style={type.small}>van {limit} gebruikt</Text>
+        </View>
         <View
           style={styles.track}
           accessibilityRole="progressbar"
@@ -78,7 +79,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
-      <Text style={type.small}>{label}</Text>
+      <Text style={type.label}>{label}</Text>
     </View>
   );
 }
@@ -90,20 +91,29 @@ const styles = StyleSheet.create({
     padding: space.lg,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
-    gap: 2,
+    gap: space.xs,
   },
-  statValue: { fontFamily: fonts.heading, fontSize: 28, color: colors.ink },
+  statValue: { fontFamily: fonts.display, fontSize: 44, lineHeight: 46, color: colors.ink },
+  usage: { flexDirection: "row", alignItems: "baseline", gap: space.sm },
+  usageValue: { fontFamily: fonts.display, fontSize: 36, lineHeight: 38, color: colors.ink },
   card: {
-    gap: space.sm,
+    gap: space.md,
     padding: space.lg,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.accentSoft, overflow: "hidden" },
-  fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
-  row: { flexDirection: "row", justifyContent: "space-between", minHeight: 32, alignItems: "center" },
+  track: { height: 4, borderRadius: 2, backgroundColor: colors.surfaceAlt, overflow: "hidden" },
+  fill: { height: 4, borderRadius: 2, backgroundColor: colors.ink },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    minHeight: 44,
+    alignItems: "center",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
 });

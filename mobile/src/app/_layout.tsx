@@ -1,10 +1,11 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
-import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk";
+import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from "@expo-google-fonts/instrument-serif";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { IconButton } from "@/components/IconButton";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { colors, fonts } from "@/lib/theme";
 
@@ -16,8 +17,8 @@ function RootNavigator() {
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
-    SpaceGrotesk_600SemiBold,
-    SpaceGrotesk_700Bold,
+    InstrumentSerif_400Regular,
+    InstrumentSerif_400Regular_Italic,
   });
 
   const ready = fontsLoaded && !loading;
@@ -34,18 +35,30 @@ function RootNavigator() {
         headerStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
         headerTintColor: colors.ink,
-        headerTitleStyle: { fontFamily: fonts.headingSemi },
+        headerTitleStyle: { fontFamily: fonts.display, fontSize: 22 },
         headerBackButtonDisplayMode: "minimal",
+        headerTitleAlign: "center",
+        headerLeft: ({ canGoBack }) =>
+          canGoBack ? (
+            <IconButton icon="chevron-left" accessibilityLabel="Terug" onPress={() => router.back()} />
+          ) : null,
         contentStyle: { backgroundColor: colors.bg },
       }}
     >
       <Stack.Protected guard={loggedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="add-item" options={{ title: "Kledingstuk toevoegen", presentation: "modal" }} />
+        <Stack.Screen
+          name="add-item"
+          options={{
+            title: "Nieuw stuk",
+            presentation: "modal",
+            headerLeft: () => <IconButton icon="x" accessibilityLabel="Sluiten" onPress={() => router.back()} />,
+          }}
+        />
         <Stack.Screen name="item/[id]" options={{ title: "" }} />
         <Stack.Screen name="outfit/new" options={{ title: "Zelf samenstellen" }} />
         <Stack.Screen name="outfit/generate" options={{ title: "Genereer met AI" }} />
-        <Stack.Screen name="outfit/[id]" options={{ title: "" }} />
+        <Stack.Screen name="outfit/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="tryon/[outfitId]" options={{ title: "Virtueel passen" }} />
       </Stack.Protected>
       <Stack.Protected guard={!loggedIn}>
