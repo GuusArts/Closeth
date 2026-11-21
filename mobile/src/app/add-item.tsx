@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
+import { AiBadge } from "@/components/AiBadge";
 import { Button } from "@/components/Button";
 import { ItemEditor, fieldsFrom, type ItemFields } from "@/components/ItemEditor";
 import { Screen } from "@/components/Screen";
@@ -77,9 +78,9 @@ export default function AddItem() {
       <Screen edges={[]}>
         <View style={styles.pick}>
           <View style={styles.illustration}>
-            <Feather name="camera" size={32} color={colors.accent} />
+            <Feather name="camera" size={28} color={colors.gold} />
           </View>
-          <Text style={[type.h2, styles.center]}>Fotografeer een kledingstuk</Text>
+          <Text style={[type.display, styles.center]}>Fotografeer een kledingstuk</Text>
           <Text style={[type.small, styles.center]}>
             Leg het plat neer of hang het op, tegen een rustige achtergrond. De AI vult categorie, kleur, materiaal,
             seizoen en stijl automatisch in.
@@ -97,9 +98,14 @@ export default function AddItem() {
     return (
       <Screen edges={[]}>
         <View style={styles.working}>
-          <Image source={{ uri: step.uri }} style={styles.preview} contentFit="cover" />
+          <View>
+            <Image source={{ uri: step.uri }} style={styles.preview} contentFit="cover" />
+            <View style={styles.imageBadge}>
+              <AiBadge label={step.label.replace("…", "")} pulsing onImage />
+            </View>
+          </View>
           <View style={styles.workingRow}>
-            <ActivityIndicator color={colors.accent} />
+            <ActivityIndicator color={colors.ink} />
             <Text style={type.bodyMedium}>{step.label}</Text>
           </View>
         </View>
@@ -109,19 +115,21 @@ export default function AddItem() {
 
   return (
     <Screen edges={["bottom"]}>
-      <Image source={{ uri: step.uri }} style={styles.reviewImage} contentFit="cover" accessibilityLabel="Foto van het kledingstuk" />
+      <View>
+        <Image source={{ uri: step.uri }} style={styles.reviewImage} contentFit="cover" accessibilityLabel="Foto van het kledingstuk" />
+        {!step.aiFailed && (
+          <View style={styles.imageBadge}>
+            <AiBadge label="Herkend door AI" onImage />
+          </View>
+        )}
+      </View>
       {step.aiFailed ? (
         <View style={[styles.notice, styles.noticeWarn]}>
           <Feather name="alert-circle" size={16} color={colors.danger} />
           <Text style={[type.small, { color: colors.danger, flex: 1 }]}>{step.aiFailed}</Text>
         </View>
       ) : (
-        <View style={styles.notice}>
-          <Feather name="zap" size={16} color={colors.accent} />
-          <Text style={[type.small, { color: colors.accent, flex: 1 }]}>
-            Door AI ingevuld. Controleer de kenmerken en pas aan waar nodig.
-          </Text>
-        </View>
+        <Text style={[type.small, styles.hint]}>Controleer de kenmerken en pas aan waar nodig.</Text>
       )}
       <ItemEditor value={step.fields} onChange={(fields) => setStep({ ...step, fields })} />
       <Button label="Opslaan in mijn kast" onPress={save} loading={saving} size="lg" style={{ marginTop: space.xl }} />
@@ -135,25 +143,26 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.goldSoft,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: space.sm,
   },
   center: { textAlign: "center" },
   actions: { alignSelf: "stretch", gap: space.md, marginTop: space.xl },
-  working: { alignItems: "center", gap: space.xl, paddingTop: space.xl },
-  preview: { width: "100%", aspectRatio: 3 / 4, borderRadius: radius.card },
-  workingRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-  reviewImage: { width: "100%", aspectRatio: 1, borderRadius: radius.card, marginTop: space.md },
+  working: { alignSelf: "stretch", gap: space.xl, paddingTop: space.xl },
+  preview: { width: "100%", aspectRatio: 3 / 4, borderRadius: radius.hero },
+  imageBadge: { position: "absolute", left: space.md, bottom: space.md },
+  hint: { marginVertical: space.lg },
+  workingRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.md },
+  reviewImage: { width: "100%", aspectRatio: 1, borderRadius: radius.hero, marginTop: space.md, backgroundColor: colors.surfaceAlt },
   notice: {
     flexDirection: "row",
     gap: space.sm,
     alignItems: "center",
-    backgroundColor: colors.accentSoft,
     borderRadius: radius.sm,
     padding: space.md,
     marginVertical: space.lg,
   },
-  noticeWarn: { backgroundColor: "#FDECEA" },
+  noticeWarn: { backgroundColor: colors.dangerSoft },
 });

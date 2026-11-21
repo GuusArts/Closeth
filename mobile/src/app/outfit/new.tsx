@@ -131,7 +131,7 @@ export default function NewOutfit() {
                     <ItemImage path={item.image_path} style={styles.pickImage} />
                     {on && (
                       <View style={styles.check}>
-                        <Feather name="check" size={14} color={colors.onAccent} />
+                        <Feather name="check" size={14} color={colors.onInk} />
                       </View>
                     )}
                     <Text style={styles.pickLabel} numberOfLines={1}>
@@ -157,24 +157,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.surface,
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
     padding: space.md,
     marginTop: space.md,
   },
   input: {
-    minHeight: 44,
-    borderRadius: radius.button,
+    minHeight: 46,
+    borderRadius: radius.input,
     borderWidth: 1,
     borderColor: colors.line,
+    backgroundColor: colors.bg,
     paddingHorizontal: space.md,
     fontFamily: fonts.body,
     fontSize: 15,
     color: colors.ink,
   },
-  pickCard: { width: 104, gap: 6, borderRadius: radius.card, padding: 3, borderWidth: 2, borderColor: "transparent" },
-  pickCardOn: { borderColor: colors.accent },
-  pickImage: { width: 94, height: 125, borderRadius: radius.card - 3 },
+  pickCard: { width: 108, gap: 6, borderRadius: radius.card + 3, padding: 3, borderWidth: 1.5, borderColor: "transparent" },
+  pickCardOn: { borderColor: colors.ink },
+  pickImage: { width: 99, height: 132, borderRadius: radius.card - 2, backgroundColor: colors.surfaceAlt },
   pickLabel: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink, paddingHorizontal: 2 },
   check: {
     position: "absolute",
@@ -183,7 +184,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.ink,
     alignItems: "center",
     justifyContent: "center",
   },

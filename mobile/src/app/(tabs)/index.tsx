@@ -31,7 +31,7 @@ import {
   type Category,
   type Season,
 } from "@/lib/taxonomy";
-import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
+import { colors, fonts, PAGE, radius, space } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 
 export default function Wardrobe() {

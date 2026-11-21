@@ -115,7 +115,7 @@ export default function Generate() {
 
       <Button
         label={loading ? "Stylist aan het werk…" : "Genereer outfits"}
-        icon="zap"
+        icon="star"
         onPress={run}
         loading={loading}
         size="lg"
@@ -132,7 +132,7 @@ export default function Generate() {
                 <OutfitCard outfit={o} />
                 {o.reasoning && (
                   <View style={styles.reason}>
-                    <Feather name="message-circle" size={14} color={colors.accent} />
+                    <Feather name="star" size={13} color={colors.gold} />
                     <Text style={[type.small, { flex: 1, color: colors.ink }]}>{o.reasoning}</Text>
                   </View>
                 )}
@@ -178,17 +178,17 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     backgroundColor: colors.surface,
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
-  anchorImg: { width: 52, height: 68, borderRadius: 10 },
+  anchorImg: { width: 48, height: 64, borderRadius: radius.sm },
   input: {
-    minHeight: 46,
-    borderRadius: radius.button,
+    minHeight: 50,
+    borderRadius: radius.input,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.surface,
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.lg,
     fontFamily: fonts.body,
     fontSize: 15,
     color: colors.ink,
@@ -204,13 +204,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  count: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink, minWidth: 24, textAlign: "center" },
+  count: { fontFamily: fonts.display, fontSize: 36, lineHeight: 40, color: colors.ink, minWidth: 32, textAlign: "center" },
   error: { color: colors.danger, marginTop: space.md },
   reason: {
     flexDirection: "row",
     gap: space.sm,
-    padding: space.md,
-    borderRadius: radius.sm,
-    backgroundColor: colors.accentSoft,
+    padding: space.lg,
+    borderRadius: radius.card,
+    backgroundColor: colors.goldSoft,
   },
 });

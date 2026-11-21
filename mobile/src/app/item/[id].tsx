@@ -27,7 +27,7 @@ export default function ItemDetail() {
   const [fields, setFields] = useState<ItemFields | null>(null);
   const [busy, setBusy] = useState<null | "save" | "classify" | "delete">(null);
 
-  if (loading && !item) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.accent} />;
+  if (loading && !item) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.ink} />;
   if (!item) return <Text style={[type.body, { padding: space.xl }]}>Kledingstuk niet gevonden.</Text>;
 
   async function save() {
@@ -100,7 +100,7 @@ export default function ItemDetail() {
       ) : (
         <>
           <View style={styles.titleBlock}>
-            <Text style={type.title}>{item.name ?? "Kledingstuk"}</Text>
+            <Text style={[type.display, { flexShrink: 1 }]}>{item.name ?? "Kledingstuk"}</Text>
             <StatusBadge status={item.ai_status} />
           </View>
           {item.ai_status === "failed" && item.ai_error && (
@@ -127,7 +127,7 @@ export default function ItemDetail() {
           <View style={styles.actions}>
             <Button
               label="Genereer outfits met dit stuk"
-              icon="zap"
+              icon="star"
               size="lg"
               onPress={() => router.push({ pathname: "/outfit/generate", params: { anchor: id } })}
             />
@@ -173,15 +173,15 @@ function TagBlock({ title, values }: { title: string; values: string[] }) {
 }
 
 const styles = StyleSheet.create({
-  image: { width: "100%", aspectRatio: 3 / 4, borderRadius: radius.card, marginTop: space.sm },
+  image: { width: "100%", aspectRatio: 3 / 4, borderRadius: radius.hero, marginTop: space.sm },
   titleBlock: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", marginTop: space.xl, marginBottom: space.sm },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
     paddingHorizontal: space.lg,
-    marginTop: space.md,
+    marginTop: space.lg,
   },
   row: {
     flexDirection: "row",
@@ -192,5 +192,5 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   actions: { gap: space.md, marginTop: space.xxl },
-  headerAction: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.accent },
+  headerAction: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink, textDecorationLine: "underline" },
 });
