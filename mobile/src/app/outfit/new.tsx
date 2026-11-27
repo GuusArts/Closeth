@@ -1,4 +1,3 @@
-import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -14,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { CATEGORIES, CATEGORY_LABELS, type Category } from "@/lib/taxonomy";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
+import { Icon } from "@/components/Icon";
 
 const MAX_PER_CATEGORY: Record<Category, number> = {
   top: 1,
@@ -83,7 +83,7 @@ export default function NewOutfit() {
   if (items.length === 0) {
     return (
       <Screen edges={["bottom"]}>
-        <EmptyState icon="grid" title="Je kast is leeg" text="Voeg eerst kledingstukken toe om outfits samen te stellen." />
+        <EmptyState icon="wardrobe" title="Je kast is leeg" text="Voeg eerst kledingstukken toe om outfits samen te stellen." />
       </Screen>
     );
   }
@@ -131,7 +131,7 @@ export default function NewOutfit() {
                     <ItemImage path={item.image_path} style={styles.pickImage} />
                     {on && (
                       <View style={styles.check}>
-                        <Feather name="check" size={14} color={colors.onInk} />
+                        <Icon name="check" size={14} color={colors.onInk} weight="bold" />
                       </View>
                     )}
                     <Text style={styles.pickLabel} numberOfLines={1}>

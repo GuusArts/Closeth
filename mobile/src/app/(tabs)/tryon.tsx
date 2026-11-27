@@ -1,4 +1,3 @@
-import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -14,11 +13,12 @@ import { errorMessage, replaceBodyPhoto, type PickSource } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { useProfile, useTryOns } from "@/lib/data";
 import { colors, PAGE, radius, space, type } from "@/lib/theme";
+import { Icon, type IconName } from "@/components/Icon";
 
-const TIPS: { icon: "maximize" | "square" | "sun"; text: string }[] = [
-  { icon: "maximize", text: "Van top tot teen in beeld, recht van voren" },
-  { icon: "square", text: "Rustige, effen achtergrond" },
-  { icon: "sun", text: "Goed licht, strakke kleding of ondergoed werkt het best" },
+const TIPS: { icon: IconName; text: string }[] = [
+  { icon: "fullBody", text: "Van top tot teen in beeld, recht van voren" },
+  { icon: "background", text: "Rustige, effen achtergrond" },
+  { icon: "light", text: "Goed licht, strakke kleding of ondergoed werkt het best" },
 ];
 
 export default function TryOnTab() {
@@ -68,17 +68,17 @@ export default function TryOnTab() {
       <View style={styles.tips}>
         {TIPS.map((t) => (
           <View key={t.text} style={styles.tip}>
-            <Feather name={t.icon} size={15} color={colors.gold} />
+            <Icon name={t.icon} size={18} color={colors.gold} />
             <Text style={[type.small, { flex: 1, color: colors.ink }]}>{t.text}</Text>
           </View>
         ))}
       </View>
 
-      <Button label="Kies een outfit om te passen" icon="layers" size="lg" onPress={() => router.push("/(tabs)/outfits")} style={{ marginTop: space.xxl }} />
+      <Button label="Kies een outfit om te passen" icon="outfits" size="lg" onPress={() => router.push("/(tabs)/outfits")} style={{ marginTop: space.xxl }} />
 
       <SectionHeader title="Eerder gepast" />
       {results.length === 0 ? (
-        <EmptyState icon="user-check" title="Nog niets gepast" text="Je resultaten verschijnen hier." />
+        <EmptyState icon="tryon" title="Nog niets gepast" text="Je resultaten verschijnen hier." />
       ) : (
         <View style={styles.grid}>
           {results.map((r) => (

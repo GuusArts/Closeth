@@ -1,8 +1,8 @@
-import { Feather } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { colors, fonts } from "@/lib/theme";
 import { Glass } from "./Glass";
+import { Icon } from "./Icon";
 
 interface Props {
   label?: string;
@@ -15,7 +15,7 @@ interface Props {
 export function AiBadge({ label = "Door AI", pulsing, onImage }: Props) {
   const inner = (
     <View style={styles.row}>
-      {pulsing ? <PulseDot /> : <Feather name="star" size={12} color={colors.gold} />}
+      {pulsing ? <PulseDot /> : <Icon name="ai" size={12} color={colors.gold} weight="fill" />}
       <Text style={styles.text}>{label}</Text>
     </View>
   );

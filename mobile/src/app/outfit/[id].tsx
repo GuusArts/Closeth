@@ -1,4 +1,3 @@
-import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,11 +7,14 @@ import { IconButton } from "@/components/IconButton";
 import { ItemImage } from "@/components/ItemImage";
 import { OutfitCollage } from "@/components/OutfitCollage";
 import { SectionHeader } from "@/components/SectionHeader";
+import { ShopBadge } from "@/components/ShopBadge";
+import { formatPrice } from "@/lib/api";
 import { useOutfit } from "@/lib/data";
 import { deleteOutfit, setFavorite } from "@/lib/outfits";
 import { CATEGORY_SINGULAR } from "@/lib/taxonomy";
 import { colors, PAGE, radius, space, type } from "@/lib/theme";
 import { outfitItems } from "@/lib/types";
+import { Icon } from "@/components/Icon";
 
 export default function OutfitDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -45,11 +47,12 @@ export default function OutfitDetail() {
       <View style={[styles.hero, { paddingTop: insets.top + space.xxxl + space.xl }]}>
         <OutfitCollage items={items} size={collageSize} />
         <View style={[styles.heroBar, { top: insets.top + space.sm }]}>
-          <IconButton variant="glass" icon="chevron-left" accessibilityLabel="Terug" onPress={() => router.back()} />
+          <IconButton variant="glass" icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
           <IconButton
             variant="glass"
-            icon="heart"
-            color={outfit.is_favorite ? colors.danger : colors.ink}
+            icon="favorite"
+            weight={outfit.is_favorite ? "fill" : "regular"}
+            color={colors.ink}
             accessibilityLabel={outfit.is_favorite ? "Verwijder uit favorieten" : "Markeer als favoriet"}
             onPress={async () => {
               await setFavorite(id, !outfit.is_favorite);
@@ -79,7 +82,7 @@ export default function OutfitDetail() {
 
         <Button
           label="Pas deze outfit"
-          icon="user-check"
+          icon="tryon"
           size="lg"
           style={{ marginTop: space.xl }}
           onPress={() => router.push({ pathname: "/tryon/[outfitId]", params: { outfitId: id } })}
@@ -92,17 +95,28 @@ export default function OutfitDetail() {
               key={item.id}
               accessibilityRole="button"
               accessibilityLabel={item.name ?? "Kledingstuk"}
-              onPress={() => router.push({ pathname: "/item/[id]", params: { id: item.id } })}
+              onPress={() =>
+                item.owned === false
+                  ? router.push({ pathname: "/shop/[id]", params: { id: item.id } })
+                  : router.push({ pathname: "/item/[id]", params: { id: item.id } })
+              }
               style={[styles.itemRow, i < items.length - 1 && styles.itemDivider]}
             >
-              <ItemImage path={item.image_path} style={styles.thumb} />
-              <View style={{ flex: 1, gap: 2 }}>
+              <ItemImage path={item.image_path} category={item.category} style={styles.thumb} />
+              <View style={{ flex: 1, gap: 4 }}>
                 <Text style={type.bodyMedium} numberOfLines={1}>
                   {item.name ?? "Kledingstuk"}
                 </Text>
-                <Text style={type.small}>{item.category ? CATEGORY_SINGULAR[item.category] : ""}</Text>
+                {item.owned === false ? (
+                  <View style={styles.shopMeta}>
+                    <ShopBadge source={item.shop_source} />
+                    {formatPrice(item) && <Text style={type.small}>{formatPrice(item)}</Text>}
+                  </View>
+                ) : (
+                  <Text style={type.small}>{item.category ? CATEGORY_SINGULAR[item.category] : ""}</Text>
+                )}
               </View>
-              <Feather name="chevron-right" size={18} color={colors.muted} />
+              <Icon name="forward" size={18} color={colors.muted} />
             </Pressable>
           ))}
         </View>
@@ -142,4 +156,5 @@ const styles = StyleSheet.create({
   itemRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
   itemDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   thumb: { width: 48, height: 64, borderRadius: radius.sm },
+  shopMeta: { flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" },
 });

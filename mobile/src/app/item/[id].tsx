@@ -65,8 +65,10 @@ export default function ItemDetail() {
             setBusy(null);
             return Alert.alert("Verwijderen mislukt", error.message);
           }
-          await supabase.storage.from("wardrobe").remove([item.image_path]);
-          forgetSignedUrl("wardrobe", item.image_path);
+          if (item.image_path) {
+            await supabase.storage.from("wardrobe").remove([item.image_path]);
+            forgetSignedUrl("wardrobe", item.image_path);
+          }
           router.back();
         },
       },
@@ -90,7 +92,7 @@ export default function ItemDetail() {
           ),
         }}
       />
-      <ItemImage path={item.image_path} style={styles.image} accessibilityLabel={item.name ?? "Kledingstuk"} />
+      <ItemImage path={item.image_path} category={item.category} style={styles.image} accessibilityLabel={item.name ?? "Kledingstuk"} />
 
       {editing && fields ? (
         <View style={{ marginTop: space.xl }}>
@@ -127,18 +129,18 @@ export default function ItemDetail() {
           <View style={styles.actions}>
             <Button
               label="Genereer outfits met dit stuk"
-              icon="star"
+              icon="generate"
               size="lg"
               onPress={() => router.push({ pathname: "/outfit/generate", params: { anchor: id } })}
             />
             <Button
               label="Opnieuw analyseren"
-              icon="refresh-cw"
+              icon="reanalyse"
               variant="secondary"
               onPress={reclassify}
               loading={busy === "classify"}
             />
-            <Button label="Verwijderen" icon="trash-2" variant="danger" onPress={confirmDelete} loading={busy === "delete"} />
+            <Button label="Verwijderen" icon="delete" variant="danger" onPress={confirmDelete} loading={busy === "delete"} />
           </View>
         </>
       )}

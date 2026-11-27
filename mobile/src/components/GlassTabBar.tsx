@@ -1,17 +1,14 @@
-import { Feather } from "@expo/vector-icons";
 import type { BottomTabBarProps } from "expo-router/tabs";
-import type { ComponentProps } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { colors, TAB_BAR } from "@/lib/theme";
 import { Glass } from "./Glass";
-
-type IconName = ComponentProps<typeof Feather>["name"];
+import { Icon, type IconName } from "./Icon";
 
 const ICONS: Record<string, IconName> = {
-  index: "grid",
-  outfits: "layers",
-  tryon: "user-check",
-  profile: "user",
+  index: "wardrobe",
+  outfits: "outfits",
+  tryon: "tryon",
+  profile: "profile",
 };
 
 /** Zwevende matglazen tabbalk met iconen; actieve tab krijgt een inktcirkel. */
@@ -41,9 +38,10 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab, insets
                   hitSlop={4}
                 >
                   <View style={[styles.iconWrap, focused && styles.iconActive]}>
-                    <Feather
-                      name={ICONS[route.name] ?? "circle"}
-                      size={20}
+                    <Icon
+                      name={ICONS[route.name] ?? "wardrobe"}
+                      size={22}
+                      weight={focused ? "fill" : "light"}
                       color={focused ? colors.onInk : colors.muted}
                     />
                   </View>

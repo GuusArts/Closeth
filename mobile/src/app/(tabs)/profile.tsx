@@ -70,7 +70,7 @@ export default function Profile() {
         ))}
       </View>
 
-      <Button label="Uitloggen" icon="log-out" variant="danger" onPress={() => supabase.auth.signOut()} style={{ marginTop: space.xxl }} />
+      <Button label="Uitloggen" icon="signOut" variant="danger" onPress={() => supabase.auth.signOut()} style={{ marginTop: space.xxl }} />
     </Screen>
   );
 }

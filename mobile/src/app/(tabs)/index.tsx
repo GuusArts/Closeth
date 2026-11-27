@@ -1,4 +1,3 @@
-import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -33,6 +32,8 @@ import {
 } from "@/lib/taxonomy";
 import { colors, fonts, PAGE, radius, space } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
+import { Icon } from "@/components/Icon";
+import { CATEGORY_ICONS, SEASON_ICONS } from "@/lib/icons";
 
 export default function Wardrobe() {
   const { data: items, loading, reload } = useItems();
@@ -66,7 +67,7 @@ export default function Wardrobe() {
       />
 
       <View style={styles.search}>
-        <Feather name="search" size={17} color={colors.muted} />
+        <Icon name="search" size={19} color={colors.muted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -83,6 +84,7 @@ export default function Wardrobe() {
         {CATEGORIES.map((c) => (
           <Chip
             key={c}
+            icon={CATEGORY_ICONS[c]}
             label={CATEGORY_LABELS[c]}
             selected={category === c}
             onPress={() => setCategory(category === c ? null : c)}
@@ -93,6 +95,7 @@ export default function Wardrobe() {
         {SEASONS.map((s) => (
           <Chip
             key={s}
+            icon={SEASON_ICONS[s]}
             label={SEASON_LABELS[s]}
             selected={season === s}
             onPress={() => setSeason(season === s ? null : s)}
@@ -118,13 +121,13 @@ export default function Wardrobe() {
             <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.ink} />
           ) : items.length === 0 ? (
             <EmptyState
-              icon="camera"
+              icon="wardrobe"
               title="Je kast is nog leeg"
               text="Fotografeer je eerste kledingstuk. De AI herkent categorie, kleur, materiaal en seizoen."
-              action={<Button label="Kledingstuk toevoegen" icon="plus" onPress={() => router.push("/add-item")} />}
+              action={<Button label="Kledingstuk toevoegen" icon="add" onPress={() => router.push("/add-item")} />}
             />
           ) : (
-            <EmptyState icon="filter" title="Niets gevonden" text="Pas je filters of zoekterm aan." />
+            <EmptyState icon="noResults" title="Niets gevonden" text="Pas je filters of zoekterm aan." />
           )
         }
       />
@@ -134,7 +137,7 @@ export default function Wardrobe() {
         onPress={() => router.push("/add-item")}
         style={({ pressed }) => [styles.fab, { bottom: fabBottom }, pressed && { opacity: 0.9 }]}
       >
-        <Feather name="plus" size={26} color={colors.onInk} />
+        <Icon name="add" size={26} color={colors.onInk} weight="regular" />
       </Pressable>
     </SafeAreaView>
   );

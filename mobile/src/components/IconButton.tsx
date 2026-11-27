@@ -1,11 +1,12 @@
-import { Feather } from "@expo/vector-icons";
-import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { colors } from "@/lib/theme";
 import { Glass } from "./Glass";
+import { Icon, type IconName } from "./Icon";
+import type { IconWeight } from "phosphor-react-native";
 
 interface Props {
-  icon: ComponentProps<typeof Feather>["name"];
+  icon: IconName;
+  weight?: IconWeight;
   accessibilityLabel: string;
   onPress?: () => void;
   /** "glass" voor knoppen die op een foto liggen. */
@@ -15,8 +16,8 @@ interface Props {
 }
 
 /** Ronde 44px icoonknop. */
-export function IconButton({ icon, accessibilityLabel, onPress, variant = "surface", color = colors.ink, style }: Props) {
-  const content = <Feather name={icon} size={19} color={color} />;
+export function IconButton({ icon, weight = "regular", accessibilityLabel, onPress, variant = "surface", color = colors.ink, style }: Props) {
+  const content = <Icon name={icon} size={20} color={color} weight={weight} />;
   return (
     <Pressable
       accessibilityRole="button"

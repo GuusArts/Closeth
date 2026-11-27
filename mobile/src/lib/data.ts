@@ -43,11 +43,26 @@ function useFocusQuery<T>(initial: T, fetcher: () => Promise<T>, key = ""): Quer
   return { data, loading, error, reload };
 }
 
+/** Kledingstukken die je bezit (zonder winkelsuggesties). */
 export function useItems() {
   return useFocusQuery<ClothingItem[]>([], async () => {
     const { data, error } = await supabase
       .from("clothing_items")
       .select("*")
+      .eq("owned", true)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as ClothingItem[];
+  });
+}
+
+/** Online winkelsuggesties (owned = false). */
+export function useShopItems() {
+  return useFocusQuery<ClothingItem[]>([], async () => {
+    const { data, error } = await supabase
+      .from("clothing_items")
+      .select("*")
+      .eq("owned", false)
       .order("created_at", { ascending: false });
     if (error) throw error;
     return (data ?? []) as ClothingItem[];

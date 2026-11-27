@@ -1,4 +1,3 @@
-import { Feather } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -13,6 +12,7 @@ import { useUserId } from "@/lib/auth";
 import { useOutfit, useProfile } from "@/lib/data";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
 import { outfitItems } from "@/lib/types";
+import { Icon } from "@/components/Icon";
 
 type State =
   | { kind: "idle" }
@@ -61,14 +61,14 @@ export default function TryOnOutfit() {
       <Screen edges={["bottom"]}>
         <View style={styles.noPhoto}>
           <View style={styles.icon}>
-            <Feather name="user" size={28} color={colors.gold} />
+            <Icon name="tryon" size={32} color={colors.gold} />
           </View>
           <Text style={[type.display, styles.center]}>Eerst een foto van jezelf</Text>
           <Text style={[type.small, styles.center]}>
             Gebruik een foto van top tot teen, recht van voren, tegen een rustige achtergrond. Je foto blijft privé.
           </Text>
           <Button label="Maak een foto" icon="camera" size="lg" onPress={() => upload("camera")} loading={uploading} style={styles.stretch} />
-          <Button label="Kies uit galerij" icon="image" variant="secondary" onPress={() => upload("library")} disabled={uploading} style={styles.stretch} />
+          <Button label="Kies uit galerij" icon="library" variant="secondary" onPress={() => upload("library")} disabled={uploading} style={styles.stretch} />
         </View>
       </Screen>
     );
@@ -120,7 +120,7 @@ export default function TryOnOutfit() {
 
       <Button
         label={state.kind === "done" ? "Opnieuw passen" : "Start passen"}
-        icon="user-check"
+        icon="tryon"
         size="lg"
         onPress={start}
         loading={state.kind === "running"}

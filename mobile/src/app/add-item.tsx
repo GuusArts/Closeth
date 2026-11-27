@@ -1,4 +1,3 @@
-import { Feather } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -12,6 +11,7 @@ import { useUserId } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { colors, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
+import { Icon } from "@/components/Icon";
 
 type Step =
   | { kind: "pick" }
@@ -78,7 +78,7 @@ export default function AddItem() {
       <Screen edges={[]}>
         <View style={styles.pick}>
           <View style={styles.illustration}>
-            <Feather name="camera" size={28} color={colors.gold} />
+            <Icon name="camera" size={32} color={colors.gold} />
           </View>
           <Text style={[type.display, styles.center]}>Fotografeer een kledingstuk</Text>
           <Text style={[type.small, styles.center]}>
@@ -87,7 +87,7 @@ export default function AddItem() {
           </Text>
           <View style={styles.actions}>
             <Button label="Maak een foto" icon="camera" onPress={() => start("camera")} size="lg" />
-            <Button label="Kies uit galerij" icon="image" variant="secondary" onPress={() => start("library")} size="lg" />
+            <Button label="Kies uit galerij" icon="library" variant="secondary" onPress={() => start("library")} size="lg" />
           </View>
         </View>
       </Screen>
@@ -125,7 +125,7 @@ export default function AddItem() {
       </View>
       {step.aiFailed ? (
         <View style={[styles.notice, styles.noticeWarn]}>
-          <Feather name="alert-circle" size={16} color={colors.danger} />
+          <Icon name="warning" size={18} color={colors.danger} weight="regular" />
           <Text style={[type.small, { color: colors.danger, flex: 1 }]}>{step.aiFailed}</Text>
         </View>
       ) : (

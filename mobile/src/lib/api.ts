@@ -99,7 +99,40 @@ export function generateOutfits(params: {
   count?: number;
   anchor_item_id?: string;
 }) {
-  return invoke<{ outfits: (Outfit & { item_ids: string[] })[] }>("generate-outfits", params);
+  return invoke<{ outfits: (Outfit & { item_ids: string[] })[]; source?: "ai" | "rules" }>(
+    "generate-outfits",
+    params,
+  );
+}
+
+export type ShopSource = "serpapi" | "links";
+
+/** Zoekt online naar stukken die je kast aanvullen (slaat ze op als owned = false). */
+export function shopSuggestions(params: { occasion?: string; season?: string; count?: number }) {
+  return invoke<{ items: ClothingItem[]; idea_source: string; shopping: ShopSource }>("shop-suggestions", params);
+}
+
+/** Gekocht: winkelsuggestie wordt een gewoon kledingstuk in je kast. */
+export async function markOwned(itemId: string): Promise<void> {
+  const { error } = await supabase.from("clothing_items").update({ owned: true }).eq("id", itemId);
+  if (error) throw new AppError(`Opslaan mislukt: ${error.message}`);
+}
+
+/** Verwijdert een winkelsuggestie, inclusief productfoto. */
+export async function removeSuggestion(item: Pick<ClothingItem, "id" | "image_path">): Promise<void> {
+  if (item.image_path) await supabase.storage.from("wardrobe").remove([item.image_path]);
+  const { error } = await supabase.from("clothing_items").delete().eq("id", item.id);
+  if (error) throw new AppError(`Verwijderen mislukt: ${error.message}`);
+}
+
+/** "€ 59,95" — of undefined als er geen prijs is. */
+export function formatPrice(item: Pick<ClothingItem, "price" | "currency">): string | undefined {
+  if (item.price == null) return undefined;
+  try {
+    return new Intl.NumberFormat("nl-NL", { style: "currency", currency: item.currency ?? "EUR" }).format(item.price);
+  } catch {
+    return `€ ${item.price}`;
+  }
 }
 
 export function tryOn(outfitId: string, photoPath?: string) {

@@ -1,8 +1,10 @@
-import { Feather } from "@expo/vector-icons";
 import { Image, type ImageStyle } from "expo-image";
 import { StyleSheet, View, type StyleProp } from "react-native";
+import { CATEGORY_ICONS } from "@/lib/icons";
 import { useSignedUrl, type Bucket } from "@/lib/storage";
+import type { Category } from "@/lib/taxonomy";
 import { colors } from "@/lib/theme";
+import { Icon } from "./Icon";
 
 interface Props {
   path: string | null | undefined;
@@ -10,15 +12,17 @@ interface Props {
   style?: StyleProp<ImageStyle>;
   contentFit?: "cover" | "contain";
   accessibilityLabel?: string;
+  /** Voor het placeholder-icoon als er geen foto is (bv. winkelsuggestie zonder productfoto). */
+  category?: Category | null;
 }
 
 /** Toont een afbeelding uit een privé bucket via een (gecachte) signed URL. */
-export function ItemImage({ path, bucket = "wardrobe", style, contentFit = "cover", accessibilityLabel }: Props) {
+export function ItemImage({ path, bucket = "wardrobe", style, contentFit = "cover", accessibilityLabel, category }: Props) {
   const url = useSignedUrl(bucket, path);
   if (!path) {
     return (
       <View style={[styles.placeholder, style as object]}>
-        <Feather name="image" size={20} color={colors.muted} />
+        <Icon name={category ? CATEGORY_ICONS[category] : "wardrobe"} size={26} color={colors.muted} weight="thin" />
       </View>
     );
   }

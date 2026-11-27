@@ -1,7 +1,6 @@
-import { Feather } from "@expo/vector-icons";
-import type { ComponentProps } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { colors, fonts, radius, space } from "@/lib/theme";
+import { Icon, type IconName } from "./Icon";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -9,7 +8,7 @@ interface Props {
   label: string;
   onPress?: () => void;
   variant?: Variant;
-  icon?: ComponentProps<typeof Feather>["name"];
+  icon?: IconName;
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
@@ -39,7 +38,7 @@ export function Button({ label, onPress, variant = "primary", icon, loading, dis
         <ActivityIndicator color={v.fg} />
       ) : (
         <View style={styles.row}>
-          {icon && <Feather name={icon} size={17} color={v.fg} />}
+          {icon && <Icon name={icon} size={19} color={v.fg} weight={icon === "ai" ? "fill" : "regular"} />}
           <Text style={[styles.label, { color: v.fg }]}>{label}</Text>
         </View>
       )}

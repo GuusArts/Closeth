@@ -5,7 +5,8 @@ export type AiStatus = "pending" | "processing" | "done" | "failed";
 export interface ClothingItem {
   id: string;
   user_id: string;
-  image_path: string;
+  /** Kan leeg zijn bij een winkelsuggestie zonder productfoto. */
+  image_path: string | null;
   name: string | null;
   category: Category | null;
   subcategory: string | null;
@@ -23,6 +24,15 @@ export interface ClothingItem {
   ai_error: string | null;
   times_worn: number;
   created_at: string;
+  /** false = online winkelsuggestie, nog niet in je kast. */
+  owned: boolean;
+  shop_title: string | null;
+  shop_url: string | null;
+  shop_source: string | null;
+  price: number | null;
+  currency: string | null;
+  /** Waarom dit stuk je kast aanvult (winkelsuggesties). */
+  reasoning: string | null;
 }
 
 export interface OutfitItemLink {

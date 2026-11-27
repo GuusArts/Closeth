@@ -1,10 +1,10 @@
-import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius, space, type } from "@/lib/theme";
 import { outfitItems, type Outfit } from "@/lib/types";
 import { AiBadge } from "./AiBadge";
 import { OutfitCollage } from "./OutfitCollage";
+import { Icon } from "./Icon";
 
 export function OutfitCard({ outfit, onToggleFavorite }: { outfit: Outfit; onToggleFavorite?: () => void }) {
   const items = outfitItems(outfit);
@@ -34,7 +34,7 @@ export function OutfitCard({ outfit, onToggleFavorite }: { outfit: Outfit; onTog
           hitSlop={10}
           style={styles.heart}
         >
-          <Feather name="heart" size={19} color={outfit.is_favorite ? colors.danger : colors.muted} />
+          <Icon name="favorite" size={20} color={outfit.is_favorite ? colors.ink : colors.muted} weight={outfit.is_favorite ? "fill" : "light"} />
         </Pressable>
       )}
     </Pressable>

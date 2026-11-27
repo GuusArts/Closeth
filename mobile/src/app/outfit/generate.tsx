@@ -1,7 +1,6 @@
-import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { ChipRow } from "@/components/ChipRow";
@@ -9,12 +8,15 @@ import { ItemImage } from "@/components/ItemImage";
 import { OutfitCard } from "@/components/OutfitCard";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
-import { OUTFIT_SELECT, errorMessage, generateOutfits } from "@/lib/api";
+import { OUTFIT_SELECT, errorMessage, generateOutfits, shopSuggestions, type ShopSource } from "@/lib/api";
+import { ShopCard, ShopCardSkeleton } from "@/components/ShopCard";
 import { useItem } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { SEASONS, SEASON_LABELS, currentSeason, type Season } from "@/lib/taxonomy";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
-import type { Outfit } from "@/lib/types";
+import type { ClothingItem, Outfit } from "@/lib/types";
+import { Icon } from "@/components/Icon";
+import { OCCASION_ICONS, SEASON_ICONS } from "@/lib/icons";
 
 const OCCASIONS = ["Werk", "Casual", "Date", "Feest", "Sport", "Bruiloft"];
 
@@ -29,6 +31,27 @@ export default function Generate() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<Outfit[]>([]);
+  const [shop, setShop] = useState<{
+    loading: boolean;
+    items: ClothingItem[];
+    shopping: ShopSource | null;
+    error: string | null;
+  }>({ loading: false, items: [], shopping: null, error: null });
+
+  /** Zoekt online naar stukken die je kast aanvullen, met dezelfde gelegenheid en hetzelfde seizoen. */
+  async function findShopItems() {
+    setShop((s) => ({ ...s, loading: true, error: null }));
+    try {
+      const res = await shopSuggestions({
+        occasion: custom.trim() || occasion || undefined,
+        season: SEASON_LABELS[season],
+        count: 4,
+      });
+      setShop({ loading: false, items: res.items, shopping: res.shopping, error: null });
+    } catch (err) {
+      setShop((s) => ({ ...s, loading: false, error: errorMessage(err) }));
+    }
+  }
 
   async function run() {
     setLoading(true);
@@ -45,6 +68,8 @@ export default function Generate() {
       const ids = res.outfits.map((o) => o.id);
       const { data } = await supabase.from("outfits").select(OUTFIT_SELECT).in("id", ids);
       setResults(((data ?? []) as unknown as Outfit[]).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
+      // Daarna (niet blokkerend) online aanvullingen zoeken.
+      if (!anchor) findShopItems();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -56,7 +81,7 @@ export default function Generate() {
     <Screen edges={["bottom"]}>
       {anchor && anchorItem && (
         <View style={styles.anchor}>
-          <ItemImage path={anchorItem.image_path} style={styles.anchorImg} />
+          <ItemImage path={anchorItem.image_path} category={anchorItem.category} style={styles.anchorImg} />
           <View style={{ flex: 1 }}>
             <Text style={type.label}>Outfits rond</Text>
             <Text style={type.bodyMedium}>{anchorItem.name}</Text>
@@ -69,6 +94,7 @@ export default function Generate() {
         {OCCASIONS.map((o) => (
           <Chip
             key={o}
+            icon={OCCASION_ICONS[o]}
             label={o}
             selected={occasion === o && !custom}
             onPress={() => {
@@ -90,7 +116,7 @@ export default function Generate() {
       <SectionHeader title="Seizoen" />
       <ChipRow wrap>
         {SEASONS.map((s) => (
-          <Chip key={s} label={SEASON_LABELS[s]} selected={season === s} onPress={() => setSeason(s)} />
+          <Chip key={s} icon={SEASON_ICONS[s]} label={SEASON_LABELS[s]} selected={season === s} onPress={() => setSeason(s)} />
         ))}
       </ChipRow>
 
@@ -106,16 +132,16 @@ export default function Generate() {
 
       <SectionHeader title="Aantal outfits" />
       <View style={styles.stepper}>
-        <StepButton icon="minus" label="Minder" onPress={() => setCount(Math.max(1, count - 1))} disabled={count <= 1} />
+        <StepButton icon="remove" label="Minder" onPress={() => setCount(Math.max(1, count - 1))} disabled={count <= 1} />
         <Text style={styles.count} accessibilityLiveRegion="polite">
           {count}
         </Text>
-        <StepButton icon="plus" label="Meer" onPress={() => setCount(Math.min(5, count + 1))} disabled={count >= 5} />
+        <StepButton icon="add" label="Meer" onPress={() => setCount(Math.min(5, count + 1))} disabled={count >= 5} />
       </View>
 
       <Button
         label={loading ? "Stylist aan het werk…" : "Genereer outfits"}
-        icon="star"
+        icon="generate"
         onPress={run}
         loading={loading}
         size="lg"
@@ -132,13 +158,50 @@ export default function Generate() {
                 <OutfitCard outfit={o} />
                 {o.reasoning && (
                   <View style={styles.reason}>
-                    <Feather name="star" size={13} color={colors.gold} />
+                    <Icon name="ai" size={13} color={colors.gold} weight="fill" />
                     <Text style={[type.small, { flex: 1, color: colors.ink }]}>{o.reasoning}</Text>
                   </View>
                 )}
               </View>
             ))}
           </View>
+        </>
+      )}
+
+      {!anchor && (
+        <>
+          <SectionHeader title="Aanvullen uit de winkel" />
+          <Text style={[type.small, { marginBottom: space.md }]}>
+            Stukken die je nog niet hebt, maar die veel combinaties met je kast mogelijk maken. Tik erop voor outfits en
+            om ze te passen.
+          </Text>
+          {shop.loading ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel} style={styles.carouselBleed}>
+              {[0, 1, 2].map((i) => (
+                <ShopCardSkeleton key={i} />
+              ))}
+            </ScrollView>
+          ) : shop.items.length > 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel} style={styles.carouselBleed}>
+              {shop.items.map((item) => (
+                <ShopCard key={item.id} item={item} />
+              ))}
+            </ScrollView>
+          ) : null}
+          {shop.shopping === "links" && !shop.loading && (
+            <Text style={[type.small, { marginTop: space.md }]}>
+              Zet een gratis SerpApi-sleutel aan voor productfoto&apos;s en passen.
+            </Text>
+          )}
+          {shop.error && <Text style={[type.small, styles.error]}>{shop.error}</Text>}
+          <Button
+            label={shop.items.length ? "Andere aanvullingen zoeken" : "Zoek aanvullingen online"}
+            icon="shop"
+            variant="secondary"
+            onPress={findShopItems}
+            loading={shop.loading}
+            style={{ marginTop: space.lg }}
+          />
         </>
       )}
     </Screen>
@@ -151,7 +214,7 @@ function StepButton({
   onPress,
   disabled,
 }: {
-  icon: "plus" | "minus";
+  icon: "add" | "remove";
   label: string;
   onPress: () => void;
   disabled: boolean;
@@ -164,7 +227,7 @@ function StepButton({
       disabled={disabled}
       style={[styles.stepBtn, disabled && { opacity: 0.4 }]}
     >
-      <Feather name={icon} size={18} color={colors.ink} />
+      <Icon name={icon} size={18} color={colors.ink} weight="regular" />
     </Pressable>
   );
 }
@@ -206,6 +269,8 @@ const styles = StyleSheet.create({
   },
   count: { fontFamily: fonts.display, fontSize: 36, lineHeight: 40, color: colors.ink, minWidth: 32, textAlign: "center" },
   error: { color: colors.danger, marginTop: space.md },
+  carousel: { gap: space.md, paddingHorizontal: space.xl },
+  carouselBleed: { marginHorizontal: -space.xl },
   reason: {
     flexDirection: "row",
     gap: space.sm,

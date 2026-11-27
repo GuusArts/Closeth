@@ -40,7 +40,7 @@ function RootNavigator() {
         headerTitleAlign: "center",
         headerLeft: ({ canGoBack }) =>
           canGoBack ? (
-            <IconButton icon="chevron-left" accessibilityLabel="Terug" onPress={() => router.back()} />
+            <IconButton icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
           ) : null,
         contentStyle: { backgroundColor: colors.bg },
       }}
@@ -52,7 +52,7 @@ function RootNavigator() {
           options={{
             title: "Nieuw stuk",
             presentation: "modal",
-            headerLeft: () => <IconButton icon="x" accessibilityLabel="Sluiten" onPress={() => router.back()} />,
+            headerLeft: () => <IconButton icon="close" accessibilityLabel="Sluiten" onPress={() => router.back()} />,
           }}
         />
         <Stack.Screen name="item/[id]" options={{ title: "" }} />
@@ -60,6 +60,8 @@ function RootNavigator() {
         <Stack.Screen name="outfit/generate" options={{ title: "Genereer met AI" }} />
         <Stack.Screen name="outfit/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="tryon/[outfitId]" options={{ title: "Virtueel passen" }} />
+        <Stack.Screen name="shop/index" options={{ title: "" }} />
+        <Stack.Screen name="shop/[id]" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!loggedIn}>
         <Stack.Screen name="login" options={{ headerShown: false }} />

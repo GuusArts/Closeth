@@ -1,13 +1,12 @@
-import { Feather } from "@expo/vector-icons";
-import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { colors, fonts, radius, space } from "@/lib/theme";
+import { Icon, type IconName } from "./Icon";
 
 interface Props {
   label: string;
   selected?: boolean;
   onPress?: () => void;
-  icon?: ComponentProps<typeof Feather>["name"];
+  icon?: IconName;
 }
 
 export function Chip({ label, selected, onPress, icon }: Props) {
@@ -21,7 +20,7 @@ export function Chip({ label, selected, onPress, icon }: Props) {
       hitSlop={6}
       style={[styles.chip, selected ? styles.selected : styles.idle]}
     >
-      {icon && <Feather name={icon} size={13} color={fg} />}
+      {icon && <Icon name={icon} size={16} color={fg} weight={selected ? "regular" : "light"} />}
       <Text style={[styles.label, { color: fg }]}>{label}</Text>
     </Pressable>
   );

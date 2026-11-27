@@ -1,10 +1,10 @@
-import { Feather } from "@expo/vector-icons";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { colors, space, type } from "@/lib/theme";
+import { Icon, type IconName } from "./Icon";
 
 interface Props {
-  icon: ComponentProps<typeof Feather>["name"];
+  icon: IconName;
   title: string;
   text?: string;
   action?: ReactNode;
@@ -14,7 +14,7 @@ export function EmptyState({ icon, title, text, action }: Props) {
   return (
     <View style={styles.root}>
       <View style={styles.icon}>
-        <Feather name={icon} size={24} color={colors.gold} />
+        <Icon name={icon} size={34} color={colors.gold} weight="light" />
       </View>
       <Text style={[type.h2, styles.center]}>{title}</Text>
       {text && <Text style={[type.small, styles.center, styles.text]}>{text}</Text>}
@@ -26,9 +26,9 @@ export function EmptyState({ icon, title, text, action }: Props) {
 const styles = StyleSheet.create({
   root: { alignItems: "center", gap: space.md, paddingVertical: space.xxxl, paddingHorizontal: space.xl },
   icon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: colors.goldSoft,
     alignItems: "center",
     justifyContent: "center",

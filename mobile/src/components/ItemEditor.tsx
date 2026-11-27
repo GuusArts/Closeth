@@ -1,4 +1,3 @@
-import { Feather } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
@@ -16,7 +15,9 @@ import {
 } from "@/lib/taxonomy";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
+import { CATEGORY_ICONS, SEASON_ICONS } from "@/lib/icons";
 import { Chip } from "./Chip";
+import { Icon } from "./Icon";
 import { ChipRow } from "./ChipRow";
 
 export type ItemFields = Pick<
@@ -77,7 +78,7 @@ export function ItemEditor({ value, onChange }: Props) {
       <Field label="Categorie">
         <ChipRow wrap>
           {CATEGORIES.map((c: Category) => (
-            <Chip key={c} label={CATEGORY_SINGULAR[c]} selected={value.category === c} onPress={() => set("category", c)} />
+            <Chip key={c} icon={CATEGORY_ICONS[c]} label={CATEGORY_SINGULAR[c]} selected={value.category === c} onPress={() => set("category", c)} />
           ))}
         </ChipRow>
       </Field>
@@ -96,7 +97,7 @@ export function ItemEditor({ value, onChange }: Props) {
       <Field label="Seizoen">
         <ChipRow wrap>
           {SEASONS.map((s) => (
-            <Chip key={s} label={SEASON_LABELS[s]} selected={value.seasons.includes(s)} onPress={() => toggleSeason(s)} />
+            <Chip key={s} icon={SEASON_ICONS[s]} label={SEASON_LABELS[s]} selected={value.seasons.includes(s)} onPress={() => toggleSeason(s)} />
           ))}
         </ChipRow>
       </Field>
@@ -175,7 +176,7 @@ function TagInput({
     <View style={{ gap: space.sm }}>
       <ChipRow wrap>
         {values.map((v) => (
-          <Chip key={v} label={v} icon="x" selected onPress={() => onChange(values.filter((x) => x !== v))} />
+          <Chip key={v} label={v} icon="close" selected onPress={() => onChange(values.filter((x) => x !== v))} />
         ))}
       </ChipRow>
       <View style={styles.tagRow}>
@@ -190,7 +191,7 @@ function TagInput({
           returnKeyType="done"
         />
         <Pressable accessibilityRole="button" accessibilityLabel={placeholder} onPress={add} style={styles.addBtn}>
-          <Feather name="plus" size={18} color={colors.ink} />
+          <Icon name="add" size={18} color={colors.ink} weight="regular" />
         </Pressable>
       </View>
     </View>
