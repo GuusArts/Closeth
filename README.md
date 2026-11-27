@@ -36,13 +36,18 @@ Closeth draait voor eigen gebruik volledig gratis:
 |---|---|---|
 | Database, login, opslag, serverfuncties | Supabase Free | 500 MB database, 1 GB foto's (±4.000 kledingstukken). Het project pauzeert na 7 dagen zonder gebruik; hervat het met één klik in het dashboard. |
 | App op je telefoon | Expo Go (App Store / Play Store) | Geen Apple-ontwikkelaarsaccount nodig. |
-| Kenmerken van kleding | Zelf invullen in de app | Automatisch herkennen kan met een Claude-sleutel (zie onder). |
-| Outfits genereren | Ingebouwde regelgenerator | Kijkt naar seizoen, formaliteit, warmte en kleurcombinaties. |
+| Kenmerken van kleding | **Google Gemini (gratis tier)**, met OpenRouter als gratis reserve | Zonder sleutel vul je ze zelf in. |
+| Outfits genereren | Gemini of OpenRouter; anders de ingebouwde regelgenerator | De regelgenerator kijkt naar seizoen, formaliteit, warmte en kleurcombinaties, en springt ook in als de AI faalt. |
+| Online aanvullen | SerpApi Google Shopping (gratis: 250 zoekopdrachten per maand) | Vindt echte producten die je kast aanvullen, met outfits erbij om te passen. Zonder sleutel krijg je zoeklinks. |
 | Virtueel passen | Publieke IDM-VTON Space op Hugging Face | Alleen bovenstukken en jassen. Kan druk zijn of een dagquotum hebben; een gratis `HF_TOKEN` geeft meer quotum. Licentie alleen voor niet-commercieel gebruik. |
 
-**Optioneel, bijna gratis:** met een `ANTHROPIC_API_KEY` herkent Claude Haiku 5.5 je
-kleding automatisch (rond $0,0005 per stuk, dus 200 stukken ≈ $0,10) en stelt
-AI de outfits samen. Hiervoor moet je wel tegoed kopen bij Anthropic.
+**De gratis sleutels** vraagt `setup.cmd` je stap voor stap; je kunt ze ook overslaan.
+
+- **Gemini:** maak je aan op [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Let op: Google kan gegevens uit de gratis tier gebruiken om zijn producten te verbeteren.
+- **OpenRouter:** maak je aan op [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys).
+- **SerpApi:** maak je aan op [serpapi.com](https://serpapi.com/manage-api-key).
+
+Wil je de hoogste kwaliteit, dan kun je ook een betaalde `ANTHROPIC_API_KEY` (Claude) instellen.
 
 ## Snel starten
 
@@ -73,7 +78,7 @@ npx supabase db push --remote
 Serverfuncties uploaden (zonder Docker):
 
 ```bash
-npx supabase functions deploy classify-item generate-outfits try-on --use-api
+npx supabase functions deploy classify-item generate-outfits try-on shop-suggestions --use-api
 ```
 
 Alleen als je optionele sleutels wilt gebruiken:
@@ -106,14 +111,17 @@ Scan de QR-code met de Expo Go-app op je telefoon.
 
 ## Configuratie (secrets, allemaal optioneel)
 
+Alle opties staan met uitleg in `supabase/functions/.env.example`. De belangrijkste:
+
 | Secret | Standaard | Doel |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | leeg (gratis modus) | Automatisch herkennen en AI-outfits |
-| `CLAUDE_MODEL` | `claude-haiku-5-5` | Bijv. `claude-opus-5-5` voor de hoogste kwaliteit (duurder) |
+| `GEMINI_API_KEY` | leeg | Gratis AI: herkennen, outfits, winkelideeën |
+| `OPENROUTER_API_KEY` | leeg | Gratis reserve als het Gemini-quotum op is |
+| `ANTHROPIC_API_KEY` | leeg | Betaald (Claude), hoogste kwaliteit |
+| `AI_PROVIDERS` | `gemini,openrouter,claude` | Volgorde waarin de AI-providers geprobeerd worden |
+| `SERPAPI_KEY` | leeg | Echte producten zoeken (gratis: 250 per maand) |
 | `TRYON_PROVIDER` | `hf` (gratis) | `fal` voor betaald FASHN, ook broeken, rokken en jurken |
 | `HF_TOKEN` | leeg | Gratis Hugging Face-token voor meer pas-quotum |
-| `FAL_KEY` | leeg | Alleen nodig bij `TRYON_PROVIDER=fal` |
-| `DAILY_CLASSIFY_LIMIT` | `100` | Max. classificaties per gebruiker per 24 uur |
-| `DAILY_GENERATE_LIMIT` | `30` | Max. AI-generaties per gebruiker per 24 uur |
+| `DAILY_SHOP_LIMIT` | `10` | Max. keer winkelsuggesties ophalen per 24 uur |
 
 Het aantal keer passen per dag staat per gebruiker in `profiles.daily_tryon_limit` (standaard 5).

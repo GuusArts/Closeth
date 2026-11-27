@@ -34,7 +34,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 $GitHubRepo   = 'GuusArts/Closeth'
 $GitHubBranch = 'claude/focused-allen-d7w19i'
 $Migration    = '20261120000000'
-$Functions    = @('classify-item', 'generate-outfits', 'try-on')
+$Functions    = @('classify-item', 'generate-outfits', 'try-on', 'shop-suggestions')
 
 # ---------------------------------------------------------------------------
 # Hulpfuncties
@@ -307,13 +307,16 @@ function Test-Schema {
   $headers = @{ apikey = $AnonKey }
   if ($AnonKey -like 'eyJ*') { $headers.Authorization = "Bearer $AnonKey" }
   $result = 'ok'
-  foreach ($table in @('clothing_items', 'outfits', 'tryon_results')) {
+  # 'clothing_items?select=id,owned' controleert ook de nieuwste migratie (winkelsuggesties).
+  foreach ($query in @('clothing_items?select=id,owned', 'outfits?select=id', 'tryon_results?select=id')) {
+    $table = $query.Split('?')[0]
     try {
-      Invoke-WebRequest -Uri "$ApiUrl/rest/v1/$table`?select=id&limit=1" -Headers $headers -UseBasicParsing | Out-Null
+      Invoke-WebRequest -Uri "$ApiUrl/rest/v1/$query&limit=1" -Headers $headers -UseBasicParsing | Out-Null
     } catch {
       $status = 0
       if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
-      if ($status -eq 404) { return 'missing' }
+      # 404 = tabel ontbreekt, 400 = kolom ontbreekt (migratie nog niet toegepast)
+      if ($status -eq 404 -or $status -eq 400) { return 'missing' }
       Warn "Controle van tabel '$table' lukte niet (HTTP ${status}: $($_.Exception.Message))."
       $result = 'unknown'
     }
@@ -324,7 +327,7 @@ function Test-Schema {
 Step "Database en opslag aanmaken"
 $schema = Test-Schema
 if ($schema -eq 'ok') {
-  Ok "De tabellen bestaan al"
+  Ok "De tabellen bestaan al en zijn up-to-date"
 } else {
   $done = $false
   $lastPush = $null
@@ -393,7 +396,63 @@ if ($missing.Count -gt 0) {
   $missing = Get-MissingFunctions
 }
 if ($missing.Count -gt 0) { Fail "Deze functies staan nog niet online: $($missing -join ', '). Stuur setup-log.txt mee." }
-Ok "classify-item, generate-outfits en try-on staan online"
+Ok "Alle serverfuncties staan online ($($Functions -join ', '))"
+
+# ---------------------------------------------------------------------------
+# Optioneel: gratis AI- en winkelsleutels
+# ---------------------------------------------------------------------------
+Step "Gratis AI en winkelzoeken (optioneel)"
+$secretList = Supa secrets list
+$skipFile = Join-Path $Root 'supabase\.temp\closeth-overgeslagen-sleutels'
+$skipped = @()
+if (Test-Path $skipFile) { $skipped = @(Get-Content $skipFile) }
+
+function Test-GeminiKey([string]$key) {
+  try {
+    Invoke-WebRequest -Uri 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1' -Headers @{ 'x-goog-api-key' = $key } -UseBasicParsing | Out-Null
+    return $true
+  } catch { return $false }
+}
+
+$optionalKeys = @(
+  @{ Name = 'GEMINI_API_KEY'; Title = 'Google Gemini (gratis)'; Url = 'https://aistudio.google.com/apikey';
+     Why = 'Herkent je kleding automatisch op de foto en stelt slimmere outfits samen. Gratis met een dagquotum; Google kan gratis-tier-gegevens gebruiken om producten te verbeteren.' },
+  @{ Name = 'OPENROUTER_API_KEY'; Title = 'OpenRouter (gratis reserve)'; Url = 'https://openrouter.ai/settings/keys';
+     Why = 'Reserve als je Gemini-quotum op is: gratis modellen die ook foto''s kunnen lezen.' },
+  @{ Name = 'SERPAPI_KEY'; Title = 'SerpApi Google Shopping (gratis, 250 zoekopdrachten/maand)'; Url = 'https://serpapi.com/manage-api-key';
+     Why = 'Vindt echte producten online (foto, prijs, winkel) die je kast aanvullen, zodat je ze ook virtueel kunt passen.' }
+)
+
+$newSkips = @($skipped)
+foreach ($k in $optionalKeys) {
+  if ($secretList.Out -match [regex]::Escape($k.Name)) { Ok "$($k.Title): staat al ingesteld"; continue }
+  if ($skipped -contains $k.Name) { Info "$($k.Title): eerder overgeslagen (verwijder $skipFile om opnieuw te kiezen)"; continue }
+  Write-Host ""
+  Write-Host "    $($k.Title)" -ForegroundColor White
+  Write-Host "    $($k.Why)" -ForegroundColor Gray
+  $answer = Read-Host "    Instellen? Ik open de pagina waar je gratis een sleutel maakt. [j/N]"
+  if ($answer -notmatch '^(j|ja|y|yes)$') { $newSkips += $k.Name; continue }
+  Start-Process $k.Url
+  for ($attempt = 1; $attempt -le 2; $attempt++) {
+    $secure = Read-Host "    Plak de sleutel (wordt niet getoond)" -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { $value = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr).Trim() }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+    if (-not $value) { Warn "Leeg, overgeslagen."; break }
+    if ($k.Name -eq 'GEMINI_API_KEY' -and -not (Test-GeminiKey $value)) {
+      Warn "Deze Gemini-sleutel werkt niet (controleer of je hem helemaal hebt gekopieerd)."
+      continue
+    }
+    $r = SupaQuiet secrets set "$($k.Name)=$value"
+    $value = $null
+    if ($r.Code -eq 0) { Ok "$($k.Title) ingesteld" } else { Warn "Opslaan mislukt; je kunt het later opnieuw proberen door dit script te draaien." }
+    break
+  }
+}
+if ($newSkips.Count -gt $skipped.Count) {
+  New-Item -ItemType Directory -Force -Path (Split-Path $skipFile) | Out-Null
+  $newSkips | Select-Object -Unique | Set-Content -Path $skipFile -Encoding ASCII
+}
 
 # ---------------------------------------------------------------------------
 # 6. App-configuratie

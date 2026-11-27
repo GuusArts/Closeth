@@ -35,6 +35,33 @@ standaard de publieke IDM-VTON Space op Hugging Face (`TRYON_PROVIDER=hf`).
 
 Ga je de app ooit aanbieden aan anderen, schakel dan over op `TRYON_PROVIDER=fal`.
 
+## AI-providers en terugval
+
+Alle AI-aanroepen lopen via één laag (`supabase/functions/_shared/ai.ts`). De
+providers worden op volgorde geprobeerd; faalt er één, bijvoorbeeld omdat het
+quotum op is, dan volgt de volgende:
+
+1. **Google Gemini (gratis tier).** Closeth kiest automatisch het nieuwste Flash-Lite-model, omdat dat het ruimste gratis quotum heeft. Dit model kan foto's lezen, en via `responseJsonSchema` komt het antwoord gegarandeerd in de juiste structuur terug.
+2. **OpenRouter (gratis modellen).** `openrouter/free` kiest zelf een gratis model dat beeld ondersteunt, bijvoorbeeld Gemma 4.
+3. **Claude (betaald).** Structured outputs voor de hoogste kwaliteit.
+4. **Geen AI.** Je vult de kenmerken zelf in en de regelgenerator maakt de outfits.
+
+Gratis modellen schrijven waarden soms net anders ("Lente" in plaats van
+"spring"). Een normalisatiestap zet dat om voordat het antwoord wordt gecontroleerd.
+
+## Online winkelsuggesties
+
+`shop-suggestions` werkt in drie stappen:
+
+1. De AI (of een simpele regel) bedenkt welke stukken je kast het meest aanvullen.
+2. SerpApi Google Shopping zoekt per idee een echt product, met foto, prijs, winkel en link.
+3. Elk product wordt opgeslagen als kledingstuk met `owned = false`, inclusief foto.
+
+Daardoor werken outfits maken (`generate-outfits` met `anchor_item_id`) en
+virtueel passen zonder extra code. Oude suggesties die in geen enkele outfit
+zitten, worden bij elke nieuwe zoekopdracht opgeruimd. Zonder `SERPAPI_KEY` krijg
+je een zoeklink naar Google Shopping, maar geen foto, en dus ook geen passen.
+
 ## Keuzes en waarom
 
 | Laag | Keuze | Waarom | Alternatieven |
