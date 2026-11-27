@@ -1,7 +1,7 @@
 // Genereert outfits uit de kledingkast van de gebruiker.
 // POST { occasion?: string, season?: string, weather?: string, count?: number, anchor_item_id?: string }
-import { betaZodOutputFormat, z } from "../_shared/deps.ts";
-import { anthropic, assertNotRefused, CLAUDE_MODEL, claudeConfigured, fallbackOptions } from "../_shared/claude.ts";
+import { z } from "../_shared/deps.ts";
+import { aiConfigured, generateStructured } from "../_shared/ai.ts";
 import { ruleBasedOutfits, type Suggestion, type WardrobeItem } from "../_shared/rules.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
@@ -47,7 +47,10 @@ serve(async (req) => {
   const season = typeof body.season === "string" ? body.season.slice(0, 50) : undefined;
   const weather = typeof body.weather === "string" ? body.weather.slice(0, 200) : undefined;
   const count = Math.min(5, Math.max(1, Number(body.count) || 3));
-  const anchorId = typeof body.anchor_item_id === "string" ? body.anchor_item_id : undefined;
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const anchorId = typeof body.anchor_item_id === "string" && UUID.test(body.anchor_item_id)
+    ? body.anchor_item_id
+    : undefined;
 
   const { supabase, userId } = await userClient(req);
 
@@ -59,6 +62,8 @@ serve(async (req) => {
     .from("clothing_items")
     .select("id, name, category, subcategory, primary_color, colors, pattern, materials, seasons, formality, warmth, style_tags")
     .not("category", "is", null)
+    // Alleen eigen kleding, plus het gekozen (winkel)stuk waar outfits omheen moeten.
+    .or(anchorId ? `owned.eq.true,id.eq.${anchorId}` : "owned.eq.true")
     .order("times_worn", { ascending: true })
     .limit(MAX_ITEMS_IN_PROMPT);
   if (error) throw error;
@@ -69,15 +74,32 @@ serve(async (req) => {
     throw new HttpError(400, "Voeg minstens een bovenstuk en een broek/rok (of een jurk) toe.");
   }
 
-  const suggestions: Suggestion[] = claudeConfigured
-    ? await claudeOutfits(supabase, userId, wardrobe, { occasion, season, weather, count, anchorId })
-    : ruleBasedOutfits(wardrobe, { occasion, season, weather, count, anchorId });
+  const opts = { occasion, season, weather, count, anchorId };
+  const valid = (list: Suggestion[]) =>
+    list.filter((o) =>
+      isComplete(o.items.map((c) => c.category ?? "")) &&
+      (!anchorId || o.items.some((c) => c.id === anchorId))
+    );
+
+  // Eerst AI (gratis Gemini/OpenRouter of Claude); lukt dat niet, dan de gratis regelgenerator.
+  let suggestions: Suggestion[] = [];
+  let source = "rules";
+  if (aiConfigured()) {
+    try {
+      suggestions = valid(await aiOutfits(supabase, userId, wardrobe, opts));
+      source = "ai";
+    } catch (err) {
+      console.error("AI-outfits mislukt, terugval op regels:", err instanceof Error ? err.message : err);
+    }
+  }
+  if (suggestions.length === 0) {
+    suggestions = valid(ruleBasedOutfits(wardrobe, opts));
+    source = "rules";
+  }
 
   const saved = [];
   for (const outfit of suggestions.slice(0, count)) {
     const chosen = outfit.items;
-    if (!isComplete(chosen.map((c) => c.category ?? ""))) continue;
-    if (anchorId && !chosen.some((c) => c.id === anchorId)) continue;
 
     const { data: row, error: insertError } = await supabase
       .from("outfits")
@@ -101,11 +123,11 @@ serve(async (req) => {
     saved.push({ ...row, item_ids: chosen.map((c) => c.id) });
   }
 
-  if (saved.length === 0) throw new HttpError(502, "De AI kwam niet met geldige outfits, probeer het opnieuw.");
-  return { outfits: saved };
+  if (saved.length === 0) throw new HttpError(422, "Er konden geen complete outfits gemaakt worden. Voeg meer stukken toe of kies een ander seizoen.");
+  return { outfits: saved, source };
 });
 
-async function claudeOutfits(
+async function aiOutfits(
   supabase: SupabaseClient,
   userId: string,
   wardrobe: Item[],
@@ -136,28 +158,30 @@ async function claudeOutfits(
     season && `Seizoen: ${season}.`,
     weather && `Weer: ${weather}.`,
     anchorRef && `Elke outfit moet ${anchorRef} bevatten.`,
+    "Gebruik in item_refs alleen referenties zoals 'i3' uit de kledingkast.",
   ].filter(Boolean).join("\n");
 
-  const message = await anthropic().beta.messages.parse({
-    model: CLAUDE_MODEL,
-    max_tokens: 8000,
-    ...fallbackOptions(),
-    output_config: { effort: "medium", format: betaZodOutputFormat(OutfitsSchema) },
-    system: [
-      { type: "text", text: SYSTEM },
-      // Kledingkast als apart blok met cache-breakpoint: herhaalde verzoeken van
-      // dezelfde gebruiker lezen dit uit de cache (goedkoper en sneller).
-      { type: "text", text: `Kledingkast:\n${lines.join("\n")}`, cache_control: { type: "ephemeral" } },
-    ],
-    messages: [{ role: "user", content: request }],
+  const ai = await generateStructured({
+    system: `${SYSTEM}\n\nKledingkast:\n${lines.join("\n")}`,
+    prompt: request,
+    schema: OutfitsSchema,
+    normalize: (raw) => {
+      // Sommige modellen geven een kale lijst of item_ids i.p.v. item_refs.
+      const obj = Array.isArray(raw) ? { outfits: raw } : raw as { outfits?: Record<string, unknown>[] };
+      for (const o of obj?.outfits ?? []) {
+        if (!o.item_refs && Array.isArray(o.item_ids)) o.item_refs = o.item_ids;
+        if (Array.isArray(o.item_refs)) o.item_refs = o.item_refs.map((r: unknown) => String(r).trim().toLowerCase());
+        o.occasion ??= occasion ?? "Dagelijks";
+        o.reasoning ??= "";
+      }
+      return obj;
+    },
+    effort: "medium",
+    maxTokens: 8000,
   });
+  await logUsage(supabase, userId, "generate", ai.usage);
 
-  assertNotRefused(message);
-  const parsed = message.parsed_output;
-  if (!parsed) throw new HttpError(502, "Kon AI-antwoord niet lezen");
-  await logUsage(supabase, userId, "generate", message.usage);
-
-  return parsed.outfits.map((o) => ({
+  return ai.data.outfits.map((o) => ({
     name: o.name,
     occasion: o.occasion,
     reasoning: o.reasoning,
@@ -165,5 +189,4 @@ async function claudeOutfits(
       .map((ref) => refToItem.get(ref.trim()))
       .filter((x): x is Item => Boolean(x)),
   }));
-
 }

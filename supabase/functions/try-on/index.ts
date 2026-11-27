@@ -17,8 +17,8 @@ import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 const PROVIDER = (Deno.env.get("TRYON_PROVIDER") ?? "hf").toLowerCase();
 const SIGNED_URL_TTL = 600; // seconden
 
-type Garment = { image_path: string; category: string; subcategory: string | null; name: string | null };
-type Step = Garment & { kind: "tops" | "bottoms" | "one-pieces" };
+type Garment = { image_path: string | null; category: string; subcategory: string | null; name: string | null };
+type Step = Omit<Garment, "image_path"> & { image_path: string; kind: "tops" | "bottoms" | "one-pieces" };
 
 interface Provider {
   /** Welke categorieën deze provider kan aanbrengen, in volgorde van aankleden. */
@@ -161,8 +161,11 @@ serve(async (req) => {
     .map((l) => l.clothing_items as unknown as Garment | null)
     .filter((g): g is Garment => Boolean(g));
 
+  // Stukken zonder foto (bv. een winkelsuggestie zonder productfoto) kunnen niet gepast worden.
   const steps: Step[] = provider.layers.flatMap((layer) =>
-    garments.filter((g) => g.category === layer.category).map((g) => ({ ...g, kind: layer.kind }))
+    garments
+      .filter((g) => g.category === layer.category && g.image_path)
+      .map((g) => ({ ...g, image_path: g.image_path!, kind: layer.kind }))
   );
   if (steps.length === 0) {
     throw new HttpError(
