@@ -4,7 +4,7 @@
 // Seizoen, formaliteit en warmte zijn niet op een foto te zien; die volgen uit
 // het type en het materiaal, en zijn dus een startpunt dat je zelf bijstelt.
 import type { CATEGORIES, Classification } from "../taxonomy.ts";
-import { decode, toInput } from "./image.ts";
+import { decode, type Pixels, toInput } from "./image.ts";
 import { run, type Scores, spec } from "./net.ts";
 
 type Category = (typeof CATEGORIES)[number];
@@ -136,7 +136,8 @@ export function interpret(s: Scores): Recognition {
   };
 }
 
-/** Alles wat het netwerk op een JPEG-foto ziet. */
-export function look(jpeg: Uint8Array): Scores {
-  return run(toInput(decode(jpeg)));
+/** Alles wat het netwerk op een JPEG-foto ziet, plus de foto zelf (om uit te knippen). */
+export function look(jpeg: Uint8Array): Scores & { photo: Pixels } {
+  const photo = decode(jpeg);
+  return { ...run(toInput(photo)), photo };
 }

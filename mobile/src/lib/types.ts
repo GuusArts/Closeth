@@ -20,6 +20,10 @@ export interface ClothingItem {
   style_tags: string[];
   brand: string | null;
   notes: string | null;
+  /** Uitgeknipte foto (PNG), als dat gelukt is. */
+  cutout_path?: string | null;
+  cutout_ratio?: number | null;
+  fit_version?: number | null;
   ai_status: AiStatus;
   ai_error: string | null;
   times_worn: number;

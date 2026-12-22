@@ -81,7 +81,7 @@ export default function OutfitDetail() {
           </View>
         )}
 
-        <FitCard itemIds={items.map((i) => i.id)} outfitId={id} />
+        <FitCard items={items} outfitId={id} />
 
         <Button
           label="Pas deze outfit"

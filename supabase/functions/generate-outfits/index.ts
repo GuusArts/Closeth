@@ -27,7 +27,8 @@ kledingstukken die de gebruiker bezit; verzin nooit stukken die niet in de lijst
 Regels voor een complete outfit:
 - Precies één 'dress', óf één 'top' plus één 'bottom'.
 - Bij voorkeur één paar 'shoes' als die beschikbaar zijn.
-- Optioneel één 'outerwear' en maximaal twee 'accessory'.
+- Optioneel één 'outerwear' en maximaal drie 'accessory'.
+- Een tweede 'top' mag alleen als laag eroverheen (bv. een vest over een T-shirt), ook over een jurk.
 - Gebruik elk kledingstuk hooguit één keer per outfit.
 - Houd rekening met seizoen, warmte (1-5), formaliteit en kleurharmonie.
 - Varieer tussen outfits; herhaal niet steeds dezelfde stukken.`;
@@ -39,8 +40,8 @@ function isComplete(categories: string[]): boolean {
   const dress = count("dress");
   const top = count("top");
   const bottom = count("bottom");
-  if (count("shoes") > 1 || count("outerwear") > 1 || count("accessory") > 2) return false;
-  return (dress === 1 && top === 0 && bottom === 0) || (dress === 0 && top === 1 && bottom === 1);
+  if (count("shoes") > 1 || count("outerwear") > 1 || count("accessory") > 3) return false;
+  return (dress === 1 && top <= 1 && bottom === 0) || (dress === 0 && (top === 1 || top === 2) && bottom === 1);
 }
 
 serve(async (req) => {

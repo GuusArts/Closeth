@@ -90,21 +90,6 @@ function friendly(status: number, message: string): string {
 
 /** Velden waar de herkenner niet zeker van is. */
 export type UncertainField = "category" | "subcategory" | "primary_color" | "pattern" | "materials";
-const FIELD_LABELS: Record<UncertainField, string> = {
-  category: "categorie",
-  subcategory: "type",
-  primary_color: "kleur",
-  pattern: "patroon",
-  materials: "materiaal",
-};
-
-/** "Controleer nog even: type en materiaal." of undefined als alles zeker is. */
-export function reviewHint(fields: UncertainField[] = []): string | undefined {
-  if (fields.length === 0) return undefined;
-  const names = fields.map((f) => FIELD_LABELS[f]);
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
-  return `Hier zijn we niet zeker van: ${list}. Kijk dat even na.`;
-}
 
 export function classifyItem(itemId: string) {
   return invoke<{ ok: boolean; item?: ClothingItem; reason?: string; uncertain?: UncertainField[] }>("classify-item", { item_id: itemId });
@@ -178,6 +163,13 @@ export interface FitFeedback {
   improve: string[];
   weakest_id: string | null;
   swap: FitSwap | null;
+  /** Hoe strak elk paar aan elkaar zit, 0-100. */
+  pairs: { a_id: string; b_id: string; score: number }[];
+}
+
+/** Bekijkt en knipt een paar foto's uit die dat nog niet zijn. */
+export function prepareItems() {
+  return invoke<{ pending: number; done: number }>("rate-outfit", { prepare: true });
 }
 
 /** Beoordeelt een outfit. Nieuwe foto's worden in porties bekeken, dus soms zijn er meer rondes nodig. */

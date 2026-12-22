@@ -4,6 +4,9 @@ import type { StyleProp, ViewStyle } from "react-native";
 
 // Diepe imports: alleen de gebruikte iconen komen in de bundle.
 import { ArrowSquareOutIcon } from "phosphor-react-native/src/icons/ArrowSquareOut";
+import { NeedleIcon } from "phosphor-react-native/src/icons/Needle";
+import { ShuffleIcon } from "phosphor-react-native/src/icons/Shuffle";
+import { StackIcon } from "phosphor-react-native/src/icons/Stack";
 import { ArrowsClockwiseIcon } from "phosphor-react-native/src/icons/ArrowsClockwise";
 import { BarbellIcon } from "phosphor-react-native/src/icons/Barbell";
 import { BriefcaseIcon } from "phosphor-react-native/src/icons/Briefcase";
@@ -104,6 +107,9 @@ const ICONS = {
   delete: TrashIcon,
   edit: PencilSimpleIcon,
   reanalyse: ArrowsClockwiseIcon,
+  shuffle: ShuffleIcon,
+  stack: StackIcon,
+  needle: NeedleIcon,
   share: ExportIcon,
   signOut: SignOutIcon,
   check: CheckIcon,

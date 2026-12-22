@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } 
 import { colors, fonts, radius, space } from "@/lib/theme";
 import { Icon, type IconName } from "./Icon";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "smart" | "ghost" | "danger";
 
 interface Props {
   label: string;
@@ -49,6 +49,7 @@ export function Button({ label, onPress, variant = "primary", icon, loading, dis
 const variants: Record<Variant, { bg: string; fg: string; border: string }> = {
   primary: { bg: colors.primary, fg: colors.onInk, border: colors.primary },
   secondary: { bg: colors.surface, fg: colors.ink, border: colors.line },
+  smart: { bg: colors.smart, fg: colors.onInk, border: colors.smart },
   ghost: { bg: "transparent", fg: colors.ink, border: "transparent" },
   danger: { bg: "transparent", fg: colors.danger, border: colors.line },
 };

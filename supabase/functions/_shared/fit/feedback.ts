@@ -14,6 +14,8 @@ export interface Feedback {
   color: number; pattern: number; style: number;
   good: string[]; improve: string[];
   weakest_id: string | null; swap: Swap | null;
+  /** De draad: hoe strak elk paar aan elkaar zit, 0-100. */
+  pairs: { a_id: string; b_id: string; score: number }[];
 }
 
 const PATTERN: Record<string, string> = {
@@ -124,5 +126,6 @@ export function feedback(items: FeedbackItem[], wardrobe: FeedbackItem[] = []): 
   return {
     score: r.score, verdict: verdict(r.score), text: parts.join(" "), color: r.color, pattern: r.pattern, style: r.style,
     good, improve, weakest_id: weakest?.id ?? null, swap,
+    pairs: r.pairs.map((p) => ({ a_id: items[p.a].id, b_id: items[p.b].id, score: rate([items[p.a], items[p.b]]).score })),
   };
 }

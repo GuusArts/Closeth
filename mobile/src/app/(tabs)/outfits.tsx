@@ -11,8 +11,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { OutfitCard } from "@/components/OutfitCard";
 import { useOutfits } from "@/lib/data";
 import { setFavorite } from "@/lib/outfits";
-import { colors, PAGE, radius, space, type } from "@/lib/theme";
-import { Icon } from "@/components/Icon";
+import { colors, PAGE, space, type } from "@/lib/theme";
 
 type Filter = "all" | "manual" | "ai" | "favorites";
 
@@ -27,7 +26,6 @@ export default function Outfits() {
   const { data: outfits, loading, reload } = useOutfits();
   const [filter, setFilter] = useState<Filter>("all");
   const tabSpace = useTabBarSpace();
-  const aiCount = outfits.filter((o) => o.source === "ai").length;
 
   const visible = useMemo(
     () =>
@@ -42,32 +40,22 @@ export default function Outfits() {
       <FlatList
         data={visible}
         keyExtractor={(o) => o.id}
-        contentContainerStyle={[styles.list, { paddingBottom: tabSpace }]}
+        contentContainerStyle={[styles.list, { paddingBottom: tabSpace + 40 }]}
         refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.ink} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            <ScreenHeader eyebrow={`${outfits.length} outfits · ${aiCount} door AI`} title="Outfits" />
-            <View style={styles.actions}>
-              <Button label="Genereer met AI" icon="ai" onPress={() => router.push("/outfit/generate")} />
-              <Button label="Zelf samenstellen" icon="compose" variant="secondary" onPress={() => router.push("/outfit/new")} />
+            <ScreenHeader
+              title={"Klaar om\nte dragen"}
+              right={<Button label="Bedenk" icon="ai" variant="smart" onPress={() => router.push("/outfit/generate")} />}
+            />
+            <View style={styles.links}>
+              <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push("/outfit/new")}>
+                <Text style={styles.link}>zelf samenstellen</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push("/shop")}>
+                <Text style={styles.link}>aanvullen uit de winkel</Text>
+              </Pressable>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Aanvullen uit de winkel"
-              onPress={() => router.push("/shop")}
-              style={({ pressed }) => [styles.shopRow, pressed && { opacity: 0.9 }]}
-            >
-              <View style={styles.shopIcon}>
-                <Icon name="shop" size={22} color={colors.accent} weight="light" />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={type.h3}>Aanvullen uit de winkel</Text>
-                <Text style={type.small} numberOfLines={2}>
-                  Online stukken die je kast aanvullen, met outfits om te passen
-                </Text>
-              </View>
-              <Icon name="forward" size={18} color={colors.muted} />
-            </Pressable>
             <ChipRow>
               {FILTERS.map((f) => (
                 <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />
@@ -75,9 +63,11 @@ export default function Outfits() {
             </ChipRow>
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <OutfitCard
             outfit={item}
+            index={index}
+            stacked
             onToggleFavorite={async () => {
               await setFavorite(item.id, !item.is_favorite);
               reload();
@@ -90,8 +80,8 @@ export default function Outfits() {
           ) : (
             <EmptyState
               icon="outfits"
-              title="Nog geen outfits"
-              text="Stel er zelf een samen of laat de AI combinaties maken uit je kast."
+              title="De stapel is nog leeg"
+              text="Schuif een outfit bij elkaar aan de rail, of laat Closeth er een bedenken."
             />
           )
         }
@@ -102,25 +92,8 @@ export default function Outfits() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  list: { paddingHorizontal: PAGE, gap: space.md },
-  header: { gap: space.xl, paddingTop: space.sm, paddingBottom: space.md },
-  actions: { gap: space.md },
-  shopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    padding: space.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-  },
-  shopIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.accentSoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  list: {},
+  header: { gap: space.lg, paddingHorizontal: PAGE, paddingTop: space.sm, paddingBottom: space.xl },
+  links: { flexDirection: "row", gap: space.xl },
+  link: { ...type.eyebrow, color: colors.ink, textDecorationLine: "underline" },
 });

@@ -3,7 +3,7 @@
 // dienst die je foto te zien krijgt. Model en training: zie ml/README.md.
 // POST { item_id: string }
 import { interpret, look } from "../_shared/cnn/recognize.ts";
-import { FIT_VERSION, fitVector } from "../_shared/fit/score.ts";
+import { keep } from "../_shared/fit/vectors.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 
@@ -47,9 +47,8 @@ serve(async (req) => {
     const { is_clothing: _, confidence, uncertain, ...fields } = result;
     const update = {
       ...fields,
-      // Voor de beoordeling van outfits (rate-outfit); zo hoeft de foto maar een keer bekeken te worden.
-      fit_vector: fitVector(seen),
-      fit_version: FIT_VERSION,
+      // Voor de rail en de beoordeling van outfits; zo hoeft de foto maar een keer bekeken te worden.
+      ...(await keep(supabase, item, seen)),
       ai_status: "done" as const,
     };
     const { data: updated, error: updateError } = await supabase

@@ -34,7 +34,10 @@ class Packer:
         return self.nf - v.size
 
 
-def build(model):
+TAPS = {1: 0, 3: 1, 6: 2, 12: 3, 16: 4}  # tussenresultaten waar het uitknipdeel mee werkt
+
+
+def build(model, cut=None):
     p, layers = Packer(), []
 
     def conv(seq):
@@ -60,8 +63,15 @@ def build(model):
             layers.append({"op": "pop", "res": bool(block.use_res_connect)})
         else:
             layers.append(conv(block))
+        if cut is not None and i in TAPS:
+            layers.append({"op": "tap"})
+    decoder = None
+    if cut is not None:
+        plain = lambda c: {"op": "conv", "in": c.in_channels, "out": c.out_channels, "k": 1, "s": 1, "dw": False, "act": "",
+                           "w": p.weight(c.weight), "b": p.floats(c.bias.detach())}
+        decoder = {"side": [plain(c) for c in cut.side], "mix": [[conv(m[0]), conv(m[1])] for m in cut.mix], "last": plain(cut.last)}
     layers += [{"op": "pool"}, {"op": "fc", **dense(model.neck[0], "hs")}, {"op": "fc", **dense(model.out)}]
-    return layers, np.concatenate(p.q), np.concatenate(p.f)
+    return layers, decoder, np.concatenate(p.q), np.concatenate(p.f)
 
 
 def quantized(model):
@@ -81,8 +91,12 @@ if __name__ == "__main__":
     model = ClothingNet(pretrained=False)
     model.load_state_dict(torch.load(f"{a.run}/model.pt"))
     model.eval()
-    layers, q, f = build(model)
-    spec = {"input": INPUT, "types": L.TYPES, "colors": L.COLORS, "patterns": L.PATTERNS, "materials": L.MATERIALS, "layers": layers}
+    cut = None
+    if pathlib.Path(f"{a.run}/cutout.pt").exists():
+        from train_cutout import Cutout
+        cut = Cutout(); cut.load_state_dict(torch.load(f"{a.run}/cutout.pt")); cut.eval()
+    layers, decoder, q, f = build(model, cut)
+    spec = {"input": INPUT, "types": L.TYPES, "colors": L.COLORS, "patterns": L.PATTERNS, "materials": L.MATERIALS, "layers": layers, "decoder": decoder}
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(
         "// Gegenereerd door ml/export.py. Niet met de hand aanpassen.\n"

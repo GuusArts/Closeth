@@ -1,5 +1,6 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
-import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from "@expo-google-fonts/instrument-serif";
+import { BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
+import { DMMono_400Regular, DMMono_500Medium } from "@expo-google-fonts/dm-mono";
 import { useFonts } from "expo-font";
 import { Stack, router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -21,8 +22,9 @@ function RootNavigator() {
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
-    InstrumentSerif_400Regular,
-    InstrumentSerif_400Regular_Italic,
+    BricolageGrotesque_800ExtraBold,
+    DMMono_400Regular,
+    DMMono_500Medium,
   });
 
   const ready = fontsLoaded && !loading;
@@ -39,7 +41,7 @@ function RootNavigator() {
         headerStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
         headerTintColor: colors.ink,
-        headerTitleStyle: { fontFamily: fonts.display, fontSize: 22 },
+        headerTitleStyle: { fontFamily: fonts.display, fontSize: 20 },
         headerBackButtonDisplayMode: "minimal",
         headerTitleAlign: "center",
         headerLeft: ({ canGoBack }) =>
@@ -54,13 +56,11 @@ function RootNavigator() {
         <Stack.Screen
           name="add-item"
           options={{
-            title: "Nieuw stuk",
+            headerShown: false,
             presentation: "modal",
-            headerLeft: () => (
-              <IconButton icon="close" accessibilityLabel="Sluiten" onPress={() => router.back()} style={headerInset} />
-            ),
           }}
         />
+        <Stack.Screen name="wardrobe" options={{ title: "Alles wat er hangt" }} />
         <Stack.Screen name="item/[id]" options={{ title: "" }} />
         <Stack.Screen name="outfit/new" options={{ title: "Zelf samenstellen" }} />
         <Stack.Screen name="outfit/generate" options={{ title: "Genereer met AI" }} />

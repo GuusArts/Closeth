@@ -10,19 +10,20 @@ import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { useUserId } from "@/lib/auth";
 import { useItems } from "@/lib/data";
-import { supabase } from "@/lib/supabase";
+import { errorMessage } from "@/lib/api";
+import { saveOutfit } from "@/lib/outfits";
 import { CATEGORIES, CATEGORY_LABELS, type Category } from "@/lib/taxonomy";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
 const MAX_PER_CATEGORY: Record<Category, number> = {
-  top: 1,
+  top: 2, // bv. een vest over een T-shirt
   bottom: 1,
   dress: 1,
   outerwear: 1,
   shoes: 1,
-  accessory: 2,
+  accessory: 3,
 };
 
 export default function NewOutfit() {
@@ -43,7 +44,7 @@ export default function NewOutfit() {
 
   const chosen = selected.map((id) => items.find((i) => i.id === id)).filter((x): x is ClothingItem => Boolean(x));
   const has = (c: Category) => chosen.some((i) => i.category === c);
-  const complete = (has("dress") && !has("top") && !has("bottom")) || (!has("dress") && has("top") && has("bottom"));
+  const complete = has("dress") !== has("bottom") && (has("dress") || has("top"));
 
   function toggle(item: ClothingItem) {
     if (!item.category) return;
@@ -55,30 +56,22 @@ export default function NewOutfit() {
     let next = [...selected];
     const sameCat = chosen.filter((i) => i.category === cat);
     if (sameCat.length >= MAX_PER_CATEGORY[cat]) next = next.filter((id) => id !== sameCat[0].id);
-    // Jurk en top/broek sluiten elkaar uit.
-    if (cat === "dress") next = next.filter((id) => !["top", "bottom"].includes(items.find((i) => i.id === id)?.category ?? ""));
-    if (cat === "top" || cat === "bottom") next = next.filter((id) => items.find((i) => i.id === id)?.category !== "dress");
+    // Een jurk vervangt de broek; een trui of vest eroverheen kan wel.
+    if (cat === "dress") next = next.filter((id) => items.find((i) => i.id === id)?.category !== "bottom");
+    if (cat === "bottom") next = next.filter((id) => items.find((i) => i.id === id)?.category !== "dress");
     setSelected([...next, item.id]);
   }
 
   async function save() {
     setSaving(true);
-    const { data: outfit, error } = await supabase
-      .from("outfits")
-      .insert({ user_id: userId, name: name.trim() || "Mijn outfit", source: "manual" })
-      .select()
-      .single();
-    if (error || !outfit) {
+    try {
+      const id = await saveOutfit(userId, chosen, name);
+      router.replace({ pathname: "/outfit/[id]", params: { id } });
+    } catch (err) {
+      Alert.alert("Opslaan mislukt", errorMessage(err));
+    } finally {
       setSaving(false);
-      return Alert.alert("Opslaan mislukt", error?.message ?? "Onbekende fout");
     }
-    const ordered = [...chosen].sort((a, b) => CATEGORIES.indexOf(a.category!) - CATEGORIES.indexOf(b.category!));
-    const { error: linkError } = await supabase
-      .from("outfit_items")
-      .insert(ordered.map((item, position) => ({ outfit_id: outfit.id, item_id: item.id, user_id: userId, position })));
-    setSaving(false);
-    if (linkError) return Alert.alert("Opslaan mislukt", linkError.message);
-    router.replace({ pathname: "/outfit/[id]", params: { id: outfit.id } });
   }
 
   if (items.length === 0) {
@@ -112,7 +105,7 @@ export default function NewOutfit() {
       </View>
 
       <FitCard
-        itemIds={selected}
+        items={chosen}
         onSwap={(swap) => setSelected(selected.map((id) => (id === swap.remove_id ? swap.add_id : id)))}
       />
 
@@ -121,7 +114,7 @@ export default function NewOutfit() {
         if (list.length === 0) return null;
         return (
           <View key={cat}>
-            <SectionHeader title={CATEGORY_LABELS[cat]} right={cat === "accessory" ? <Text style={type.small}>max. 2</Text> : undefined} />
+            <SectionHeader title={CATEGORY_LABELS[cat]} right={MAX_PER_CATEGORY[cat] > 1 ? <Text style={type.small}>max. {MAX_PER_CATEGORY[cat]}</Text> : undefined} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md }}>
               {list.map((item) => {
                 const on = selected.includes(item.id);

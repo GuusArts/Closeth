@@ -1,9 +1,9 @@
 // Beoordeelt hoe goed kledingstukken bij elkaar passen, met uitleg en een ruiltip.
 // Draait volledig hier: geen sleutel en geen externe dienst.
-// POST { outfit_id: string } of { item_ids: string[] }
+// POST { outfit_id: string }, { item_ids: string[] } of { prepare: true } (alleen foto's bekijken en uitknippen)
 // Antwoord: { pending: n } zolang er nog foto's bekeken moeten worden (vraag het opnieuw), anders { feedback }.
 import { feedback, type FeedbackItem } from "../_shared/fit/feedback.ts";
-import { canRate } from "../_shared/fit/score.ts";
+import { canRate, FIT_VERSION } from "../_shared/fit/score.ts";
 import { ensureVectors } from "../_shared/fit/vectors.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { userClient } from "../_shared/supabase.ts";
@@ -16,6 +16,15 @@ type Row = FeedbackItem & { image_path: string | null };
 serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const { supabase } = await userClient(req);
+
+  if (body.prepare === true) {
+    const { data, error } = await supabase
+      .from("clothing_items").select("id, category, image_path, fit_vector, fit_version")
+      .not("image_path", "is", null).or(`fit_version.is.null,fit_version.neq.${FIT_VERSION}`).limit(50);
+    if (error) throw error;
+    const items = (data ?? []) as Row[];
+    return { pending: await ensureVectors(supabase, items), done: Math.min(items.length, 2) };
+  }
 
   let ids: string[] = Array.isArray(body.item_ids) ? body.item_ids : [];
   const outfitId = typeof body.outfit_id === "string" && UUID.test(body.outfit_id) ? body.outfit_id : undefined;

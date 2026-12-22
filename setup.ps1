@@ -308,7 +308,7 @@ function Test-Schema {
   if ($AnonKey -like 'eyJ*') { $headers.Authorization = "Bearer $AnonKey" }
   $result = 'ok'
   # De kolommen fit_vector en score controleren of ook de nieuwste migratie is toegepast.
-  foreach ($query in @('clothing_items?select=id,owned,fit_vector', 'outfits?select=id,score', 'tryon_results?select=id')) {
+  foreach ($query in @('clothing_items?select=id,owned,fit_vector,cutout_path', 'outfits?select=id,score', 'tryon_results?select=id')) {
     $table = $query.Split('?')[0]
     try {
       Invoke-WebRequest -Uri "$ApiUrl/rest/v1/$query&limit=1" -Headers $headers -UseBasicParsing | Out-Null

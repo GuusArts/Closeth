@@ -82,7 +82,7 @@ def sample_weights(meta):
     return w / w.sum()
 
 
-def augment(x, m, src, bg_pool, g):
+def augment(x, m, src, bg_pool, g, with_mask=False):
     """Willekeurige stand, uitsnede, achtergrond en belichting; alles per batch."""
     n = len(x)
     r = lambda lo, hi: torch.rand(n, generator=g) * (hi - lo) + lo
@@ -115,7 +115,8 @@ def augment(x, m, src, bg_pool, g):
     out = out * (1 + (torch.rand(n, 3, 1, 1, generator=g) - 0.5) * 0.12)
     if torch.rand(1, generator=g) < 0.25:  # onscherpte
         out = F.avg_pool2d(out, 3, 1, 1)
-    return ((out.clamp(0, 1) - MEAN) / STD)
+    out = (out.clamp(0, 1) - MEAN) / STD
+    return (out, a) if with_mask else out
 
 
 def plain(x, m, src):
