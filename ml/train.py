@@ -33,8 +33,12 @@ class ClothingNet(torch.nn.Module):
     def sizes():
         return [len(L.TYPES), len(L.COLORS), len(L.PATTERNS), len(L.MATERIALS)]
 
+    def embed(self, x):
+        """De vingerafdruk: 512 getallen, genormaliseerd voor het pasmodel."""
+        return self.neck[1](self.neck[0](self.features(x).mean((2, 3))))
+
     def forward(self, x):
-        return self.out(self.neck(self.features(x).mean((2, 3))))
+        return self.out(self.neck[2](self.embed(x)))
 
 
 class Data:
@@ -44,6 +48,14 @@ class Data:
         n = len(self.meta["split"])
         self.img = np.memmap(f"{root}/img.bin", np.uint8, "r", shape=(n, SIZE, SIZE, 3))
         self.mask = np.memmap(f"{root}/mask.bin", np.uint8, "r", shape=(n, SIZE, SIZE))
+        # Oudere metadata kent de later toegevoegde soorten nog niet: "Shoes" kan ook een laars zijn.
+        old = self.meta["allowed"]
+        if old.shape[1] < len(L.TYPES):
+            new = np.zeros((n, len(L.TYPES)), bool)
+            new[:, :old.shape[1]] = old
+            shoe = [L.TYPES.index(t) for t in L.CLOTHING["Shoes"]]
+            new[old[:, shoe[:-1]].all(1), shoe[-1]] = True
+            self.meta["allowed"] = new
 
     def load(self, idx):
         order = np.argsort(idx)

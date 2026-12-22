@@ -78,7 +78,7 @@ export default function AddItem() {
       <Screen edges={[]}>
         <View style={styles.pick}>
           <View style={styles.illustration}>
-            <Icon name="camera" size={32} color={colors.gold} />
+            <Icon name="camera" size={32} color={colors.primary} />
           </View>
           <Text style={[type.display, styles.center]}>Fotografeer een kledingstuk</Text>
           <Text style={[type.small, styles.center]}>
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: space.sm,

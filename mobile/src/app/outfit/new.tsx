@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
+import { FitCard } from "@/components/FitCard";
 import { ItemImage } from "@/components/ItemImage";
 import { OutfitCollage } from "@/components/OutfitCollage";
 import { Screen } from "@/components/Screen";
@@ -110,6 +111,11 @@ export default function NewOutfit() {
         </View>
       </View>
 
+      <FitCard
+        itemIds={selected}
+        onSwap={(swap) => setSelected(selected.map((id) => (id === swap.remove_id ? swap.add_id : id)))}
+      />
+
       {CATEGORIES.map((cat) => {
         const list = byCategory.get(cat) ?? [];
         if (list.length === 0) return null;
@@ -174,7 +180,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   pickCard: { width: 108, gap: 6, borderRadius: radius.card + 3, padding: 3, borderWidth: 1.5, borderColor: "transparent" },
-  pickCardOn: { borderColor: colors.ink },
+  pickCardOn: { borderColor: colors.primary },
   pickImage: { width: 99, height: 132, borderRadius: radius.card - 2, backgroundColor: colors.surfaceAlt },
   pickLabel: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink, paddingHorizontal: 2 },
   check: {
@@ -184,7 +190,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },

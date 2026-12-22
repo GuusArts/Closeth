@@ -61,7 +61,7 @@ export default function TryOnOutfit() {
       <Screen edges={["bottom"]}>
         <View style={styles.noPhoto}>
           <View style={styles.icon}>
-            <Icon name="tryon" size={32} color={colors.gold} />
+            <Icon name="tryon" size={32} color={colors.primary} />
           </View>
           <Text style={[type.display, styles.center]}>Eerst een foto van jezelf</Text>
           <Text style={[type.small, styles.center]}>
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   toggle: { position: "absolute", top: space.md, left: space.md, padding: 4 },
   toggleRow: { flexDirection: "row", gap: 2 },
   segment: { height: 34, paddingHorizontal: space.lg, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  segmentOn: { backgroundColor: colors.ink },
+  segmentOn: { backgroundColor: colors.primary },
   segmentText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink },
   note: { marginTop: space.sm, textAlign: "center" },
   error: { color: colors.danger, marginTop: space.md, textAlign: "center" },

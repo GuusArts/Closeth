@@ -12,7 +12,7 @@ Daardoor is de uitleg in de app exact waar de score uit bestaat. De aspecten wor
 na elkaar geleerd (kleur eerst), zodat 'stijl' alleen verklaart wat kleur en patroon
 niet al verklaren.
 """
-import json, sys
+import json, sys, time
 
 import numpy as np
 import torch
@@ -38,11 +38,12 @@ class Aspect(torch.nn.Module):
         self.h = torch.nn.Linear(proj * 2, hidden)
         self.o = torch.nn.Linear(hidden, 1)
 
-    def forward(self, x, c):
-        u = self.proj(self.drop(x)) + self.cat(c)              # B, N, P
-        a, b = u.unsqueeze(2), u.unsqueeze(1)
-        h = self.h(torch.cat([a * b, (a - b).abs()], -1)) + self.pair(PAIR[c.unsqueeze(2), c.unsqueeze(1)])
-        return self.o(torch.nn.functional.relu(h)).squeeze(-1)  # B, N, N
+    def forward(self, x, c, i, j):
+        """x, c: losse stukken; i, j: welke stukken een paar vormen."""
+        u = self.proj(self.drop(x)) + self.cat(c)
+        a, b = u[i], u[j]
+        h = self.h(torch.cat([a * b, (a - b).abs()], -1)) + self.pair(PAIR[c[i], c[j]])
+        return self.o(F.relu(h)).squeeze(-1)
 
 
 class OutfitNet(torch.nn.Module):
@@ -51,8 +52,14 @@ class OutfitNet(torch.nn.Module):
         self.parts = torch.nn.ModuleList([Aspect(dims[0], 24, 48, 0.0), Aspect(dims[1], 8, 24, 0.0), Aspect(dims[2], 64, 64, 0.35)])
 
     def forward(self, xs, c, mask, upto=3):
-        m = (mask.unsqueeze(2) & mask.unsqueeze(1)).float() * (1 - torch.eye(c.shape[1]))
-        return torch.stack([(self.parts[k](xs[k], c) * m).sum((1, 2)) / m.sum((1, 2)).clamp(min=1) for k in range(upto)], 1)
+        """Gemiddelde paarscore per aspect. Rekent alleen echte stukken en paren uit."""
+        n = c.shape[1]
+        pos = torch.full(mask.shape, -1, dtype=torch.long)
+        pos[mask] = torch.arange(int(mask.sum()))
+        b, i, j = torch.nonzero((mask.unsqueeze(2) & mask.unsqueeze(1)) & torch.ones(n, n, dtype=torch.bool).triu(1), as_tuple=True)
+        i, j, c = pos[b, i], pos[b, j], c[mask]
+        count = torch.zeros(len(mask)).index_add_(0, b, torch.ones(len(b))).clamp(min=1)
+        return torch.stack([torch.zeros(len(mask)).index_add_(0, b, self.parts[k](xs[k][mask], c, i, j)) / count for k in range(upto)], 1)
 
 
 def pad(sets):
@@ -83,7 +90,11 @@ class Bench:
             k = int(rng.integers(len(s)))
             self.blank.append([s] + [s[:k] + [int(rng.choice(by[o.cat[s[k]]]))] + s[k + 1:] for _ in range(3)])
         self.official = o.compatibility() if split == "test" else None
-        self.men = np.array([o.men[s].mean() >= 0.5 for s in self.sets])
+        # Heren: alleen vervangen door andere herenstukken, anders is het verschil te makkelijk te zien.
+        every = np.unique(np.concatenate([s for v in o.sets.values() for s in v]))
+        him = {c: every[o.men[every] & (o.cat[every] == c)] for c in range(6)}
+        self.men = [s for v in ("valid", "test") for s in o.sets[v] if o.men[s].all()]
+        self.men_fake = [[[int(rng.choice(him[o.cat[i]])) for i in s] for s in self.men] for _ in range(10)]
 
     def run(self, score):
         a, b = score(self.sets), score(self.fake)
@@ -92,9 +103,10 @@ class Bench:
         out = {"AUC zelfde soort": auc(y, np.r_[a, b]), "vul in (1 van 4)": float((fill.argmax(0) == 0).mean())}
         if self.official:
             out["AUC officieel"] = auc([v for v, _ in self.official], score([s for _, s in self.official]))
-            m = self.men
-            if m.sum() > 20:
-                out[f"AUC heren (n={int(m.sum())})"] = auc(np.r_[np.ones(m.sum()), np.zeros(m.sum())], np.r_[a[m], b[m]])
+            if len(self.men) > 20:
+                real = score(self.men)
+                fake = np.stack([score(f) for f in self.men_fake])
+                out[f"heren (n={len(self.men)})"] = float((real > fake).mean())
         return {k: round(float(v), 4) for k, v in out.items()}
 
 
@@ -115,7 +127,11 @@ def train(o, feats, cat, out, epochs=(6, 5, 22), log=print):
     sets = o.sets["train"]
     pool = np.unique(np.concatenate(sets))
     by = {c: pool[o.cat[pool] == c] for c in range(6)}
-    val, NEG = Bench(o, "valid"), 7
+    him = {c: pool[o.men[pool] & (o.cat[pool] == c)] for c in range(6)}
+    mens = np.array([o.men[s].all() for s in sets])
+    weight = np.where(mens, 4.0, 1.0); weight /= weight.sum()  # heren zijn schaars in de data
+    log(f"{len(sets)} outfits, waarvan {mens.sum()} heren", flush=True)
+    val, NEG, t0 = Bench(o, "valid"), 7, time.time()
     for stage in range(3):
         params = list(net.parts[stage].parameters())
         opt = torch.optim.AdamW(params, lr=2e-3, weight_decay=0.02 if stage < 2 else 0.1)
@@ -123,7 +139,7 @@ def train(o, feats, cat, out, epochs=(6, 5, 22), log=print):
         sched = torch.optim.lr_scheduler.OneCycleLR(opt, 2e-3, total_steps=steps)
         best = (0, None)
         for ep in range(epochs[stage]):
-            perm = rng.permutation(len(sets))
+            perm = rng.choice(len(sets), len(sets), p=weight)
             for b in range(len(sets) // 128):
                 pos, mask = pad([sets[i] for i in perm[b * 128:(b + 1) * 128]])
                 # Tegenvoorbeelden: vervang een of meer stukken door een ander stuk van dezelfde soort.
@@ -134,6 +150,9 @@ def train(o, feats, cat, out, epochs=(6, 5, 22), log=print):
                 for k in range(6):
                     w = change & (c == k) & mask.numpy()[:, None]
                     neg[w] = rng.choice(by[k], w.sum())
+                    w &= mens[perm[b * 128:(b + 1) * 128]][:, None, None]
+                    if w.any():
+                        neg[w] = rng.choice(him[k], w.sum())
                 idx = torch.cat([pos.unsqueeze(1), torch.from_numpy(neg)], 1).view(-1, MAX)
                 net.train()
                 s = net([x[idx] for x in feats], cat[idx], mask.repeat_interleave(NEG + 1, 0), stage + 1)
@@ -144,7 +163,7 @@ def train(o, feats, cat, out, epochs=(6, 5, 22), log=print):
             if m["AUC zelfde soort"] > best[0]:
                 best = (m["AUC zelfde soort"], {k: v.clone() for k, v in net.state_dict().items()})
         net.load_state_dict(best[1])
-        log(f"{'+'.join(ASPECTS[:stage + 1]):22s}", json.dumps(Bench(o, "test").run(scorer(net, feats, cat, stage + 1))), flush=True)
+        log(f"{time.time() - t0:.0f}s {'+'.join(ASPECTS[:stage + 1]):22s}", json.dumps(Bench(o, "test").run(scorer(net, feats, cat, stage + 1))), flush=True)
     torch.save(net.state_dict(), f"{out}/outfit.pt")
     return net
 

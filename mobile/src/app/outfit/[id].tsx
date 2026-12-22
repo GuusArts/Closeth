@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useW
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AiBadge } from "@/components/AiBadge";
 import { Button } from "@/components/Button";
+import { FitCard } from "@/components/FitCard";
 import { IconButton } from "@/components/IconButton";
 import { ItemImage } from "@/components/ItemImage";
 import { OutfitCollage } from "@/components/OutfitCollage";
@@ -52,7 +53,7 @@ export default function OutfitDetail() {
             variant="glass"
             icon="favorite"
             weight={outfit.is_favorite ? "fill" : "regular"}
-            color={colors.ink}
+            color={outfit.is_favorite ? colors.accent : colors.ink}
             accessibilityLabel={outfit.is_favorite ? "Verwijder uit favorieten" : "Markeer als favoriet"}
             onPress={async () => {
               await setFavorite(id, !outfit.is_favorite);
@@ -79,6 +80,8 @@ export default function OutfitDetail() {
             <Text style={[type.body, { color: colors.inkSoft }]}>{outfit.reasoning}</Text>
           </View>
         )}
+
+        <FitCard itemIds={items.map((i) => i.id)} outfitId={id} />
 
         <Button
           label="Pas deze outfit"
@@ -144,7 +147,7 @@ const styles = StyleSheet.create({
     marginTop: space.xl,
     padding: space.lg,
     borderRadius: radius.card,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: colors.smartSoft,
   },
   list: {
     backgroundColor: colors.surface,

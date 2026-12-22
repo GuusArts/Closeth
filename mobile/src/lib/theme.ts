@@ -1,4 +1,4 @@
-// Ontwerptokens: gelijk aan het Closeth-ontwerpcanvas (premium, redactioneel).
+// Ontwerptokens: gelijk aan het Closeth-ontwerpcanvas.
 import type { TextStyle } from "react-native";
 
 export const colors = {
@@ -10,8 +10,15 @@ export const colors = {
   onInk: "#FFFFFF",
   muted: "#6B645C", // tekst, voldoet aan 4.5:1 op bg
   line: "#E2DCD3", // haarlijnen
-  gold: "#A8834A", // alleen decoratief: iconen, stipjes, nooit lopende tekst
-  goldSoft: "#F1E9DA",
+  // Split-complementair palet: groen (168 graden) met de twee buren van zijn tegenpool,
+  // terracotta (18) en pruim (318). Elke kleur heeft een vaste betekenis.
+  primary: "#1E4840", // doen: knoppen, keuzes, actief tabblad
+  primarySoft: "#DFECE9",
+  smart: "#743962", // bedacht door Closeth: herkenning, score, uitleg
+  smartSoft: "#F3E8EF",
+  accent: "#C2653D", // aandacht: tips, verbeterpunten, winkel; alleen iconen, niet voor tekst
+  accentText: "#8E4829",
+  accentSoft: "#F7E6DE",
   danger: "#9F2A1D",
   dangerSoft: "#F6E4E0",
   success: "#2F6B4A",

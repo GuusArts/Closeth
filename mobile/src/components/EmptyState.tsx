@@ -14,7 +14,7 @@ export function EmptyState({ icon, title, text, action }: Props) {
   return (
     <View style={styles.root}>
       <View style={styles.icon}>
-        <Icon name={icon} size={34} color={colors.gold} weight="light" />
+        <Icon name={icon} size={34} color={colors.primary} weight="light" />
       </View>
       <Text style={[type.h2, styles.center]}>{title}</Text>
       {text && <Text style={[type.small, styles.center, styles.text]}>{text}</Text>}
@@ -29,7 +29,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: space.xs,

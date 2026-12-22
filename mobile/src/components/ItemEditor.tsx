@@ -246,5 +246,5 @@ const styles = StyleSheet.create({
   },
   dots: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 28 },
   dot: { width: 28, height: 6, borderRadius: 3, backgroundColor: colors.line },
-  dotOn: { backgroundColor: colors.ink },
+  dotOn: { backgroundColor: colors.primary },
 });

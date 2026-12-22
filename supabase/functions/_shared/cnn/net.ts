@@ -120,13 +120,14 @@ function means(x: Tensor): Float32Array {
   return out;
 }
 
-export interface Scores { types: number[]; colors: number[]; patterns: number[]; materials: number[] }
+export interface Scores { types: number[]; colors: number[]; patterns: number[]; materials: number[]; embedding: number[] }
 
 /** input: genormaliseerd RGB-beeld (3 x n x n). Geeft ruwe scores per onderdeel. */
 export function run(input: Float32Array): Scores {
   let x: Tensor = { data: input, c: 3, n: spec.input };
   let saved: Tensor | undefined;
   let v: Float32Array = new Float32Array();
+  let embedding: number[] = [];
   for (const l of spec.layers) {
     switch (l.op) {
       case "conv":
@@ -151,6 +152,7 @@ export function run(input: Float32Array): Scores {
         v = means(x);
         break;
       case "fc":
+        if (l.out < 512) embedding = Array.from(v); // de vingerafdruk is de invoer van de laatste laag
         v = dense(v, l);
     }
   }
@@ -158,6 +160,6 @@ export function run(input: Float32Array): Scores {
   const take = (n: number) => all.splice(0, n);
   return {
     types: take(spec.types.length), colors: take(spec.colors.length),
-    patterns: take(spec.patterns.length), materials: take(spec.materials.length),
+    patterns: take(spec.patterns.length), materials: take(spec.materials.length), embedding,
   };
 }

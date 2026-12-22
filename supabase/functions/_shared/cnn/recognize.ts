@@ -45,6 +45,7 @@ const INFO: Record<string, TypeInfo> = {
   horloge: { label: "horloge", het: true, category: "accessory", formality: "smart_casual", warmth: 1, seasons: ALL },
   zonnebril: { label: "zonnebril", category: "accessory", formality: "casual", warmth: 1, seasons: WARM },
   sjaal: { label: "sjaal", category: "accessory", formality: "casual", warmth: 4, seasons: COLD },
+  laarzen: { label: "laarzen", category: "shoes", formality: "casual", warmth: 4, seasons: ["autumn", "winter"] },
   sieraad: { label: "sieraad", het: true, category: "accessory", formality: "smart_casual", warmth: 1, seasons: ALL },
 };
 
@@ -58,7 +59,7 @@ const ADJECTIVE: Record<string, string> = {
 };
 
 // Grenzen gekozen op de validatiefoto's (zie ml/README.md).
-export const LIMITS = { notClothing: 0.85, category: 0.6, type: 0.5, color: 0.4, secondColor: 0.5, pattern: 0.5, material: 0.65 };
+export const LIMITS = { notClothing: 0.85, category: 0.6, type: 0.5, color: 0.4, secondColor: 0.7, pattern: 0.5, otherPattern: 0.6, material: 0.65 };
 
 export type Recognition = Classification & {
   confidence: number;
@@ -96,7 +97,9 @@ export function interpret(s: Scores): Recognition {
   const color = spec.colors[order[0]];
   const colors = [color, ...order.slice(1, 3).filter((i) => colorP[i] >= LIMITS.secondColor).map((i) => spec.colors[i])];
 
-  const patternP = softmax(s.patterns), pi = best(patternP);
+  // "Overig patroon" is een restklasse; bij een kreukel of schaduw slaat hij te snel aan.
+  const patternP = softmax(s.patterns), other = spec.patterns.indexOf("other");
+  const pi = patternP[other] >= LIMITS.otherPattern ? other : best(patternP.map((v, i) => (i === other ? 0 : v)));
   const materialP = softmax(s.materials), mi = best(materialP);
   const material = info.material && sureType
     ? info.material
@@ -111,7 +114,8 @@ export function interpret(s: Scores): Recognition {
   if (patternP[pi] < LIMITS.pattern) uncertain.push("pattern");
   if (!material) uncertain.push("materials");
 
-  const adjective = sureType && info.het ? color : ADJECTIVE[color] ?? color;
+  const het = sureType ? info.het : category === "top" || category === "accessory";
+  const adjective = het ? color : ADJECTIVE[color] ?? color;
   const name = `${adjective} ${label}`;
   return {
     name: name[0].toUpperCase() + name.slice(1),
@@ -132,7 +136,7 @@ export function interpret(s: Scores): Recognition {
   };
 }
 
-/** Herkent het kledingstuk op een JPEG-foto. */
-export function recognize(jpeg: Uint8Array): Recognition {
-  return interpret(run(toInput(decode(jpeg))));
+/** Alles wat het netwerk op een JPEG-foto ziet. */
+export function look(jpeg: Uint8Array): Scores {
+  return run(toInput(decode(jpeg)));
 }

@@ -27,7 +27,7 @@ export function OutfitCollage({ items, size, style }: { items: ClothingItem[]; s
                   style={[styles.tag, { width: tag, height: tag, borderRadius: tag / 2 }]}
                   radius={tag / 2}
                 >
-                  <Icon name="shop" size={Math.round(tag * 0.55)} color={colors.gold} weight="fill" />
+                  <Icon name="shop" size={Math.round(tag * 0.55)} color={colors.accent} weight="fill" />
                 </Glass>
               )}
             </>

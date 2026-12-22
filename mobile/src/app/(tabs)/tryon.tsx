@@ -68,7 +68,7 @@ export default function TryOnTab() {
       <View style={styles.tips}>
         {TIPS.map((t) => (
           <View key={t.text} style={styles.tip}>
-            <Icon name={t.icon} size={18} color={colors.gold} />
+            <Icon name={t.icon} size={18} color={colors.primary} />
             <Text style={[type.small, { flex: 1, color: colors.ink }]}>{t.text}</Text>
           </View>
         ))}

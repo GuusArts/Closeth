@@ -8,6 +8,7 @@ TYPES = [
     "tshirt", "overhemd", "blouse", "top", "trui", "vest", "hoodie", "blazer", "jas", "winterjas",
     "bodywarmer", "broek", "jeans", "legging", "korte_broek", "rok", "jurk", "sneakers", "nette_schoenen",
     "hakken", "sandalen", "pet", "tas", "riem", "horloge", "zonnebril", "sjaal", "sieraad", "geen_kleding",
+    "laarzen",  # achteraan: toegevoegd in de tweede trainingsronde
 ]
 COLORS = ["zwart", "blauw", "wit", "grijs", "roze", "beige", "groen", "rood", "bruin", "paars", "geel", "oranje", "turquoise"]
 PATTERNS = ["solid", "striped", "checked", "floral", "graphic", "animal", "dotted", "other"]
@@ -18,7 +19,7 @@ CATEGORY_OF = {
     **dict.fromkeys(["blazer", "jas", "winterjas", "bodywarmer"], "outerwear"),
     **dict.fromkeys(["broek", "jeans", "legging", "korte_broek", "rok"], "bottom"),
     "jurk": "dress",
-    **dict.fromkeys(["sneakers", "nette_schoenen", "hakken", "sandalen"], "shoes"),
+    **dict.fromkeys(["sneakers", "nette_schoenen", "hakken", "sandalen", "laarzen"], "shoes"),
     **dict.fromkeys(["pet", "tas", "riem", "horloge", "zonnebril", "sjaal", "sieraad"], "accessory"),
     "geen_kleding": "none",
 }
@@ -26,7 +27,7 @@ CATEGORY_OF = {
 # alexeygrigorev/clothing-dataset: telefoonfoto's van gewone mensen
 CLOTHING = {
     "T-Shirt": ["tshirt"], "Polo": ["tshirt"], "Longsleeve": ["trui"], "Pants": ["broek", "jeans", "legging"],
-    "Shoes": ["sneakers", "nette_schoenen", "hakken", "sandalen"], "Shirt": ["overhemd", "blouse"],
+    "Shoes": ["sneakers", "nette_schoenen", "hakken", "sandalen", "laarzen"], "Shirt": ["overhemd", "blouse"],
     "Dress": ["jurk"], "Outwear": ["jas", "winterjas", "bodywarmer"], "Shorts": ["korte_broek"], "Hat": ["pet"],
     "Skirt": ["rok"], "Undershirt": ["top"], "Blazer": ["blazer"], "Hoodie": ["hoodie"], "Top": ["top", "blouse"],
     "Blouse": ["blouse", "overhemd"],
@@ -76,6 +77,21 @@ PRODUCT_COLOR = {
     "Olive": "groen", "Pink": "roze", "Purple": "paars", "Lavender": "paars", "Yellow": "geel", "Mustard": "geel",
     "Orange": "oranje", "Beige": "beige", "Khaki": "beige", "Tan": "bruin", "Turquoise Blue": "turquoise", "Teal": "turquoise",
 }
+
+
+# Polyvore: productfoto's; vooral voor laarzen en meer dameskleding
+POLYVORE = [
+    (r"boot(s|ies)$", ["laarzen"]), (r"pumps", ["hakken"]), (r"sneakers|athletic shoes", ["sneakers"]),
+    (r"sandals|flip flops", ["sandalen", "hakken"]), (r"oxfords|loafers|dress shoes", ["nette_schoenen"]),
+    (r"^coats$|men's coats", ["jas", "winterjas"]), (r"jackets$", ["jas"]), (r"blazers", ["blazer"]),
+    (r"sweaters$", ["trui"]), (r"cardigans", ["vest"]), (r"hoodies", ["hoodie"]), (r"sweatshirts", ["trui", "hoodie"]),
+    (r"t-shirts$|polos", ["tshirt"]), (r"tank tops|camisoles", ["top"]), (r"blouses", ["blouse"]),
+    (r"casual shirts|men's shirts|dress shirts", ["overhemd"]), (r"jeans$", ["jeans"]), (r"skirts$", ["rok"]),
+    (r"shorts$", ["korte_broek"]), (r"leggings", ["legging"]), (r"^pants$|casual pants|dress pants", ["broek"]),
+    (r"dresses$|gowns", ["jurk"]), (r"earrings|necklaces|bracelets|^rings", ["sieraad"]), (r"sunglasses", ["zonnebril"]),
+    (r"watches$", ["horloge"]), (r"bags$|backpacks|clutches", ["tas"]), (r"belts$", ["riem"]), (r"scarves$", ["sjaal"]),
+    (r"hats$", ["pet"]),
+]
 
 
 def material_of(text: str) -> str | None:

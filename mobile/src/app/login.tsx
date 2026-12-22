@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   brand: { gap: space.sm },
   logo: { fontFamily: fonts.display, fontSize: 56, lineHeight: 58, letterSpacing: -1, color: colors.ink, marginTop: space.sm },
   tagline: { fontFamily: fonts.displayItalic, fontSize: 26, lineHeight: 30, color: colors.inkSoft },
-  rule: { width: 32, height: 1, backgroundColor: colors.gold, marginVertical: space.md },
+  rule: { width: 32, height: 1, backgroundColor: colors.primary, marginVertical: space.md },
   form: { gap: space.lg },
   field: { gap: space.sm },
   input: {

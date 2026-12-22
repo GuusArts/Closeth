@@ -42,7 +42,11 @@ function isPatterned(item: WardrobeItem): boolean {
 
 export function ruleBasedOutfits(
   wardrobe: WardrobeItem[],
-  opts: { occasion?: string; season?: string; weather?: string; count: number; anchorId?: string },
+  opts: {
+    occasion?: string; season?: string; weather?: string; count: number; anchorId?: string;
+    /** Oordeel van het pasmodel over een combinatie, 0-100; undefined als het die niet kan beoordelen. */
+    fit?: (items: WardrobeItem[]) => number | undefined;
+  },
 ): Suggestion[] {
   const season = opts.season ? SEASON_FROM_LABEL[opts.season.toLowerCase()] : undefined;
   const targetFormality = formalityIndex(
@@ -68,9 +72,12 @@ export function ruleBasedOutfits(
     return s;
   };
 
+  // Het pasmodel weegt zwaarder dan de kleurregels; zonder oordeel blijft alleen de regel over.
+  const fitScore = (items: WardrobeItem[]) => ((opts.fit?.(items) ?? 50) - 50) / 12;
+
   const best = (items: WardrobeItem[], base: WardrobeItem[]) =>
     items
-      .map((i) => ({ i, s: itemScore(i) + base.reduce((acc, b) => acc + pairScore(i, b), 0) }))
+      .map((i) => ({ i, s: itemScore(i) + base.reduce((acc, b) => acc + pairScore(i, b), 0) + fitScore([...base, i]) }))
       .sort((x, y) => y.s - x.s)[0]?.i;
 
   // Basiscombinaties: jurk, of bovenstuk + onderstuk.
@@ -78,7 +85,7 @@ export function ruleBasedOutfits(
   for (const d of by("dress")) bases.push({ items: [d], score: itemScore(d) });
   for (const t of by("top")) {
     for (const b of by("bottom")) {
-      bases.push({ items: [t, b], score: itemScore(t) + itemScore(b) + pairScore(t, b) });
+      bases.push({ items: [t, b], score: itemScore(t) + itemScore(b) + pairScore(t, b) + fitScore([t, b]) });
     }
   }
 

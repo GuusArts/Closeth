@@ -8,7 +8,7 @@ import { Icon } from "./Icon";
 
 export function OutfitCard({ outfit, onToggleFavorite }: { outfit: Outfit; onToggleFavorite?: () => void }) {
   const items = outfitItems(outfit);
-  const meta = [outfit.occasion, `${items.length} stukken`].filter(Boolean).join(" · ");
+  const meta = [outfit.score != null ? `Past ${outfit.score}/100` : null, outfit.occasion, `${items.length} stukken`].filter(Boolean).join(" · ");
   return (
     <Pressable
       accessibilityRole="button"
@@ -34,7 +34,7 @@ export function OutfitCard({ outfit, onToggleFavorite }: { outfit: Outfit; onTog
           hitSlop={10}
           style={styles.heart}
         >
-          <Icon name="favorite" size={20} color={outfit.is_favorite ? colors.ink : colors.muted} weight={outfit.is_favorite ? "fill" : "light"} />
+          <Icon name="favorite" size={20} color={outfit.is_favorite ? colors.accent : colors.muted} weight={outfit.is_favorite ? "fill" : "light"} />
         </Pressable>
       )}
     </Pressable>

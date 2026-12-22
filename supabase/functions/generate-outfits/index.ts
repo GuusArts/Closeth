@@ -3,6 +3,8 @@
 import { z } from "../_shared/deps.ts";
 import { aiConfigured, generateStructured } from "../_shared/ai.ts";
 import { ruleBasedOutfits, type Suggestion, type WardrobeItem } from "../_shared/rules.ts";
+import { feedback, type FeedbackItem } from "../_shared/fit/feedback.ts";
+import { canRate, rate } from "../_shared/fit/score.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 import type { SupabaseClient } from "../_shared/deps.ts";
@@ -30,7 +32,7 @@ Regels voor een complete outfit:
 - Houd rekening met seizoen, warmte (1-5), formaliteit en kleurharmonie.
 - Varieer tussen outfits; herhaal niet steeds dezelfde stukken.`;
 
-type Item = WardrobeItem;
+type Item = WardrobeItem & FeedbackItem;
 
 function isComplete(categories: string[]): boolean {
   const count = (c: string) => categories.filter((x) => x === c).length;
@@ -60,7 +62,7 @@ serve(async (req) => {
 
   const { data: items, error } = await supabase
     .from("clothing_items")
-    .select("id, name, category, subcategory, primary_color, colors, pattern, materials, seasons, formality, warmth, style_tags")
+    .select("id, name, category, subcategory, primary_color, colors, pattern, materials, seasons, formality, warmth, style_tags, owned, fit_vector, fit_version")
     .not("category", "is", null)
     // Alleen eigen kleding, plus het gekozen (winkel)stuk waar outfits omheen moeten.
     .or(anchorId ? `owned.eq.true,id.eq.${anchorId}` : "owned.eq.true")
@@ -74,7 +76,12 @@ serve(async (req) => {
     throw new HttpError(400, "Voeg minstens een bovenstuk en een broek/rok (of een jurk) toe.");
   }
 
-  const opts = { occasion, season, weather, count, anchorId };
+  // Pasmodel: beoordeelt een combinatie als minstens twee stukken een bruikbare foto hebben.
+  const fit = (list: WardrobeItem[]) => {
+    const known = (list as Item[]).filter(canRate);
+    return known.length >= 2 ? rate(known).score : undefined;
+  };
+  const opts = { occasion, season, weather, count, anchorId, fit };
   const valid = (list: Suggestion[]) =>
     list.filter((o) =>
       isComplete(o.items.map((c) => c.category ?? "")) &&
@@ -97,9 +104,15 @@ serve(async (req) => {
     source = "rules";
   }
 
+  // Best passende outfits eerst.
+  suggestions = suggestions.slice(0, count)
+    .map((o) => ({ o, s: fit(o.items) ?? -1 })).sort((a, b) => b.s - a.s).map((x) => x.o);
+
   const saved = [];
-  for (const outfit of suggestions.slice(0, count)) {
+  for (const outfit of suggestions) {
     const chosen = outfit.items;
+    const known = (chosen as Item[]).filter(canRate);
+    const judged = known.length >= 2 ? feedback(known) : undefined;
 
     const { data: row, error: insertError } = await supabase
       .from("outfits")
@@ -109,7 +122,9 @@ serve(async (req) => {
         source: "ai",
         occasion: outfit.occasion,
         season: season ?? null,
-        reasoning: outfit.reasoning,
+        // Regels kunnen niet uitleggen waarom iets past; het pasmodel wel.
+        reasoning: source === "ai" ? outfit.reasoning : judged?.good.join(" ") || outfit.reasoning,
+        score: judged?.score ?? null,
       })
       .select()
       .single();

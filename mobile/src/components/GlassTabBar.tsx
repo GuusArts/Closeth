@@ -71,5 +71,5 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingHorizontal: 8 },
   tab: { flex: 1, height: TAB_BAR.height, alignItems: "center", justifyContent: "center" },
   iconWrap: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  iconActive: { backgroundColor: colors.ink },
+  iconActive: { backgroundColor: colors.primary },
 });

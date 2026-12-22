@@ -34,7 +34,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 $GitHubRepo   = 'GuusArts/Closeth'
 $GitHubBranch = 'claude/focused-allen-d7w19i'
 $Migration    = '20261120000000'
-$Functions    = @('classify-item', 'generate-outfits', 'try-on', 'shop-suggestions')
+$Functions    = @('classify-item', 'generate-outfits', 'try-on', 'shop-suggestions', 'rate-outfit')
 
 # ---------------------------------------------------------------------------
 # Hulpfuncties
@@ -307,8 +307,8 @@ function Test-Schema {
   $headers = @{ apikey = $AnonKey }
   if ($AnonKey -like 'eyJ*') { $headers.Authorization = "Bearer $AnonKey" }
   $result = 'ok'
-  # 'clothing_items?select=id,owned' controleert ook de nieuwste migratie (winkelsuggesties).
-  foreach ($query in @('clothing_items?select=id,owned', 'outfits?select=id', 'tryon_results?select=id')) {
+  # De kolommen fit_vector en score controleren of ook de nieuwste migratie is toegepast.
+  foreach ($query in @('clothing_items?select=id,owned,fit_vector', 'outfits?select=id,score', 'tryon_results?select=id')) {
     $table = $query.Split('?')[0]
     try {
       Invoke-WebRequest -Uri "$ApiUrl/rest/v1/$query&limit=1" -Headers $headers -UseBasicParsing | Out-Null

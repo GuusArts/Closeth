@@ -58,7 +58,7 @@ export default function Outfits() {
               style={({ pressed }) => [styles.shopRow, pressed && { opacity: 0.9 }]}
             >
               <View style={styles.shopIcon}>
-                <Icon name="shop" size={22} color={colors.gold} weight="light" />
+                <Icon name="shop" size={22} color={colors.accent} weight="light" />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={type.h3}>Aanvullen uit de winkel</Text>
@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: colors.accentSoft,
     alignItems: "center",
     justifyContent: "center",
   },

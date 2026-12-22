@@ -160,8 +160,41 @@ export function tryOn(outfitId: string, photoPath?: string) {
   });
 }
 
+export interface FitSwap {
+  remove_id: string;
+  add_id: string;
+  add_name: string;
+  score: number;
+}
+/** Oordeel van het pasmodel; alle getallen 0-100. */
+export interface FitFeedback {
+  score: number;
+  verdict: string;
+  text: string;
+  color: number;
+  pattern: number;
+  style: number;
+  good: string[];
+  improve: string[];
+  weakest_id: string | null;
+  swap: FitSwap | null;
+}
+
+/** Beoordeelt een outfit. Nieuwe foto's worden in porties bekeken, dus soms zijn er meer rondes nodig. */
+export async function rateOutfit(
+  target: { outfit_id: string } | { item_ids: string[] },
+  cancelled: () => boolean = () => false,
+): Promise<FitFeedback | undefined> {
+  for (let round = 0; round < 8 && !cancelled(); round++) {
+    const res = await invoke<{ pending: number; feedback?: FitFeedback }>("rate-outfit", target);
+    if (res.feedback) return res.feedback;
+  }
+  if (cancelled()) return undefined;
+  throw new AppError("Het beoordelen duurt te lang. Probeer het later nog eens.");
+}
+
 export const OUTFIT_SELECT =
-  "id, name, source, occasion, season, reasoning, is_favorite, created_at, outfit_items ( position, clothing_items ( * ) )";
+  "id, score, name, source, occasion, season, reasoning, is_favorite, created_at, outfit_items ( position, clothing_items ( * ) )";
 
 /** Kiest/maakt een pasfoto, uploadt hem en zet hem als standaard in het profiel. */
 export async function replaceBodyPhoto(userId: string, source: PickSource): Promise<string | undefined> {

@@ -158,7 +158,7 @@ export default function Generate() {
                 <OutfitCard outfit={o} />
                 {o.reasoning && (
                   <View style={styles.reason}>
-                    <Icon name="ai" size={13} color={colors.gold} weight="fill" />
+                    <Icon name="ai" size={13} color={colors.smart} weight="fill" />
                     <Text style={[type.small, { flex: 1, color: colors.ink }]}>{o.reasoning}</Text>
                   </View>
                 )}
@@ -276,6 +276,6 @@ const styles = StyleSheet.create({
     gap: space.sm,
     padding: space.lg,
     borderRadius: radius.card,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: colors.smartSoft,
   },
 });

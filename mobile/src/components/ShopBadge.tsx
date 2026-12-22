@@ -16,7 +16,7 @@ export function ShopBadge({ source, onImage, compact }: Props) {
   const label = compact ? "Online" : source ? `Online · ${source}` : "Online";
   const inner = (
     <View style={styles.row}>
-      <Icon name="shop" size={12} color={colors.gold} weight="fill" />
+      <Icon name="shop" size={12} color={colors.accent} weight="fill" />
       <Text style={styles.text} numberOfLines={1}>
         {label}
       </Text>
@@ -28,7 +28,7 @@ export function ShopBadge({ source, onImage, compact }: Props) {
 
 const styles = StyleSheet.create({
   pad: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 5, maxWidth: 220 },
-  soft: { backgroundColor: colors.goldSoft, borderRadius: 999 },
+  soft: { backgroundColor: colors.accentSoft, borderRadius: 999 },
   row: { flexDirection: "row", alignItems: "center", gap: 5 },
   text: { fontFamily: fonts.bodySemi, fontSize: 11, color: colors.ink, flexShrink: 1 },
 });

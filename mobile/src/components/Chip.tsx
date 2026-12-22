@@ -37,6 +37,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   idle: { backgroundColor: "transparent", borderColor: colors.line },
-  selected: { backgroundColor: colors.ink, borderColor: colors.ink },
+  selected: { backgroundColor: colors.primary, borderColor: colors.primary },
   label: { fontFamily: fonts.bodyMedium, fontSize: 13.5 },
 });

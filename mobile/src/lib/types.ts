@@ -47,6 +47,8 @@ export interface Outfit {
   occasion: string | null;
   season: string | null;
   reasoning: string | null;
+  /** 0-100, zodra het pasmodel de outfit beoordeeld heeft. */
+  score?: number | null;
   is_favorite: boolean;
   created_at: string;
   outfit_items?: OutfitItemLink[];

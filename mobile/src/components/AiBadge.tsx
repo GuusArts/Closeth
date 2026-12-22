@@ -15,7 +15,7 @@ interface Props {
 export function AiBadge({ label = "Door AI", pulsing, onImage }: Props) {
   const inner = (
     <View style={styles.row}>
-      {pulsing ? <PulseDot /> : <Icon name="ai" size={12} color={colors.gold} weight="fill" />}
+      {pulsing ? <PulseDot /> : <Icon name="ai" size={12} color={colors.smart} weight="fill" />}
       <Text style={styles.text}>{label}</Text>
     </View>
   );
@@ -40,8 +40,8 @@ function PulseDot() {
 
 const styles = StyleSheet.create({
   pad: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 5 },
-  soft: { backgroundColor: colors.goldSoft, borderRadius: 999 },
+  soft: { backgroundColor: colors.smartSoft, borderRadius: 999 },
   row: { flexDirection: "row", alignItems: "center", gap: 5 },
   text: { fontFamily: fonts.bodySemi, fontSize: 11, color: colors.ink },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.gold },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.smart },
 });

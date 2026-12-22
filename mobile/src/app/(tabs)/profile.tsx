@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   track: { height: 4, borderRadius: 2, backgroundColor: colors.surfaceAlt, overflow: "hidden" },
-  fill: { height: 4, borderRadius: 2, backgroundColor: colors.ink },
+  fill: { height: 4, borderRadius: 2, backgroundColor: colors.primary },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",

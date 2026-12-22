@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     marginBottom: space.lg,
     padding: space.lg,
     borderRadius: radius.card,
-    backgroundColor: colors.goldSoft,
+    backgroundColor: colors.smartSoft,
   },
   loadingRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
   secondary: { gap: space.md, marginTop: space.xxl },
