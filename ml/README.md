@@ -96,7 +96,16 @@ heeft per foto zo'n 9 seconden en gigabytes geheugen nodig: te zwaar voor de gra
 Daarom omlijnt het grote model eenmalig een stapel telefoonfoto's (`teacher_masks.py`), en
 leert ons kleine model die omlijning na te doen. Je foto's gaan dus nog steeds nergens anders heen.
 
-@@CIJFERS@@
+Overlap met de omlijning van het grote model, op 50 telefoonfoto's van mensen die niet in de training zitten:
+
+| | Oud | Nieuw |
+| --- | --- | --- |
+| Gemiddelde overlap | 82,7% | 95,3% |
+| Slechtste tiende | 52,8% | 80,1% |
+| Foto's onder 90% | 27 van 50 | 8 van 50 |
+
+Geoefend op ruim 600 omlijnde foto's. Lastig blijft: kleding in bijna dezelfde kleur als de ondergrond, en
+een drukke stof tussen de broekspijpen.
 
 Daarna, in de app:
 
