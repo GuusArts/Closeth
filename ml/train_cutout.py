@@ -90,6 +90,7 @@ if __name__ == "__main__":
         run_loss += loss.item()
         if step % 100 == 0:
             print(f"stap {step}/{steps} verlies {run_loss / 100:.3f} {(time.time() - t0) / step:.2f} s/stap", flush=True); run_loss = 0
+            torch.save(cut.state_dict(), f"{run}/cutout.pt")  # tussenstand, voor als het misgaat
     cut.eval(); iou = []
     with torch.no_grad():
         for _ in range(20):
