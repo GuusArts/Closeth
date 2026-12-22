@@ -100,9 +100,9 @@ export function FitCard({ items, outfitId, onSwap }: Props) {
       {f ? (
         <View style={{ gap: space.md }}>
           <Text style={type.display}>
-            {f.verdict}. {f.score} van 100
+            {f.verdict}: {f.score}
           </Text>
-          <Text style={type.eyebrow}>
+          <Text style={[type.eyebrow, { color: colors.ink }]}>
             kleur {f.color} / patroon {f.pattern} / stijl {f.style}
           </Text>
           {[...f.good, ...f.improve].map((t) => (
@@ -123,7 +123,7 @@ export function FitCard({ items, outfitId, onSwap }: Props) {
             >
               <Icon name="needle" size={26} color={colors.accentText} weight="regular" />
               <Text style={[type.h3, { flex: 1 }]}>
-                {onSwap ? "Ruil voor" : "Tip: beter met"} {f.swap.add_name}, dan wordt het {f.swap.score}
+                {onSwap ? "Ruil voor" : "Tip: beter met"} je {f.swap.add_name.charAt(0).toLowerCase() + f.swap.add_name.slice(1)}, dan wordt het {f.swap.score}
               </Text>
             </Pressable>
           )}
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     fontSize: 170,
     lineHeight: 190,
     letterSpacing: -8,
-    color: "#2B5B52",
+    color: "#326A5F",
   },
   knot: { position: "absolute", width: 68, height: 28, borderRadius: 8, backgroundColor: colors.loose, alignItems: "center", justifyContent: "center" },
   knotText: { fontFamily: fonts.monoMedium, fontSize: 13, color: colors.ink },

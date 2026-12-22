@@ -66,7 +66,7 @@ export default function ItemDetail() {
             return Alert.alert("Verwijderen mislukt", error.message);
           }
           if (item.image_path) {
-            await supabase.storage.from("wardrobe").remove([item.image_path]);
+            await supabase.storage.from("wardrobe").remove([item.image_path, item.cutout_path].filter((p): p is string => Boolean(p)));
             forgetSignedUrl("wardrobe", item.image_path);
           }
           router.back();
@@ -92,7 +92,7 @@ export default function ItemDetail() {
           ),
         }}
       />
-      <ItemImage path={item.image_path} category={item.category} style={styles.image} accessibilityLabel={item.name ?? "Kledingstuk"} />
+      <ItemImage path={item.image_path} color={item.primary_color} style={styles.image} accessibilityLabel={item.name ?? "Kledingstuk"} />
 
       {editing && fields ? (
         <View style={{ marginTop: space.xl }}>

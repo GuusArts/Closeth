@@ -5,7 +5,7 @@
 // het type en het materiaal, en zijn dus een startpunt dat je zelf bijstelt.
 import type { CATEGORIES, Classification } from "../taxonomy.ts";
 import { decode, type Pixels, toInput } from "./image.ts";
-import { run, type Scores, spec } from "./net.ts";
+import { run, type Scores, spec, type Mask } from "./net.ts";
 
 type Category = (typeof CATEGORIES)[number];
 interface TypeInfo {
@@ -74,7 +74,34 @@ function softmax(x: number[]): number[] {
 const sigmoid = (v: number) => 1 / (1 + Math.exp(-v));
 const best = (p: number[]) => p.reduce((b, v, i) => (v > p[b] ? i : b), 0);
 
-export function interpret(s: Scores): Recognition {
+/** Boven deze kleurkracht (Lab-chroma) is een stof niet zwart, grijs of wit; gekozen op de validatiefoto's. */
+const COLORFUL = 14;
+const NEUTRAL = ["zwart", "grijs", "wit"];
+
+/** Hoe kleurrijk is het kledingstuk zelf? Mediaan over de beeldpunten binnen het masker. */
+function chroma(photo: Pixels, mask: Mask): number {
+  const n = mask.n, scale = Math.max(photo.width, photo.height) / n;
+  const left = (n - photo.width / scale) / 2, top = (n - photo.height / scale) / 2;
+  const as: number[] = [], bs: number[] = [];
+  const lin = (v: number) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const f = (t: number) => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (mask.data[y * n + x] < 1.5) continue;
+      const px = Math.floor((x + 0.5 - left) * scale), py = Math.floor((y + 0.5 - top) * scale);
+      if (px < 0 || py < 0 || px >= photo.width || py >= photo.height) continue;
+      const i = (py * photo.width + px) * 3, r = lin(photo.data[i]), g = lin(photo.data[i + 1]), b = lin(photo.data[i + 2]);
+      const X = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), Y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), Z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+      as.push(500 * (X - Y));
+      bs.push(200 * (Y - Z));
+    }
+  }
+  if (as.length < 50) return 0;
+  const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1];
+  return Math.hypot(mid(as), mid(bs));
+}
+
+export function interpret(s: Scores & { chroma?: number }): Recognition {
   const p = softmax(s.types);
   const none = p[spec.types.indexOf("geen_kleding")];
   const byCategory = new Map<Category, number>();
@@ -90,10 +117,20 @@ export function interpret(s: Scores): Recognition {
     .sort((a, b) => b.p - a.p)[0];
   const info = INFO[type.t];
   const sureType = type.p >= LIMITS.type;
-  const label = sureType ? info.label : GENERIC[category];
+  const chance = (...types: string[]) => types.reduce((n, t) => n + (p[spec.types.indexOf(t)] ?? 0), 0);
+  const label = sureType
+    ? info.label
+    : category === "bottom"
+    ? (chance("rok") > categoryP / 2 ? "rok" : "broek")
+    : GENERIC[category];
 
   const colorP = s.colors.map(sigmoid);
   const order = colorP.map((v, i) => i).sort((a, b) => colorP[b] - colorP[a]);
+  if ((s.chroma ?? 0) > COLORFUL && NEUTRAL.includes(spec.colors[order[0]])) {
+    // Donkerrood en marineblauw lijken op zwart, maar de stof zelf is duidelijk gekleurd.
+    const k = order.findIndex((i) => !NEUTRAL.includes(spec.colors[i]));
+    order.unshift(...order.splice(k, 1));
+  }
   const color = spec.colors[order[0]];
   const colors = [color, ...order.slice(1, 3).filter((i) => colorP[i] >= LIMITS.secondColor).map((i) => spec.colors[i])];
 
@@ -137,7 +174,7 @@ export function interpret(s: Scores): Recognition {
 }
 
 /** Alles wat het netwerk op een JPEG-foto ziet, plus de foto zelf (om uit te knippen). */
-export function look(jpeg: Uint8Array): Scores & { photo: Pixels } {
-  const photo = decode(jpeg);
-  return { ...run(toInput(photo)), photo };
+export function look(jpeg: Uint8Array): Scores & { photo: Pixels; chroma: number } {
+  const photo = decode(jpeg), seen = run(toInput(photo));
+  return { ...seen, photo, chroma: seen.mask ? chroma(photo, seen.mask) : 0 };
 }

@@ -23,7 +23,7 @@ type Extra = Exclude<Slot, "top" | "bottom" | "shoes">;
 const ORDER: Slot[] = ["coat", "layer", "top", "bottom", "shoes", "acc1", "acc2", "acc3"];
 const EXTRA_LABEL: Record<Extra, string> = { coat: "jas", layer: "tweede laag", acc1: "accessoire", acc2: "accessoire", acc3: "accessoire" };
 const HEADER = 108;
-const ACTIONS = 74;
+const ACTIONS = 122;
 
 /** De rail: je kast en je outfit in een. Elke rail schuift los van de andere. */
 export default function RailScreen() {
@@ -242,7 +242,7 @@ export default function RailScreen() {
                     }}
                   />
                 ))}
-              {!adding && <TextLink label={`alle ${items.length} stukken`} onPress={() => router.push("/wardrobe")} />}
+              {!adding && <TextLink label={items.length === 1 ? "je enige stuk" : `alle ${items.length} stukken`} onPress={() => router.push("/wardrobe")} />}
               {!adding && unlabeled > 0 && <TextLink label={`${unlabeled} zonder label`} onPress={() => router.push("/wardrobe")} />}
             </View>
             {cutting > 0 && <Text style={[type.eyebrow, styles.cutting]}>nog {cutting} aan het uitknippen…</Text>}

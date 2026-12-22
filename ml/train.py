@@ -82,7 +82,7 @@ def sample_weights(meta):
     return w / w.sum()
 
 
-def augment(x, m, src, bg_pool, g, with_mask=False):
+def augment(x, m, src, bg_pool, g, with_mask=False, photos=0.45):
     """Willekeurige stand, uitsnede, achtergrond en belichting; alles per batch."""
     n = len(x)
     r = lambda lo, hi: torch.rand(n, generator=g) * (hi - lo) + lo
@@ -107,7 +107,7 @@ def augment(x, m, src, bg_pool, g, with_mask=False):
     photo = bg_pool[torch.randint(len(bg_pool), (n,), generator=g)]
     k = int(torch.randint(1, 5, (1,), generator=g)) * 2 + 1
     photo = F.avg_pool2d(photo, k, 1, k // 2)[:, :, 8:8 + INPUT, 8:8 + INPUT]
-    bg = torch.where((torch.rand(n, generator=g) < 0.45).view(-1, 1, 1, 1), photo, bg)
+    bg = torch.where((torch.rand(n, generator=g) < photos).view(-1, 1, 1, 1), photo, bg)
     out = fg + bg * (1 - a)
 
     # Belichting en lichte kleurzweem; niet te veel, want kleur is ook een label.

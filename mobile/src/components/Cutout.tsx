@@ -35,7 +35,7 @@ export function Cutout({ item, width, height, align = "center", style }: Props) 
   const h = Math.min(height, width * 1.2), w = h * 0.8;
   return (
     <View style={[{ width, height, alignItems: "center", justifyContent: justify }, style]}>
-      <ItemImage path={item.image_path} category={item.category} style={[styles.print, { width: w, height: h }]} />
+      <ItemImage path={item.image_path} color={item.primary_color} style={[styles.print, { width: w, height: h }]} />
     </View>
   );
 }

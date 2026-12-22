@@ -6,8 +6,8 @@ const MAX_SIDE = 640;
 
 export interface CutoutResult { png: Uint8Array; ratio: number }
 
-/** Houdt alleen het grootste aaneengesloten stuk (plus losse delen van minstens een kwart daarvan, zoals een tweede schoen). */
-function mainParts(on: Uint8Array, n: number): Uint8Array {
+/** Nummert aaneengesloten vlakken; sizes[id] is het aantal punten. */
+function regions(on: Uint8Array, n: number): { label: Int32Array; sizes: number[] } {
   const label = new Int32Array(n * n), sizes = [0];
   const stack: number[] = [];
   for (let s = 0; s < on.length; s++) {
@@ -26,8 +26,17 @@ function mainParts(on: Uint8Array, n: number): Uint8Array {
       }
     }
   }
+  return { label, sizes };
+}
+
+/** Houdt alleen het grootste aaneengesloten stuk (plus losse delen van minstens een kwart daarvan, zoals een tweede schoen). */
+function mainParts(on: Uint8Array, n: number): Uint8Array {
+  const { label, sizes } = regions(on, n);
   const biggest = Math.max(...sizes);
-  return on.map((_, i) => (label[i] && sizes[label[i]] >= biggest / 4 ? 1 : 0));
+  const out = on.map((_, i) => (label[i] && sizes[label[i]] >= biggest / 4 ? 1 : 0));
+  // Kleine gaten midden in het stuk zijn vlekken in het masker, geen achtergrond.
+  const holes = regions(out.map((v) => 1 - v), n);
+  return out.map((v, i) => (v || holes.sizes[holes.label[i]] < biggest * 0.02 ? 1 : 0));
 }
 
 /** undefined als het masker niet te vertrouwen is; de app toont dan gewoon de foto. */
@@ -57,7 +66,7 @@ export async function cutout(photo: Pixels, mask: Mask): Promise<CutoutResult | 
   const raw = new Uint8Array(oh * (1 + ow * 4));
   const at = (x: number, y: number) => {
     const i = Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x));
-    return keep[i] ? mask.data[i] : Math.min(mask.data[i], -1);
+    return keep[i] ? Math.max(mask.data[i], mask.data[i] > 0 ? 0 : 1.5) : Math.min(mask.data[i], -1);
   };
   for (let y = 0; y < oh; y++) {
     const sy = cy0 + (y + 0.5) / shrink, my = sy * scale + top - 0.5, iy = Math.floor(my), fy = my - iy;

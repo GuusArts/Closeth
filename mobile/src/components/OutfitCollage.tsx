@@ -18,7 +18,7 @@ export function OutfitCollage({ items, size, style }: { items: ClothingItem[]; s
             <>
               <ItemImage
                 path={cells[i].image_path}
-                category={cells[i].category}
+                color={cells[i].primary_color}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
               />

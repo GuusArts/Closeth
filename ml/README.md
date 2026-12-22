@@ -1,4 +1,9 @@
-# Eigen kledingherkenner
+# Eigen modellen
+
+Drie kleine netwerken die samen in één blik op een foto werken: **herkennen** wat het is,
+**uitknippen** voor aan de rail, en **passen**: hoe goed stukken bij elkaar horen.
+
+# 1. Herkennen
 
 Een convolutioneel neuraal netwerk (MobileNetV3-Large) dat op één foto het type,
 de kleuren, het patroon en vaak het materiaal van een kledingstuk herkent. Het
@@ -9,19 +14,32 @@ foto gaat naar geen enkele externe dienst.
 
 | Kenmerk | Hoe |
 |---|---|
-| Type (28 soorten) en categorie | netwerk |
+| Type (29 soorten) en categorie | netwerk |
 | Kleuren (13) | netwerk |
 | Patroon (8) | netwerk |
 | Materiaal | netwerk, alleen ingevuld als het zeker genoeg is; anders vul je het zelf in |
 | Seizoen, formaliteit, warmte | afgeleid van type en materiaal (`_shared/cnn/recognize.ts`); een startpunt, geen waarneming |
 | Merk, stijl | niet; vul je zelf in |
 
-Laarzen zitten niet als eigen soort in de trainingsdata en komen dus uit op een
-ander schoentype.
+Laarzen komen uit de Polyvore-outfits (zie onder); de andere bronnen kennen ze niet als
+eigen soort.
 
 ## Resultaten
 
-De training loopt nog; de eindcijfers volgen. De gewichten in de repository zijn tot die tijd een tussenmodel.
+Gemeten op foto's die het netwerk nooit zag, met de 8-bits gewichten die de app gebruikt:
+
+| Testfoto's | Categorie goed | Type goed |
+|---|---|---|
+| Telefoonfoto's van onbekende mensen (823), het eerlijkst | 91,9% | 84,1% |
+| Tweedehands, plat gefotografeerd | 91,2% | 75,6% |
+| Productfoto's van schoenen en accessoires | 97,0% | 89,2% |
+| Geen kleding herkend als geen kleding | 99,0% | |
+
+Hoofdkleur 79,5%, patroon 71,4%, materiaal 63,4% (daarom vult de app materiaal alleen in
+als het netwerk zeker genoeg is). Laarzen: 87,5% goed (80 stuks). Zegt het netwerk zwart, grijs of wit terwijl de stof
+duidelijk gekleurd is, dan wint de gemeten kleur; dat scheelt vooral bij donkerrood.
+
+Zwakke plekken: hoodies, blazers en het verschil tussen soorten jassen. Marineblauw wordt soms zwart.
 
 ## Trainingsdata
 
@@ -30,10 +48,11 @@ De training loopt nog; de eindcijfers volgen. De gewichten in de repository zijn
 | [Clothing dataset](https://github.com/alexeygrigorev/clothing-dataset) (Alexey Grigorev e.a.) | telefoonfoto's van gewone mensen; ook de eerlijke test | vrij te gebruiken, ook commercieel |
 | [Clothing dataset for second-hand fashion](https://huggingface.co/datasets/wargoninnovation/clothingdatasetsecondhand) (Wargön Innovation, [origineel](https://zenodo.org/records/13788681)) | type, patroon, kleur en materiaal | CC BY 4.0 (naamsvermelding) |
 | [Fashion Product Images](https://huggingface.co/datasets/benitomartin/fashion-product-images-small-384x512) | schoenen en accessoires | herkomst webwinkelfoto's, geen licentie vermeld op deze kopie |
+| [Maryland Polyvore](https://github.com/xthan/polyvore-dataset) (Han e.a., 2017) | complete outfits: het pasmodel en laarzen | Apache 2.0 op de dataset; de productfoto's zelf komen van webwinkels |
 | [Imagenette](https://github.com/fastai/imagenette) | voorbeelden van "geen kleding" en achtergronden | deelverzameling van ImageNet, voor onderzoek |
 
 Voor eigen gebruik is dit prima. Wil je de app commercieel aanbieden, train dan
-opnieuw zonder de onderste twee.
+opnieuw zonder de productfoto's, Polyvore en Imagenette.
 
 ## Zelf trainen
 
@@ -66,3 +85,63 @@ venv/bin/python evaluate.py run data && venv/bin/python export.py run
 - **Grove labels:** "Shoes" of "Pants" telt als een groep; elke keuze binnen de groep is goed.
 - **Eerlijke test:** de telefoonfoto's zijn gesplitst per inzender, dus het netwerk heeft nooit iets van de testpersonen gezien.
 - **Klein genoeg voor de server:** gewichten zijn afgerond naar 8 bits (4,8 MB) en `cnn/net.ts` rekent alles uit zonder externe bibliotheek, in ongeveer 0,4 seconde.
+
+# 2. Uitknippen
+
+Een klein extra deel (`train_cutout.py`) dat meekijkt met de herkenner en per beeldpunt zegt
+of het bij het kledingstuk hoort. Het kost ongeveer 0,1 seconde extra.
+
+1. Eerst leert het op losse stukken die op andere ondergronden zijn geplakt.
+2. Dan komen er echte telefoonfoto's bij. Niemand heeft die omlijnd, dus `real_masks.py`
+   maakt maskers door de eigen schatting met GrabCut aan te scherpen; alleen foto's waarop
+   die twee het eens zijn, doen mee.
+3. Stap 2 wordt herhaald met het betere model.
+
+Overlap op geplakte testbeelden: 97,3% gemiddeld, slechtste tiende 95,0%. Dat cijfer zegt weinig over echte foto's; daarvoor is
+met het oog gekeken. Een rustige ondergrond gaat goed, een druk gebloemd dekbed niet altijd.
+In de app kun je dan "gebruik de hele foto" kiezen.
+
+# 3. Passen
+
+`train_outfits.py` leert van zo'n 14.500 door mensen samengestelde outfits (Polyvore) welke stukken
+bij elkaar horen. De score is een optelsom over paren van kleur, patroon en stijl; daardoor
+kan de app precies zeggen wélk paar en wélk aspect wringt, zonder taalmodel.
+
+| Test | Resultaat | Gokken |
+|---|---|---|
+| Echte outfit tegenover dezelfde outfit met een verwisseld stuk van dezelfde soort | 83,6% | 50% |
+| Het ontbrekende stuk kiezen uit vier | 54,7% | 25% |
+| Herenoutfits (maar 65 teststuks) | 73,9% | 50% |
+
+Deze cijfers zijn niet te vergelijken met die uit wetenschappelijke artikelen: een deel van de
+oude Polyvore-foto's ontbreekt.
+
+Goed om te weten:
+
+- **98% van de outfits is dameskleding.** Voor herenkleding is het oordeel minder zeker.
+- **De smaak is die van Polyvore rond 2015.** Het is een mening, geen wet.
+- **Twee bovenstukken over elkaar** komen te weinig voor; dat paar telt niet mee.
+- **De score is een percentage:** 80 betekent beter dan 80% van willekeurige combinaties van telefoonfoto's.
+
+# Alles opnieuw trainen
+
+Doorloop eerst de stappen bij "Zelf trainen" hierboven; die geven de map `run`. Wat `prepare_outfits.py`
+nodig heeft, staat bovenin dat bestand. `real_masks.py` gebruikt ook `opencv-python-headless`.
+
+```bash
+venv/bin/python prepare_outfits.py data
+```
+
+```bash
+venv/bin/python train_joint.py data run run2 && venv/bin/python train_outfits.py data run2
+```
+
+```bash
+venv/bin/python train_cutout.py data run2 && venv/bin/python real_masks.py data run2 && venv/bin/python train_cutout.py data run2
+```
+
+```bash
+venv/bin/python export.py run2 && venv/bin/python export_outfits.py run2 data 3
+```
+
+Hoog het laatste getal (de versie) elke keer op: de app bekijkt je kleding dan vanzelf opnieuw.

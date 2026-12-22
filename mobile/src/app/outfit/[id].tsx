@@ -1,12 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AiBadge } from "@/components/AiBadge";
 import { Button } from "@/components/Button";
 import { FitCard } from "@/components/FitCard";
 import { IconButton } from "@/components/IconButton";
 import { ItemImage } from "@/components/ItemImage";
-import { OutfitCollage } from "@/components/OutfitCollage";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ShopBadge } from "@/components/ShopBadge";
 import { formatPrice } from "@/lib/api";
@@ -20,14 +19,12 @@ import { Icon } from "@/components/Icon";
 export default function OutfitDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: outfit, loading, reload } = useOutfit(id);
-  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
   if (loading && !outfit) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.ink} />;
   if (!outfit) return <Text style={[type.body, { padding: space.xl }]}>Outfit niet gevonden.</Text>;
 
   const items = outfitItems(outfit);
-  const collageSize = Math.min(width - PAGE * 2 - space.xxl, 340);
 
   function confirmDelete() {
     Alert.alert("Outfit verwijderen?", "Je kledingstukken blijven gewoon in je kast.", [
@@ -45,8 +42,7 @@ export default function OutfitDetail() {
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
-      <View style={[styles.hero, { paddingTop: insets.top + space.xxxl + space.xl }]}>
-        <OutfitCollage items={items} size={collageSize} />
+      <View style={{ height: insets.top + space.sm + 52 }}>
         <View style={[styles.heroBar, { top: insets.top + space.sm }]}>
           <IconButton variant="glass" icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
           <IconButton
@@ -105,7 +101,7 @@ export default function OutfitDetail() {
               }
               style={[styles.itemRow, i < items.length - 1 && styles.itemDivider]}
             >
-              <ItemImage path={item.image_path} category={item.category} style={styles.thumb} />
+              <ItemImage path={item.image_path} color={item.primary_color} style={styles.thumb} />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={type.bodyMedium} numberOfLines={1}>
                   {item.name ?? "Kledingstuk"}

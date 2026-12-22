@@ -82,7 +82,12 @@ export interface Rating {
 export function rate(items: FitItem[]): Rating {
   const pairs: Rating["pairs"] = [], mean = [0, 0, 0];
   for (let a = 0; a < items.length; a++) {
-    for (let b = a + 1; b < items.length; b++) pairs.push({ a, b, parts: pairScore(items[a], items[b]) });
+    for (let b = a + 1; b < items.length; b++) {
+      // Twee bovenstukken over elkaar komen nauwelijks voor in de trainingsoutfits (3%);
+      // daar heeft het model geen mening over, dus dat paar telt niet mee.
+      const same = items[a].category === items[b].category && items[a].category !== "accessory";
+      if (!same || items.length === 2) pairs.push({ a, b, parts: pairScore(items[a], items[b]) });
+    }
   }
   for (const p of pairs) p.parts.forEach((v, k) => (mean[k] += v / pairs.length));
   const t = spec.tables[Math.min(6, Math.max(2, items.length))];

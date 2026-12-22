@@ -72,7 +72,7 @@ export default function AddItem() {
     setSaving(true);
     const { error } = await supabase
       .from("clothing_items")
-      .update({ ...step.fields, ai_status: "done", ai_error: null })
+      .update({ ...step.fields, cutout_path: step.item.cutout_path ?? null, ai_status: "done", ai_error: null })
       .eq("id", step.item.id);
     setSaving(false);
     if (error) Alert.alert("Opslaan mislukt", error.message);
@@ -158,6 +158,11 @@ export default function AddItem() {
           {unsure.size > 0 ? "Wat omstikt is, weten we niet zeker. Tik erop als het niet klopt." : "Klopt er iets niet? Tik op de regel om hem te wijzigen."}
         </Text>
       )}
+      {step.item.cutout_path && (
+        <Pressable accessibilityRole="button" onPress={() => setStep({ ...step, item: { ...step.item, cutout_path: null } })} style={styles.whole}>
+          <Text style={[type.eyebrow, styles.onPlum, { textDecorationLine: "underline" }]}>niet mooi uitgeknipt? gebruik de hele foto</Text>
+        </Pressable>
+      )}
       <Button label="Hang aan de rail" icon="wardrobe" variant="secondary" onPress={save} loading={saving} disabled={!f.category} size="lg" />
     </Paper>
   );
@@ -199,6 +204,7 @@ const styles = StyleSheet.create({
   onPlum: { color: colors.smartSoft },
   start: { flex: 1, justifyContent: "flex-end", gap: space.lg },
   bareHanger: { flex: 1, minHeight: 200, alignItems: "center", justifyContent: "center" },
+  whole: { minHeight: 44, justifyContent: "center", marginVertical: -space.md },
   working: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.xl },
   preview: { width: 240, height: 320, borderRadius: 8, borderWidth: 6, borderColor: colors.bg, transform: [{ rotate: "-2deg" }] },
   workingRow: { flexDirection: "row", alignItems: "center", gap: space.md },

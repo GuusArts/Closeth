@@ -5,8 +5,8 @@ import { cutout } from "../cnn/cutout.ts";
 import { look } from "../cnn/recognize.ts";
 import { FIT_VERSION, type FitItem, fitVector } from "./score.ts";
 
-/** Een foto kost ongeveer een halve seconde rekentijd; een functie mag er twee gebruiken. */
-const PER_REQUEST = 2;
+/** Een foto kost ongeveer een halve seconde rekentijd. Een tegelijk: de grens is twee seconden, en die tijd kan optellen over verzoeken. */
+export const PER_REQUEST = 1;
 
 export interface Seen { fit_vector: number[]; fit_version: number; cutout_path: string | null; cutout_ratio: number | null }
 

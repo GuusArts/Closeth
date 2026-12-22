@@ -4,7 +4,7 @@
 // Antwoord: { pending: n } zolang er nog foto's bekeken moeten worden (vraag het opnieuw), anders { feedback }.
 import { feedback, type FeedbackItem } from "../_shared/fit/feedback.ts";
 import { canRate, FIT_VERSION } from "../_shared/fit/score.ts";
-import { ensureVectors } from "../_shared/fit/vectors.ts";
+import { ensureVectors, PER_REQUEST } from "../_shared/fit/vectors.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { userClient } from "../_shared/supabase.ts";
 
@@ -23,7 +23,7 @@ serve(async (req) => {
       .not("image_path", "is", null).or(`fit_version.is.null,fit_version.neq.${FIT_VERSION}`).limit(50);
     if (error) throw error;
     const items = (data ?? []) as Row[];
-    return { pending: await ensureVectors(supabase, items), done: Math.min(items.length, 2) };
+    return { pending: await ensureVectors(supabase, items), done: Math.min(items.length, PER_REQUEST) };
   }
 
   let ids: string[] = Array.isArray(body.item_ids) ? body.item_ids : [];

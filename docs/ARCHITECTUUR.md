@@ -37,6 +37,10 @@ Ga je de app ooit aanbieden aan anderen, schakel dan over op `TRYON_PROVIDER=fal
 
 ## AI-providers en terugval
 
+Herkennen en uitknippen gebeurt in één blik: `classify-item` bewaart naast de kenmerken een
+PNG met doorzichtige achtergrond (`cutout_path`) en een korte getallenrij voor het pasmodel
+(`fit_vector`). `rate-outfit` vult dat aan voor oudere stukken en beoordeelt outfits.
+
 Kleding herkennen doet een eigen neuraal netwerk in `classify-item`, zonder externe
 dienst (zie `ml/README.md`). Outfits en winkelideeën lopen via één laag (`supabase/functions/_shared/ai.ts`). De
 providers worden op volgorde geprobeerd; faalt er één, bijvoorbeeld omdat het

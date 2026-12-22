@@ -120,7 +120,7 @@ export default function ShopItem() {
         <View style={[styles.hero, { height: heroHeight }]}>
           <ItemImage
             path={item.image_path}
-            category={item.category}
+            color={item.primary_color}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             accessibilityLabel={item.shop_title ?? item.name ?? "Product"}

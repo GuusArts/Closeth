@@ -7,7 +7,7 @@ genereren, en pas ze virtueel op een foto van jezelf.
 
 - `mobile/`: Expo (React Native) app
 - `supabase/`: databaseschema (met RLS), storage-buckets en edge functions
-- `ml/`: training van de kledingherkenner
+- `ml/`: training van de eigen modellen (herkennen, uitknippen, passen)
 - `docs/ARCHITECTUUR.md`: technologiekeuze, kosten en schaalbaarheid
 
 ## Snelste manier (Windows): één bestand
@@ -38,6 +38,7 @@ Closeth draait voor eigen gebruik volledig gratis:
 | Database, login, opslag, serverfuncties | Supabase Free | 500 MB database, 1 GB foto's (±4.000 kledingstukken). Het project pauzeert na 7 dagen zonder gebruik; hervat het met één klik in het dashboard. |
 | App op je telefoon | Expo Go (App Store / Play Store) | Geen Apple-ontwikkelaarsaccount nodig. |
 | Kleding herkennen | **Eigen neuraal netwerk (CNN)** in de serverfunctie | Geen sleutel of quotum, en je foto's gaan nergens anders heen. Zie `ml/README.md`. |
+| Kleding uitknippen | **Eigen model**, in dezelfde blik als het herkennen | Je kleding hangt los aan de rail. Een rustige ondergrond werkt het best. |
 | Outfits beoordelen | **Eigen pasmodel** in de serverfunctie | Score, uitleg en een ruiltip uit je eigen kast. Zie `ml/README.md`. |
 | Outfits genereren | Gemini of OpenRouter; anders de ingebouwde regelgenerator | De regelgenerator kijkt naar seizoen, formaliteit, warmte en kleurcombinaties, en springt ook in als de AI faalt. |
 | Online aanvullen | SerpApi Google Shopping (gratis: 250 zoekopdrachten per maand) | Vindt echte producten die je kast aanvullen, met outfits erbij om te passen. Zonder sleutel krijg je zoeklinks. |

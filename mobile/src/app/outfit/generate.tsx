@@ -81,7 +81,7 @@ export default function Generate() {
     <Screen edges={["bottom"]}>
       {anchor && anchorItem && (
         <View style={styles.anchor}>
-          <ItemImage path={anchorItem.image_path} category={anchorItem.category} style={styles.anchorImg} />
+          <ItemImage path={anchorItem.image_path} color={anchorItem.primary_color} style={styles.anchorImg} />
           <View style={{ flex: 1 }}>
             <Text style={type.label}>Outfits rond</Text>
             <Text style={type.bodyMedium}>{anchorItem.name}</Text>

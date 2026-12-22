@@ -177,7 +177,7 @@ export async function rateOutfit(
   target: { outfit_id: string } | { item_ids: string[] },
   cancelled: () => boolean = () => false,
 ): Promise<FitFeedback | undefined> {
-  for (let round = 0; round < 8 && !cancelled(); round++) {
+  for (let round = 0; round < 12 && !cancelled(); round++) {
     const res = await invoke<{ pending: number; feedback?: FitFeedback }>("rate-outfit", target);
     if (res.feedback) return res.feedback;
   }

@@ -19,7 +19,7 @@ export function ShopCard({ item, width = SHOP_CARD_WIDTH }: { item: ClothingItem
       style={({ pressed }) => [{ width }, pressed && { opacity: 0.9 }]}
     >
       <View style={[styles.imageWrap, { height: width * (4 / 3) }]}>
-        <ItemImage path={item.image_path} category={item.category} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <ItemImage path={item.image_path} color={item.primary_color} style={StyleSheet.absoluteFill} contentFit="cover" />
         <View style={styles.badge}>
           <ShopBadge source={item.shop_source} onImage compact={!item.shop_source} />
         </View>

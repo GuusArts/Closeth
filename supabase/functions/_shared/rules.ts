@@ -73,19 +73,22 @@ export function ruleBasedOutfits(
   };
 
   // Het pasmodel weegt zwaarder dan de kleurregels; zonder oordeel blijft alleen de regel over.
-  const fitScore = (items: WardrobeItem[]) => ((opts.fit?.(items) ?? 50) - 50) / 12;
-
-  const best = (items: WardrobeItem[], base: WardrobeItem[]) =>
-    items
-      .map((i) => ({ i, s: itemScore(i) + base.reduce((acc, b) => acc + pairScore(i, b), 0) + fitScore([...base, i]) }))
-      .sort((x, y) => y.s - x.s)[0]?.i;
+  const fitScore = (items: WardrobeItem[]) => ((opts.fit?.(items) ?? 50) - 50) / 8;
+  const total = (items: WardrobeItem[]) => {
+    let s = fitScore(items);
+    items.forEach((a, i) => {
+      s += itemScore(a);
+      for (const b of items.slice(i + 1)) s += pairScore(a, b) / items.length;
+    });
+    return s;
+  };
 
   // Basiscombinaties: jurk, of bovenstuk + onderstuk.
   const bases: { items: WardrobeItem[]; score: number }[] = [];
   for (const d of by("dress")) bases.push({ items: [d], score: itemScore(d) });
   for (const t of by("top")) {
     for (const b of by("bottom")) {
-      bases.push({ items: [t, b], score: itemScore(t) + itemScore(b) + pairScore(t, b) + fitScore([t, b]) });
+      bases.push({ items: [t, b], score: total([t, b]) });
     }
   }
 
@@ -94,44 +97,40 @@ export function ruleBasedOutfits(
       ["shoes", "outerwear", "accessory"].includes(wardrobe.find((w) => w.id === opts.anchorId)?.category ?? ""))
     : bases;
 
-  // Beetje willekeur zodat je niet steeds hetzelfde krijgt.
-  const ranked = anchored
-    .map((b) => ({ ...b, score: b.score + Math.random() * 1.5 }))
-    .sort((x, y) => y.score - x.score);
+  // Vergelijk hele outfits: de beste bases met elke combinatie van schoenen en jas.
+  const anchorItem = opts.anchorId ? wardrobe.find((w) => w.id === opts.anchorId) : undefined;
+  const choices = (cat: string, wanted: boolean): (WardrobeItem | undefined)[] => {
+    if (anchorItem?.category === cat) return [anchorItem];
+    // Jassen: ook een tussenjas mag mee; warmte telt al mee in itemScore.
+    const from = cat === "outerwear" ? wardrobe.filter((i) => i.category === cat) : by(cat);
+    const found = wanted ? from.sort((a, b) => itemScore(b) - itemScore(a)).slice(0, 6) : [];
+    return found.length ? found : [undefined];
+  };
+  const shoes = choices("shoes", true), coats = choices("outerwear", coldOrWet);
+  const candidates = anchored.sort((x, y) => y.score - x.score).slice(0, 14).flatMap((base) =>
+    shoes.flatMap((shoe) =>
+      coats.map((coat) => {
+        const extra = [shoe, coat, anchorItem?.category === "accessory" ? anchorItem : undefined];
+        const items = [...base.items, ...extra.filter((i): i is WardrobeItem => Boolean(i))];
+        // Beetje willekeur zodat je niet steeds hetzelfde krijgt.
+        return { base, items, score: total(items) + Math.random() };
+      })
+    )
+  );
 
-  // Eerst combinaties zonder herhaling van stukken; levert dat er te weinig op
-  // (kleine kast), dan aanvullen met combinaties die een stuk hergebruiken.
-  const used = new Set<string>();
-  const fresh: typeof ranked = [];
-  const reuse: typeof ranked = [];
-  for (const base of ranked) {
-    if (base.items.some((i) => used.has(i.id))) {
-      reuse.push(base);
-    } else {
-      fresh.push(base);
-      base.items.forEach((i) => used.add(i.id));
-    }
-  }
-
+  // Steeds de beste nemen, maar liever met stukken die nog niet gebruikt zijn.
+  const used = new Map<string, number>(), taken = new Set<(typeof bases)[number]>();
   const results: Suggestion[] = [];
-  for (const base of [...fresh, ...reuse].slice(0, opts.count)) {
-    const items = [...base.items];
+  while (results.length < opts.count) {
+    const left = candidates.filter((c) => !taken.has(c.base));
+    if (left.length === 0) break;
+    const worth = (c: (typeof candidates)[number]) =>
+      c.score - c.items.reduce((n, i) => n + (i.id === opts.anchorId ? 0 : (used.get(i.id) ?? 0) * (c.base.items.includes(i) ? 2 : 0.7)), 0);
+    const { base, items } = left.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+    taken.add(base);
+    items.forEach((i) => used.set(i.id, (used.get(i.id) ?? 0) + 1));
 
-    const anchorItem = opts.anchorId ? wardrobe.find((w) => w.id === opts.anchorId) : undefined;
-    const pickExtra = (cat: string) => {
-      if (anchorItem?.category === cat) return anchorItem;
-      return best(by(cat), items);
-    };
-
-    const shoes = pickExtra("shoes");
-    if (shoes) items.push(shoes);
-    if (coldOrWet || anchorItem?.category === "outerwear") {
-      const coat = pickExtra("outerwear");
-      if (coat) items.push(coat);
-    }
-    if (anchorItem?.category === "accessory") items.push(anchorItem);
-
-    const main = base.items.map((i) => i.name ?? i.subcategory ?? "stuk").join(" met ");
+    const main = base.items.map((i) => (i.name ?? i.subcategory ?? "stuk").replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())).join(" met ");
     results.push({
       name: main.charAt(0).toUpperCase() + main.slice(1),
       items,

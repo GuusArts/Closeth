@@ -1,10 +1,7 @@
 import { Image, type ImageStyle } from "expo-image";
 import { StyleSheet, View, type StyleProp } from "react-native";
-import { CATEGORY_ICONS } from "@/lib/icons";
 import { useSignedUrl, type Bucket } from "@/lib/storage";
-import type { Category } from "@/lib/taxonomy";
 import { colors } from "@/lib/theme";
-import { Icon } from "./Icon";
 
 interface Props {
   path: string | null | undefined;
@@ -12,17 +9,19 @@ interface Props {
   style?: StyleProp<ImageStyle>;
   contentFit?: "cover" | "contain";
   accessibilityLabel?: string;
-  /** Voor het placeholder-icoon als er geen foto is (bv. winkelsuggestie zonder productfoto). */
-  category?: Category | null;
+  /** Kleur van het lapje stof als er geen foto is (bv. winkelsuggestie zonder productfoto). */
+  color?: string | null;
 }
 
 /** Toont een afbeelding uit een privé bucket via een (gecachte) signed URL. */
-export function ItemImage({ path, bucket = "wardrobe", style, contentFit = "cover", accessibilityLabel, category }: Props) {
+export function ItemImage({ path, bucket = "wardrobe", style, contentFit = "cover", accessibilityLabel, color }: Props) {
   const url = useSignedUrl(bucket, path);
   if (!path) {
     return (
       <View style={[styles.placeholder, style as object]}>
-        <Icon name={category ? CATEGORY_ICONS[category] : "wardrobe"} size={26} color={colors.muted} weight="thin" />
+        <View style={[styles.swatch, { backgroundColor: fabric(color) }]}>
+          <View style={styles.stitch} />
+        </View>
       </View>
     );
   }
@@ -38,7 +37,18 @@ export function ItemImage({ path, bucket = "wardrobe", style, contentFit = "cove
   );
 }
 
+const FABRIC: [RegExp, string][] = [
+  [/zwart/, "#2A2A2C"], [/navy|donkerblauw/, "#2C3B57"], [/denim|jeans/, "#4F6B93"], [/blauw/, "#5B7FAE"], [/wit/, "#FFFFFF"],
+  [/ecru|cr[eè]me|beige|zand/, "#E4D6BC"], [/camel|cognac/, "#BF8D58"], [/bruin/, "#7A553B"], [/olijf|kaki/, "#7C7B4C"],
+  [/groen/, "#5F8268"], [/bordeaux/, "#7A2F3C"], [/rood/, "#B8423C"], [/roze/, "#DFA3B2"], [/paars|lila/, "#80608F"],
+  [/oranje/, "#D27F45"], [/geel|oker/, "#DDB24E"], [/goud/, "#C9A65A"], [/zilver|grijs/, "#A3A4A6"],
+];
+const fabric = (name?: string | null) => FABRIC.find(([re]) => re.test((name ?? "").toLowerCase()))?.[1] ?? colors.pink;
+
 const styles = StyleSheet.create({
   image: { backgroundColor: colors.surfaceAlt },
   placeholder: { backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  // Stoflapje: laat de kleur zien zonder te doen alsof het een kledingstuk is.
+  swatch: { width: "56%", aspectRatio: 1, maxHeight: "70%", transform: [{ rotate: "-4deg" }], padding: 7 },
+  stitch: { flex: 1, borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.6)" },
 });
