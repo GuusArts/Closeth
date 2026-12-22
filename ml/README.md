@@ -145,3 +145,24 @@ venv/bin/python export.py run2 && venv/bin/python export_outfits.py run2 data 3
 ```
 
 Hoog het laatste getal (de versie) elke keer op: de app bekijkt je kleding dan vanzelf opnieuw.
+
+## Meerdere foto's per kledingstuk
+
+Je kunt tot vijf foto's van een stuk maken. Per verzoek bekijkt de functie er een (rekentijd), daarna:
+
+- **Herkennen:** de kansen van alle foto's worden gemiddeld (`_shared/cnn/merge.ts`).
+- **Definitieve foto:** elke uitsnede krijgt een cijfer voor twijfel, gladde rand, vrij liggen en scherpte (`judge` in `cutout.ts`). De hoogste wint; in de app kun je zelf een andere kiezen.
+- **Nawerken:** het masker wordt bijgewerkt met de kleuren van de foto zelf (`refine.ts`), op dubbele scherpte.
+
+| Meting | Een foto | Meer |
+| --- | --- | --- |
+| Soort, 1707 tweedehands stukken (voorkant / voor- en achterkant) | 76,9% | 77,8% |
+| Stof, zelfde stukken | 63,8% | 65,1% |
+| Overlap uitsnede zonder / met nawerken (360 samengestelde beelden) | 97,8% | 98,8% |
+
+De winst bij het herkennen is klein. Kiezen op cijfer leverde op de samengestelde beelden niets extra op: die
+zijn daarvoor te makkelijk. Op 80 echte telefoonfoto's (met het oog beoordeeld) kregen de duidelijk mislukte
+uitsnedes wel steeds een laag cijfer; ook een paar goede kregen dat. Er zijn geen testfoto's van hetzelfde stuk op
+verschillende ondergronden, dus de winst van kiezen is niet in een getal bekend.
+
+Foto's worden niet pixel voor pixel samengevoegd: stof valt per foto anders, en dan wordt het beeld juist waziger.

@@ -8,7 +8,9 @@ import { ItemEditor, WarmthPicker, fieldsFrom, type ItemFields } from "@/compone
 import { ItemImage } from "@/components/ItemImage";
 import { Screen } from "@/components/Screen";
 import { StatusBadge } from "@/components/StatusBadge";
-import { classifyItem, errorMessage } from "@/lib/api";
+import { addPhotos, choosePhoto, classifyItem, errorMessage, MAX_PHOTOS, pickImages, type PickSource } from "@/lib/api";
+import { PhotoStrip, photosOf } from "@/components/PhotoStrip";
+import { useUserId } from "@/lib/auth";
 import { useItem } from "@/lib/data";
 import { forgetSignedUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
@@ -22,10 +24,11 @@ import { colors, fonts, radius, space, type } from "@/lib/theme";
 
 export default function ItemDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const userId = useUserId();
   const { data: item, loading, reload } = useItem(id);
   const [editing, setEditing] = useState(false);
   const [fields, setFields] = useState<ItemFields | null>(null);
-  const [busy, setBusy] = useState<null | "save" | "classify" | "delete">(null);
+  const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo">(null);
 
   if (loading && !item) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.ink} />;
   if (!item) return <Text style={[type.body, { padding: space.xl }]}>Kledingstuk niet gevonden.</Text>;
@@ -51,6 +54,29 @@ export default function ItemDetail() {
     reload();
   }
 
+  /** Extra foto: de kenmerken die je hebt ingevuld blijven staan. */
+  async function addPhoto(source: PickSource) {
+    if (!item) return;
+    try {
+      const uris = await pickImages(source, MAX_PHOTOS - photosOf(item).length);
+      if (!uris.length) return;
+      setBusy("photo");
+      await addPhotos(userId, item, uris, { keepFields: true });
+    } catch (err) {
+      Alert.alert("Foto toevoegen mislukt", errorMessage(err));
+    }
+    setBusy(null);
+    reload();
+  }
+
+  function askPhoto() {
+    Alert.alert("Nog een foto", "Een andere ondergrond geeft vaak een mooiere uitsnede.", [
+      { text: "Camera", onPress: () => addPhoto("camera") },
+      { text: "Galerij", onPress: () => addPhoto("library") },
+      { text: "Annuleren", style: "cancel" },
+    ]);
+  }
+
   function confirmDelete() {
     Alert.alert("Verwijderen?", "Dit kledingstuk verdwijnt ook uit je outfits.", [
       { text: "Annuleren", style: "cancel" },
@@ -66,7 +92,9 @@ export default function ItemDetail() {
             return Alert.alert("Verwijderen mislukt", error.message);
           }
           if (item.image_path) {
-            await supabase.storage.from("wardrobe").remove([item.image_path, item.cutout_path].filter((p): p is string => Boolean(p)));
+            await supabase.storage.from("wardrobe").remove(
+              [...new Set([item.image_path, item.cutout_path, ...photosOf(item).flatMap((p) => [p.path, p.cutout_path])])].filter((p): p is string => Boolean(p)),
+            );
             forgetSignedUrl("wardrobe", item.image_path);
           }
           router.back();
@@ -93,6 +121,22 @@ export default function ItemDetail() {
         }}
       />
       <ItemImage path={item.image_path} color={item.primary_color} style={styles.image} accessibilityLabel={item.name ?? "Kledingstuk"} />
+      <View style={{ marginTop: space.md, gap: space.sm }}>
+        <PhotoStrip
+          item={item}
+          disabled={busy !== null}
+          onAdd={askPhoto}
+          onChoose={async (p) => {
+            try {
+              await choosePhoto(id, p);
+            } catch (err) {
+              Alert.alert("Kiezen mislukt", errorMessage(err));
+            }
+            reload();
+          }}
+        />
+        {busy === "photo" && <Text style={type.small}>Foto uitknippen en vergelijken…</Text>}
+      </View>
 
       {editing && fields ? (
         <View style={{ marginTop: space.xl }}>

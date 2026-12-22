@@ -2,29 +2,29 @@
 // de getallen voor het pasmodel en het uitgeknipte kledingstuk.
 import type { SupabaseClient } from "../deps.ts";
 import { cutout } from "../cnn/cutout.ts";
+import { refine } from "../cnn/refine.ts";
 import { look } from "../cnn/recognize.ts";
 import { FIT_VERSION, type FitItem, fitVector } from "./score.ts";
 
 /** Een foto kost ongeveer een halve seconde rekentijd. Een tegelijk: de grens is twee seconden, en die tijd kan optellen over verzoeken. */
 export const PER_REQUEST = 1;
 
+export interface Photo { path: string; cutout_path?: string | null; cutout_ratio?: number | null; quality?: number }
 export interface Seen { fit_vector: number[]; fit_version: number; cutout_path: string | null; cutout_ratio: number | null }
 
-/** Zet om wat het netwerk zag, en bewaart de uitgeknipte foto naast het origineel. */
-export async function keep(
-  supabase: SupabaseClient,
-  item: { id: string; image_path: string },
-  seen: ReturnType<typeof look>,
-): Promise<Seen> {
-  const result: Seen = { fit_vector: fitVector(seen), fit_version: FIT_VERSION, cutout_path: null, cutout_ratio: null };
-  const cut = seen.mask && await cutout(seen.photo, seen.mask);
-  if (cut) {
-    const path = `${item.image_path.split("/")[0]}/cutout/${item.id}.png`;
-    const { error } = await supabase.storage.from("wardrobe").upload(path, cut.png, { contentType: "image/png", upsert: true });
-    if (error) console.error("uitknippen niet bewaard", item.id, error.message);
-    else Object.assign(result, { cutout_path: path, cutout_ratio: cut.ratio });
+/** Knipt het kledingstuk uit een foto en bewaart de uitsnede naast het origineel. */
+export async function cutPhoto(supabase: SupabaseClient, path: string, seen: ReturnType<typeof look>): Promise<Omit<Photo, "path">> {
+  const cut = seen.mask && await cutout(seen.photo, refine(seen.photo, seen.mask));
+  const none = { cutout_path: null, cutout_ratio: null, quality: 0 };
+  if (!cut) return none;
+  const [folder, ...rest] = path.split("/");
+  const target = `${folder}/cutout/${rest.at(-1)!.replace(/\.\w+$/, "")}.png`;
+  const { error } = await supabase.storage.from("wardrobe").upload(target, cut.png, { contentType: "image/png", upsert: true });
+  if (error) {
+    console.error("uitknippen niet bewaard", path, error.message);
+    return none;
   }
-  return result;
+  return { cutout_path: target, cutout_ratio: cut.ratio, quality: cut.quality };
 }
 
 /** Vult aan wat ontbreekt. Geeft terug hoeveel stukken nog moeten in een volgend verzoek. */
@@ -40,7 +40,9 @@ export async function ensureVectors(
     let seen: Partial<Seen> = { fit_vector: [], fit_version: FIT_VERSION };
     if (data?.type === "image/jpeg") {
       try {
-        seen = await keep(supabase, { id: item.id, image_path: item.image_path! }, look(new Uint8Array(await data.arrayBuffer())));
+        const looked = look(new Uint8Array(await data.arrayBuffer()));
+        const { quality: _, ...cut } = await cutPhoto(supabase, item.image_path!, looked);
+        seen = { ...cut, fit_vector: fitVector(looked), fit_version: FIT_VERSION } as Seen;
       } catch (err) {
         console.error("foto niet te lezen", item.id, err instanceof Error ? err.message : err);
       }

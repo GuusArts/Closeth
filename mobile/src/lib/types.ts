@@ -2,6 +2,14 @@ import type { Category, Formality, Season } from "./taxonomy";
 
 export type AiStatus = "pending" | "processing" | "done" | "failed";
 
+export interface ItemPhoto {
+  path: string;
+  cutout_path?: string | null;
+  cutout_ratio?: number | null;
+  /** 0-1: hoe netjes de uitsnede is. */
+  quality?: number;
+}
+
 export interface ClothingItem {
   id: string;
   user_id: string;
@@ -24,6 +32,8 @@ export interface ClothingItem {
   cutout_path?: string | null;
   cutout_ratio?: number | null;
   fit_version?: number | null;
+  /** Alle foto's van dit stuk; image_path is de gekozen foto. Leeg = alleen image_path. */
+  photos?: ItemPhoto[] | null;
   ai_status: AiStatus;
   ai_error: string | null;
   times_worn: number;

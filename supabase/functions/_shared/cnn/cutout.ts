@@ -2,9 +2,47 @@
 import type { Pixels } from "./image.ts";
 import type { Mask } from "./net.ts";
 
-const MAX_SIDE = 640;
+const MAX_SIDE = 960;
 
-export interface CutoutResult { png: Uint8Array; ratio: number }
+export interface CutoutResult {
+  png: Uint8Array; ratio: number;
+  /** 0-1: hoe netjes is deze uitsnede? Om uit meerdere foto's de beste te kiezen. */
+  quality: number;
+}
+
+/**
+ * Een nette uitsnede heeft weinig twijfel, een gladde rand, ligt vrij van de fotorand,
+ * is groot genoeg in beeld en scherp.
+ */
+function judge(photo: Pixels, mask: Mask, keep: Uint8Array, area: number, share: number, box: { l: number; r: number; t: number; b: number }): number {
+  const n = mask.n;
+  let doubt = 0, edge = 0, cut = 0;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const i = y * n + x, on = keep[i];
+      if (Math.abs(mask.data[i]) < 1.5) doubt++;
+      if (x < n - 1 && on !== keep[i + 1]) edge++;
+      if (y < n - 1 && on !== keep[i + n]) edge++;
+      if (on && (x <= box.l + 1 || x >= box.r - 2 || y <= box.t + 1 || y >= box.b - 2)) cut++;
+    }
+  }
+  const side = Math.sqrt(area);
+  // Scherpte: hoe hard verschillen buurpixels in het kledingstuk?
+  const scale = Math.max(photo.width, photo.height) / n;
+  let diff = 0, count = 0;
+  for (let i = 0; i < n * n; i += 3) {
+    if (!keep[i] || mask.data[i] < 2) continue;
+    const px = Math.floor((i % n + 0.5 - box.l) * scale), py = Math.floor((Math.floor(i / n) + 0.5 - box.t) * scale);
+    if (px < 1 || py < 1 || px >= photo.width - 1 || py >= photo.height - 1) continue;
+    const g = (x: number, y: number) => photo.data[(y * photo.width + x) * 3 + 1];
+    diff += Math.abs(4 * g(px, py) - g(px - 1, py) - g(px + 1, py) - g(px, py - 1) - g(px, py + 1));
+    count++;
+  }
+  const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  const calm = clamp(1.25 - doubt / side / 2.2), even = clamp(1.7 - edge / side / 10), free = clamp(1 - cut / side / 1.2);
+  const big = clamp(share / 0.12), sharp = clamp(diff / Math.max(1, count) / 6);
+  return Math.round((calm * 0.35 + even * 0.3 + free * 0.2 + big * 0.05 + sharp * 0.1) * 1000) / 1000;
+}
 
 /** Nummert aaneengesloten vlakken; sizes[id] is het aantal punten. */
 function regions(on: Uint8Array, n: number): { label: Int32Array; sizes: number[] } {
@@ -81,7 +119,11 @@ export async function cutout(photo: Pixels, mask: Mask): Promise<CutoutResult | 
       if (a === 0) raw[o - 4] = raw[o - 3] = raw[o - 2] = 0;
     }
   }
-  return { png: await png(raw, ow, oh), ratio: Math.round(ow / oh * 1000) / 1000 };
+  return {
+    png: await png(raw, ow, oh),
+    ratio: Math.round(ow / oh * 1000) / 1000,
+    quality: judge(photo, mask, keep, area, share, { l: left, r: left + w, t: top, b: top + h }),
+  };
 }
 
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => {

@@ -9,7 +9,8 @@ import { Cutout } from "@/components/Cutout";
 import { Hanger } from "@/components/Hanger";
 import { Icon } from "@/components/Icon";
 import { ItemEditor, fieldsFrom, type ItemFields } from "@/components/ItemEditor";
-import { classifyItem, errorMessage, pickImage, uploadImage, type PickSource, type UncertainField } from "@/lib/api";
+import { addPhotos, classifyItem, errorMessage, GOOD_CUTOUT, MAX_PHOTOS, pickImages, uploadImage, type PickSource, type UncertainField } from "@/lib/api";
+import { PhotoStrip, photosOf } from "@/components/PhotoStrip";
 import { useUserId } from "@/lib/auth";
 import { SEASON_ICONS } from "@/lib/icons";
 import { supabase } from "@/lib/supabase";
@@ -19,8 +20,17 @@ import type { ClothingItem } from "@/lib/types";
 
 type Step =
   | { kind: "pick" }
-  | { kind: "working"; uri: string; label: string }
-  | { kind: "review"; uri: string; item: ClothingItem; fields: ItemFields; aiFailed?: string; uncertain: UncertainField[] };
+  | { kind: "collect"; uris: string[] }
+  | { kind: "working"; uris: string[]; label: string }
+  | { kind: "review"; uris: string[]; item: ClothingItem; fields: ItemFields; aiFailed?: string; uncertain: UncertainField[] };
+
+/** Wat de volgende foto het meest toevoegt. Een andere ondergrond helpt het uitknippen, een andere hoek het herkennen. */
+const NEXT_TIP = [
+  "Nog een foto op een andere ondergrond, zoals de vloer. De mooiste wint.",
+  "Nu van iets verder weg, zodat alles vrij in beeld ligt.",
+  "Hang het eens op, of fotografeer de achterkant.",
+  "Dit is de laatste die erbij kan.",
+];
 
 export default function AddItem() {
   const userId = useUserId();
@@ -29,42 +39,83 @@ export default function AddItem() {
   const [editing, setEditing] = useState(false);
   const { width } = useWindowDimensions();
 
-  async function start(source: PickSource) {
-    let uri: string | undefined;
+  async function choose(source: PickSource, max: number): Promise<string[]> {
     try {
-      uri = await pickImage(source);
+      return await pickImages(source, max);
     } catch (err) {
       Alert.alert("Foto kiezen", errorMessage(err));
-      return;
+      return [];
     }
-    if (!uri) return;
+  }
 
+  async function collect(source: PickSource) {
+    const before = step.kind === "collect" ? step.uris : [];
+    const added = await choose(source, MAX_PHOTOS - before.length);
+    if (added.length) setStep({ kind: "collect", uris: [...before, ...added] });
+  }
+
+  const progress = (uris: string[]) => (left: number) =>
+    setStep({ kind: "working", uris, label: `Nog ${left} ${left === 1 ? "foto" : "foto's"} bekijken…` });
+
+  async function process(uris: string[]) {
     try {
-      setStep({ kind: "working", uri, label: "Foto uploaden…" });
-      const path = await uploadImage({ uri, bucket: "wardrobe", folder: userId, maxWidth: 1024 });
+      setStep({ kind: "working", uris, label: uris.length > 1 ? "Foto's uploaden…" : "Foto uploaden…" });
+      const paths = await Promise.all(uris.map((uri) => uploadImage({ uri, bucket: "wardrobe", folder: userId, maxWidth: 1280 })));
       const { data: row, error } = await supabase
         .from("clothing_items")
-        .insert({ user_id: userId, image_path: path })
+        .insert({ user_id: userId, image_path: paths[0], photos: paths.map((path) => ({ path })) })
         .select()
         .single();
       if (error) throw error;
       const item = row as ClothingItem;
 
-      setStep({ kind: "working", uri, label: "Uitknippen en label maken…" });
+      setStep({ kind: "working", uris, label: "Uitknippen en label maken…" });
       try {
-        const res = await classifyItem(item.id);
+        const res = await classifyItem(item.id, { onProgress: progress(uris) });
         if (res.ok && res.item) {
-          setStep({ kind: "review", uri, item: res.item, fields: fieldsFrom(res.item), uncertain: res.uncertain ?? [] });
+          setStep({ kind: "review", uris, item: res.item, fields: fieldsFrom(res.item), uncertain: res.uncertain ?? [] });
         } else {
-          setStep({ kind: "review", uri, item, fields: fieldsFrom(item), aiFailed: "Geen kledingstuk herkend. Vul de kenmerken zelf in.", uncertain: [] });
+          setStep({ kind: "review", uris, item, fields: fieldsFrom(item), aiFailed: "Geen kledingstuk herkend. Vul de kenmerken zelf in.", uncertain: [] });
         }
       } catch (err) {
-        setStep({ kind: "review", uri, item, fields: fieldsFrom(item), aiFailed: errorMessage(err), uncertain: [] });
+        setStep({ kind: "review", uris, item, fields: fieldsFrom(item), aiFailed: errorMessage(err), uncertain: [] });
       }
     } catch (err) {
       Alert.alert("Toevoegen mislukt", errorMessage(err));
-      setStep({ kind: "pick" });
+      setStep({ kind: "collect", uris });
     }
+  }
+
+  /** Extra foto terwijl het label al klaar is. Zelf ingevulde kenmerken blijven staan. */
+  async function addMore(source: PickSource) {
+    if (step.kind !== "review") return;
+    const added = await choose(source, MAX_PHOTOS - photosOf(step.item).length);
+    if (!added.length) return;
+    const uris = [...step.uris, ...added];
+    setStep({ kind: "working", uris, label: "Extra foto bekijken…" });
+    try {
+      const res = await addPhotos(userId, step.item, added, { keepFields: editing, onProgress: progress(uris) });
+      if (res.ok && res.item) {
+        setStep({
+          ...step,
+          uris,
+          item: res.item,
+          aiFailed: undefined,
+          ...(editing ? {} : { fields: fieldsFrom(res.item), uncertain: res.uncertain ?? [] }),
+        });
+      } else setStep(step);
+    } catch (err) {
+      Alert.alert("Foto toevoegen mislukt", errorMessage(err));
+      setStep(step);
+    }
+  }
+
+  function askMore() {
+    Alert.alert("Nog een foto", "Een andere ondergrond geeft vaak een mooiere uitsnede.", [
+      { text: "Camera", onPress: () => addMore("camera") },
+      { text: "Galerij", onPress: () => addMore("library") },
+      { text: "Annuleren", style: "cancel" },
+    ]);
   }
 
   async function save() {
@@ -72,7 +123,12 @@ export default function AddItem() {
     setSaving(true);
     const { error } = await supabase
       .from("clothing_items")
-      .update({ ...step.fields, cutout_path: step.item.cutout_path ?? null, ai_status: "done", ai_error: null })
+      .update({
+        ...step.fields,
+        image_path: step.item.image_path,
+        cutout_path: step.item.cutout_path ?? null,
+        cutout_ratio: step.item.cutout_ratio ?? null,
+        ai_status: "done", ai_error: null })
       .eq("id", step.item.id);
     setSaving(false);
     if (error) Alert.alert("Opslaan mislukt", error.message);
@@ -88,12 +144,56 @@ export default function AddItem() {
         <View style={styles.start}>
           <Text style={[type.title, { color: colors.onInk }]}>Wat hang je op?</Text>
           <Text style={[type.body, styles.onPlum]}>
-            Leg het plat neer of hang het op, het liefst tegen een rustige achtergrond. Closeth knipt het uit en maakt het label.
+            Leg het plat op een rustige ondergrond. Maak er gerust een paar: Closeth gebruikt ze allemaal om het te herkennen en hangt de mooiste op.
           </Text>
-          <Button label="Maak een foto" icon="camera" variant="secondary" onPress={() => start("camera")} size="lg" />
-          <Pressable accessibilityRole="button" onPress={() => start("library")} style={{ minHeight: 48, justifyContent: "center", alignItems: "center" }}>
+          <Button label="Maak een foto" icon="camera" variant="secondary" onPress={() => collect("camera")} size="lg" />
+          <Pressable accessibilityRole="button" onPress={() => collect("library")} style={{ minHeight: 48, justifyContent: "center", alignItems: "center" }}>
             <Text style={[type.h3, { color: colors.onInk, textDecorationLine: "underline" }]}>Kies uit galerij</Text>
           </Pressable>
+        </View>
+      </Paper>
+    );
+  }
+
+  if (step.kind === "collect") {
+    const full = step.uris.length >= MAX_PHOTOS;
+    const w = Math.min(190, (width - PAGE * 2) * 0.52);
+    return (
+      <Paper onClose={() => router.back()}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.prints} contentContainerStyle={styles.printsRow}>
+          {step.uris.map((uri, i) => (
+            <View key={uri + i} style={{ transform: [{ rotate: i % 2 ? "2deg" : "-2deg" }] }}>
+              <Image source={{ uri }} style={[styles.print, { width: w, height: w * 1.3 }]} contentFit="cover" />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Foto ${i + 1} weghalen`}
+                hitSlop={8}
+                onPress={() => {
+                  const uris = step.uris.filter((_, k) => k !== i);
+                  setStep(uris.length ? { kind: "collect", uris } : { kind: "pick" });
+                }}
+                style={styles.printClose}
+              >
+                <Icon name="close" size={16} color={colors.ink} weight="bold" />
+              </Pressable>
+            </View>
+          ))}
+        </ScrollView>
+        <View style={styles.start}>
+          <Text style={[type.title, { color: colors.onInk }]}>{step.uris.length === 1 ? "Een foto" : `${step.uris.length} foto's`}</Text>
+          <Text style={[type.body, styles.onPlum]}>{full ? "Meer heeft Closeth niet nodig." : NEXT_TIP[step.uris.length - 1]}</Text>
+          {!full && (
+            <View style={{ flexDirection: "row", gap: space.md }}>
+              <Pressable accessibilityRole="button" onPress={() => collect("camera")} style={({ pressed }) => [styles.dashed, pressed && { opacity: 0.7 }]}>
+                <Icon name="camera" size={20} color={colors.onInk} weight="regular" />
+                <Text style={[type.h3, { color: colors.onInk }]}>Nog een</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => collect("library")} style={({ pressed }) => [styles.dashed, pressed && { opacity: 0.7 }]}>
+                <Text style={[type.h3, { color: colors.onInk }]}>Uit galerij</Text>
+              </Pressable>
+            </View>
+          )}
+          <Button label="Klaar, knip maar uit" icon="needle" variant="secondary" onPress={() => process(step.uris)} size="lg" />
         </View>
       </Paper>
     );
@@ -103,7 +203,7 @@ export default function AddItem() {
     return (
       <Paper onClose={() => router.back()}>
         <View style={styles.working}>
-          <Image source={{ uri: step.uri }} style={styles.preview} contentFit="cover" />
+          <Image source={{ uri: step.uris[0] }} style={styles.preview} contentFit="cover" />
           <View style={styles.workingRow}>
             <ActivityIndicator color={colors.onInk} />
             <Text style={[type.h3, { color: colors.onInk }]}>{step.label}</Text>
@@ -114,6 +214,8 @@ export default function AddItem() {
   }
 
   const f = step.fields, unsure = new Set(step.uncertain);
+  const quality = photosOf(step.item).find((p) => p.path === step.item.image_path)?.quality;
+  const rough = quality !== undefined && quality < GOOD_CUTOUT && photosOf(step.item).length < MAX_PHOTOS;
   const season = (x: Season) => f.seasons.includes(x);
   return (
     <Paper onClose={() => router.back()}>
@@ -158,11 +260,24 @@ export default function AddItem() {
           {unsure.size > 0 ? "Wat omstikt is, weten we niet zeker. Tik erop als het niet klopt." : "Klopt er iets niet? Tik op de regel om hem te wijzigen."}
         </Text>
       )}
-      {step.item.cutout_path && (
-        <Pressable accessibilityRole="button" onPress={() => setStep({ ...step, item: { ...step.item, cutout_path: null } })} style={styles.whole}>
-          <Text style={[type.eyebrow, styles.onPlum, { textDecorationLine: "underline" }]}>niet mooi uitgeknipt? gebruik de hele foto</Text>
-        </Pressable>
-      )}
+      <View style={{ gap: space.md }}>
+        {rough && (
+          <Text style={[type.body, { color: colors.onInk }]}>
+            De uitsnede is niet helemaal netjes. Leg het op een effen vloer of bed en maak er nog een foto bij.
+          </Text>
+        )}
+        <PhotoStrip
+          dark
+          item={step.item}
+          onAdd={askMore}
+          onChoose={(p) => setStep({ ...step, item: { ...step.item, image_path: p.path, cutout_path: p.cutout_path, cutout_ratio: p.cutout_ratio } })}
+        />
+        {step.item.cutout_path && (
+          <Pressable accessibilityRole="button" onPress={() => setStep({ ...step, item: { ...step.item, cutout_path: null } })} style={styles.whole}>
+            <Text style={[type.eyebrow, styles.onPlum, { textDecorationLine: "underline" }]}>toch liever de hele foto</Text>
+          </Pressable>
+        )}
+      </View>
       <Button label="Hang aan de rail" icon="wardrobe" variant="secondary" onPress={save} loading={saving} disabled={!f.category} size="lg" />
     </Paper>
   );
@@ -204,7 +319,12 @@ const styles = StyleSheet.create({
   onPlum: { color: colors.smartSoft },
   start: { flex: 1, justifyContent: "flex-end", gap: space.lg },
   bareHanger: { flex: 1, minHeight: 200, alignItems: "center", justifyContent: "center" },
-  whole: { minHeight: 44, justifyContent: "center", marginVertical: -space.md },
+  whole: { minHeight: 44, justifyContent: "center" },
+  prints: { flexGrow: 0, marginHorizontal: -PAGE },
+  printsRow: { gap: space.lg, paddingHorizontal: PAGE + 6, paddingVertical: space.xl },
+  print: { borderRadius: 6, borderWidth: 6, borderColor: colors.bg },
+  printClose: { position: "absolute", right: -8, top: -8, width: 34, height: 34, borderRadius: 10, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
+  dashed: { flex: 1, height: 54, flexDirection: "row", gap: space.sm, alignItems: "center", justifyContent: "center", borderRadius: 16, borderWidth: 2, borderStyle: "dashed", borderColor: colors.pink },
   working: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.xl },
   preview: { width: 240, height: 320, borderRadius: 8, borderWidth: 6, borderColor: colors.bg, transform: [{ rotate: "-2deg" }] },
   workingRow: { flexDirection: "row", alignItems: "center", gap: space.md },

@@ -1,16 +1,24 @@
-// Herkent een geüpload kledingstuk met het eigen neurale netwerk (CNN).
+// Herkent een geüpload kledingstuk met het eigen neurale netwerk (CNN) en knipt het uit.
 // Draait volledig in deze functie: geen sleutel, geen quotum en geen externe
 // dienst die je foto te zien krijgt. Model en training: zie ml/README.md.
-// POST { item_id: string }
+//
+// POST { item_id: string, keep_fields?: boolean }
+// Een stuk kan meerdere foto's hebben. Per verzoek bekijken we er een (rekentijd);
+// zolang er foto's over zijn is het antwoord { ok, pending } en roept de app opnieuw aan.
+// Daarna tellen alle foto's samen mee en wordt de mooiste uitsnede de definitieve foto.
+// keep_fields: alleen foto's bijwerken, ingevulde kenmerken met rust laten.
 import { interpret, look } from "../_shared/cnn/recognize.ts";
-import { keep } from "../_shared/fit/vectors.ts";
+import { merge, type Seen, toSeen } from "../_shared/cnn/merge.ts";
+import { cutPhoto, type Photo } from "../_shared/fit/vectors.ts";
+import { FIT_VERSION, fitVector } from "../_shared/fit/score.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 
 const DAILY_CLASSIFY_LIMIT = Number(Deno.env.get("DAILY_CLASSIFY_LIMIT") ?? "500");
+const MAX_PHOTOS = 5;
 
 serve(async (req) => {
-  const { item_id } = await req.json().catch(() => ({}));
+  const { item_id, keep_fields } = await req.json().catch(() => ({}));
   if (typeof item_id !== "string") throw new HttpError(400, "item_id ontbreekt");
 
   const { supabase, userId } = await userClient(req);
@@ -21,48 +29,79 @@ serve(async (req) => {
 
   const { data: item, error } = await supabase
     .from("clothing_items")
-    .select("id, image_path")
+    .select("id, image_path, photos, ai_status")
     .eq("id", item_id)
     .single();
   if (error || !item) throw new HttpError(404, "Kledingstuk niet gevonden");
 
-  await supabase.from("clothing_items").update({ ai_status: "processing", ai_error: null }).eq("id", item_id);
+  const photos: (Photo & { seen?: Seen; failed?: boolean })[] =
+    (item.photos?.length ? item.photos : [{ path: item.image_path }]).slice(0, MAX_PHOTOS);
+  const save = (fields: Record<string, unknown>) => supabase.from("clothing_items").update(fields).eq("id", item_id);
 
   try {
-    const { data: photo, error: photoError } = await supabase.storage.from("wardrobe").download(item.image_path);
-    if (photoError || !photo) throw new HttpError(404, "Foto niet gevonden");
-    if (photo.type !== "image/jpeg") throw new HttpError(415, "Alleen JPEG-foto's kunnen herkend worden");
+    const next = photos.find((p) => !p.seen && !p.failed);
+    if (next) {
+      const { data: file, error: photoError } = await supabase.storage.from("wardrobe").download(next.path);
+      if (photoError || !file) throw new HttpError(404, "Foto niet gevonden");
+      if (file.type !== "image/jpeg") throw new HttpError(415, "Alleen JPEG-foto's kunnen herkend worden");
+      try {
+        const seen = look(new Uint8Array(await file.arrayBuffer()));
+        next.seen = toSeen(seen);
+        Object.assign(next, await cutPhoto(supabase, next.path, seen));
+      } catch (err) {
+        // Een kapotte foto mag de andere niet tegenhouden.
+        if (photos.length === 1) throw err;
+        console.error("foto overgeslagen", next.path, err instanceof Error ? err.message : err);
+        next.failed = true;
+      }
+      await logUsage(supabase, userId, "classify");
+      const pending = photos.filter((p) => !p.seen && !p.failed).length;
+      if (pending > 0) {
+        const { error: saveError } = await save({ photos, ai_status: "processing", ai_error: null });
+        if (saveError) throw saveError;
+        return { ok: true, pending };
+      }
+    }
 
-    const seen = look(new Uint8Array(await photo.arrayBuffer()));
-    const result = interpret(seen);
-    await logUsage(supabase, userId, "classify");
+    const looked = photos.filter((p) => p.seen);
+    if (looked.length === 0) throw new HttpError(422, "Geen van de foto's kon gelezen worden");
+    const together = merge(looked.map((p) => p.seen!));
+    const { is_clothing, confidence, uncertain, ...fields } = interpret(together);
 
-    if (!result.is_clothing) {
-      await supabase.from("clothing_items")
-        .update({ ai_status: "failed", ai_error: "Geen kledingstuk herkend op de foto" })
-        .eq("id", item_id);
+    // De beste uitsnede wint; een foto waarop geen kleding te zien is, kan niet winnen.
+    const none = (p: { seen?: Seen }) => (p.seen && interpret(merge([p.seen])).is_clothing ? 0 : 1);
+    const best = looked.reduce((a, b) => ((b.quality ?? 0) - none(b) > (a.quality ?? 0) - none(a) ? b : a));
+    const clean = photos.filter((p) => !p.failed).map(({ seen: _, failed: __, ...p }) => p);
+
+    if (!is_clothing && !keep_fields) {
+      await save({ photos: clean, ai_status: "failed", ai_error: "Geen kledingstuk herkend op de foto" });
       return { ok: false, reason: "not_clothing" };
     }
 
-    const { is_clothing: _, confidence, uncertain, ...fields } = result;
-    const update = {
-      ...fields,
-      // Voor de rail en de beoordeling van outfits; zo hoeft de foto maar een keer bekeken te worden.
-      ...(await keep(supabase, item, seen)),
-      ai_status: "done" as const,
-    };
     const { data: updated, error: updateError } = await supabase
       .from("clothing_items")
-      .update(update)
+      .update({
+        ...(keep_fields ? {} : fields),
+        photos: clean,
+        image_path: best.path,
+        cutout_path: best.cutout_path ?? null,
+        cutout_ratio: best.cutout_ratio ?? null,
+        // Voor de beoordeling van outfits; zo hoeft de foto maar een keer bekeken te worden.
+        fit_vector: fitVector(together),
+        fit_version: FIT_VERSION,
+        ai_status: "done",
+        ai_error: null,
+      })
       .eq("id", item_id)
       .select()
       .single();
     if (updateError) throw updateError;
 
-    return { ok: true, item: updated, confidence, uncertain };
+    return { ok: true, pending: 0, item: updated, confidence, uncertain, quality: best.quality ?? 0 };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    await supabase.from("clothing_items").update({ ai_status: "failed", ai_error: msg.slice(0, 500) }).eq("id", item_id);
+    // Een stuk dat al goed was, blijft goed als er een extra foto mislukt.
+    await save(keep_fields ? { ai_status: "done" } : { ai_status: "failed", ai_error: msg.slice(0, 500) });
     throw err;
   }
 });

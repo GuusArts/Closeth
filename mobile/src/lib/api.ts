@@ -5,7 +5,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import type { Bucket } from "./storage";
 import { supabase } from "./supabase";
-import type { ClothingItem, Outfit, TryOnResult } from "./types";
+import type { ClothingItem, Outfit, TryOnResult, ItemPhoto } from "./types";
 
 /** Fout met een Nederlandse, toonbare melding en optioneel HTTP-status. */
 export class AppError extends Error {
@@ -24,6 +24,11 @@ export type PickSource = "camera" | "library";
 
 /** Laat de gebruiker een foto kiezen of maken. Geeft undefined bij annuleren. */
 export async function pickImage(source: PickSource): Promise<string | undefined> {
+  return (await pickImages(source, 1))[0];
+}
+
+/** Als pickImage, maar uit de galerij kun je er meerdere tegelijk kiezen. Leeg bij annuleren. */
+export async function pickImages(source: PickSource, max: number): Promise<string[]> {
   if (source === "camera") {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) throw new AppError("Geef Closeth toegang tot je camera in de instellingen.");
@@ -32,9 +37,10 @@ export async function pickImage(source: PickSource): Promise<string | undefined>
   const result =
     source === "camera"
       ? await ImagePicker.launchCameraAsync(options)
-      : await ImagePicker.launchImageLibraryAsync(options);
-  if (result.canceled || !result.assets?.[0]) return undefined;
-  return result.assets[0].uri;
+      : await ImagePicker.launchImageLibraryAsync(
+          max > 1 ? { ...options, allowsMultipleSelection: true, selectionLimit: max, orderedSelection: true } : options,
+        );
+  return result.canceled ? [] : result.assets.slice(0, max).map((a) => a.uri);
 }
 
 /**
@@ -91,8 +97,54 @@ function friendly(status: number, message: string): string {
 /** Velden waar de herkenner niet zeker van is. */
 export type UncertainField = "category" | "subcategory" | "primary_color" | "pattern" | "materials";
 
-export function classifyItem(itemId: string) {
-  return invoke<{ ok: boolean; item?: ClothingItem; reason?: string; uncertain?: UncertainField[] }>("classify-item", { item_id: itemId });
+/** Zoveel foto's kan een kledingstuk hebben. */
+export const MAX_PHOTOS = 5;
+/** Onder deze kwaliteit is een uitsnede meestal niet netjes; gekozen op 40 testfoto's. */
+export const GOOD_CUTOUT = 0.57;
+
+interface Classified {
+  ok: boolean;
+  /** Foto's die nog bekeken moeten worden. */
+  pending?: number;
+  item?: ClothingItem;
+  reason?: string;
+  uncertain?: UncertainField[];
+}
+
+/** Bekijkt alle foto's van een stuk, een per verzoek. keepFields: alleen de foto's bijwerken. */
+export async function classifyItem(itemId: string, opts: { keepFields?: boolean; onProgress?: (left: number) => void } = {}): Promise<Classified> {
+  for (let i = 0; i <= MAX_PHOTOS; i++) {
+    const res = await invoke<Classified>("classify-item", { item_id: itemId, keep_fields: opts.keepFields ?? false });
+    if (!res.pending) return res;
+    opts.onProgress?.(res.pending);
+  }
+  throw new AppError("Het bekijken van de foto's duurt te lang. Probeer het later nog eens.");
+}
+
+/** Uploadt extra foto's bij een stuk en laat alles opnieuw samen bekijken. */
+export async function addPhotos(
+  userId: string,
+  item: ClothingItem,
+  uris: string[],
+  opts: { keepFields?: boolean; onProgress?: (left: number) => void } = {},
+): Promise<Classified> {
+  const paths = await Promise.all(uris.map((uri) => uploadImage({ uri, bucket: "wardrobe", folder: userId, maxWidth: 1280 })));
+  const now: ItemPhoto[] = item.photos?.length ? item.photos : item.image_path ? [{ path: item.image_path }] : [];
+  const { error } = await supabase
+    .from("clothing_items")
+    .update({ photos: [...now, ...paths.map((path) => ({ path }))].slice(0, MAX_PHOTOS) })
+    .eq("id", item.id);
+  if (error) throw new AppError(`Opslaan mislukt: ${error.message}`);
+  return classifyItem(item.id, opts);
+}
+
+/** Maakt een andere foto de definitieve. */
+export async function choosePhoto(itemId: string, photo: ItemPhoto) {
+  const { error } = await supabase
+    .from("clothing_items")
+    .update({ image_path: photo.path, cutout_path: photo.cutout_path ?? null, cutout_ratio: photo.cutout_ratio ?? null })
+    .eq("id", itemId);
+  if (error) throw new AppError(`Opslaan mislukt: ${error.message}`);
 }
 
 export function generateOutfits(params: {
