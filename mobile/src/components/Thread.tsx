@@ -1,4 +1,4 @@
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, G, Path } from "react-native-svg";
 import { colors } from "@/lib/theme";
 
 export interface Point {
@@ -20,11 +20,18 @@ export function Thread({ points, scores, width, height, color = colors.accent }:
   if (points.length < 2) return null;
   return (
     <Svg width={width} height={height} style={{ position: "absolute", left: 0, top: 0 }} pointerEvents="none" accessible={false}>
-      {points.slice(1).map((p, i) => (
-        <Path key={i} d={stitch(points[i], p, scores[i] ?? 50, i % 2 ? -1 : 1)} fill="none" stroke={color} strokeWidth={3.5} strokeDasharray="9 7" strokeLinecap="round" />
-      ))}
+      {points.slice(1).map((p, i) => {
+        const d = stitch(points[i], p, scores[i] ?? 50, i % 2 ? -1 : 1);
+        return (
+          <G key={i}>
+            {/* Lichte rand, zodat de draad ook op rode of bruine kleding te zien is. */}
+            <Path d={d} fill="none" stroke={colors.bg} strokeWidth={7} strokeDasharray="9 7" strokeLinecap="round" opacity={0.75} />
+            <Path d={d} fill="none" stroke={color} strokeWidth={3.5} strokeDasharray="9 7" strokeLinecap="round" />
+          </G>
+        );
+      })}
       {points.map((p, i) => (
-        <Circle key={i} cx={p.x} cy={p.y} r={5} fill={color} />
+        <Circle key={i} cx={p.x} cy={p.y} r={5} fill={color} stroke={colors.bg} strokeWidth={2} />
       ))}
     </Svg>
   );
