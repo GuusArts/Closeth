@@ -1,6 +1,6 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { ChipRow } from "@/components/ChipRow";
@@ -194,5 +194,5 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   actions: { gap: space.md, marginTop: space.xxl },
-  headerAction: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink, textDecorationLine: "underline" },
+  headerAction: { marginRight: Platform.OS === "web" ? 16 : 0, fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink, textDecorationLine: "underline" },
 });

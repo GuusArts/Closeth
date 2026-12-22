@@ -92,11 +92,22 @@ export function ruleBasedOutfits(
     .map((b) => ({ ...b, score: b.score + Math.random() * 1.5 }))
     .sort((x, y) => y.score - x.score);
 
+  // Eerst combinaties zonder herhaling van stukken; levert dat er te weinig op
+  // (kleine kast), dan aanvullen met combinaties die een stuk hergebruiken.
   const used = new Set<string>();
-  const results: Suggestion[] = [];
+  const fresh: typeof ranked = [];
+  const reuse: typeof ranked = [];
   for (const base of ranked) {
-    if (results.length >= opts.count) break;
-    if (base.items.some((i) => used.has(i.id))) continue; // variatie
+    if (base.items.some((i) => used.has(i.id))) {
+      reuse.push(base);
+    } else {
+      fresh.push(base);
+      base.items.forEach((i) => used.add(i.id));
+    }
+  }
+
+  const results: Suggestion[] = [];
+  for (const base of [...fresh, ...reuse].slice(0, opts.count)) {
     const items = [...base.items];
 
     const anchorItem = opts.anchorId ? wardrobe.find((w) => w.id === opts.anchorId) : undefined;
@@ -113,23 +124,12 @@ export function ruleBasedOutfits(
     }
     if (anchorItem?.category === "accessory") items.push(anchorItem);
 
-    base.items.forEach((i) => used.add(i.id));
     const main = base.items.map((i) => i.name ?? i.subcategory ?? "stuk").join(" met ");
     results.push({
       name: main.charAt(0).toUpperCase() + main.slice(1),
       items,
       occasion: opts.occasion ?? "Dagelijks",
       reasoning: describe(items, season),
-    });
-  }
-
-  // Te weinig unieke combinaties? Vul aan zonder de variatie-eis.
-  if (results.length === 0 && ranked[0]) {
-    results.push({
-      name: ranked[0].items.map((i) => i.name ?? "stuk").join(" met "),
-      items: ranked[0].items,
-      occasion: opts.occasion ?? "Dagelijks",
-      reasoning: describe(ranked[0].items, season),
     });
   }
   return results;

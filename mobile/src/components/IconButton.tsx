@@ -27,7 +27,10 @@ export function IconButton({ icon, weight = "regular", accessibilityLabel, onPre
       style={({ pressed }) => [pressed && { opacity: 0.8 }, style]}
     >
       {variant === "glass" ? (
-        <Glass style={styles.base}>{content}</Glass>
+        <Glass style={styles.base}>
+          {/* View om het icoon: op web valt een kale svg achter de glaslagen. */}
+          <View>{content}</View>
+        </Glass>
       ) : (
         <View style={[styles.base, styles.surface]}>{content}</View>
       )}

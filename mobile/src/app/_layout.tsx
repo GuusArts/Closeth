@@ -5,11 +5,15 @@ import { Stack, router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import { IconButton } from "@/components/IconButton";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { colors, fonts } from "@/lib/theme";
 
 SplashScreen.preventAutoHideAsync();
+
+// iOS en Android geven kopbalkknoppen zelf marge, de webversie niet.
+const headerInset = Platform.OS === "web" ? { marginLeft: 16 } : undefined;
 
 function RootNavigator() {
   const { session, loading } = useAuth();
@@ -40,7 +44,7 @@ function RootNavigator() {
         headerTitleAlign: "center",
         headerLeft: ({ canGoBack }) =>
           canGoBack ? (
-            <IconButton icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
+            <IconButton icon="back" accessibilityLabel="Terug" onPress={() => router.back()} style={headerInset} />
           ) : null,
         contentStyle: { backgroundColor: colors.bg },
       }}
@@ -52,7 +56,9 @@ function RootNavigator() {
           options={{
             title: "Nieuw stuk",
             presentation: "modal",
-            headerLeft: () => <IconButton icon="close" accessibilityLabel="Sluiten" onPress={() => router.back()} />,
+            headerLeft: () => (
+              <IconButton icon="close" accessibilityLabel="Sluiten" onPress={() => router.back()} style={headerInset} />
+            ),
           }}
         />
         <Stack.Screen name="item/[id]" options={{ title: "" }} />
