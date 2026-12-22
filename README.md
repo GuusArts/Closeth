@@ -1,12 +1,13 @@
 # Closeth
 
-AI-kledingkast voor iOS en Android. Voeg kledingstukken toe met een foto;
-AI herkent categorie, seizoen, materiaal, kleur, patroon, formaliteit en
-warmte. Stel zelf outfits samen of laat ze genereren, en pas ze virtueel op
-een foto van jezelf.
+Slimme kledingkast voor iOS en Android. Voeg kledingstukken toe met een foto:
+een eigen neuraal netwerk herkent type, kleur, patroon en vaak het materiaal, en
+stelt seizoen, formaliteit en warmte voor. Stel zelf outfits samen of laat ze
+genereren, en pas ze virtueel op een foto van jezelf.
 
 - `mobile/`: Expo (React Native) app
 - `supabase/`: databaseschema (met RLS), storage-buckets en edge functions
+- `ml/`: training van de kledingherkenner
 - `docs/ARCHITECTUUR.md`: technologiekeuze, kosten en schaalbaarheid
 
 ## Snelste manier (Windows): één bestand
@@ -36,7 +37,7 @@ Closeth draait voor eigen gebruik volledig gratis:
 |---|---|---|
 | Database, login, opslag, serverfuncties | Supabase Free | 500 MB database, 1 GB foto's (±4.000 kledingstukken). Het project pauzeert na 7 dagen zonder gebruik; hervat het met één klik in het dashboard. |
 | App op je telefoon | Expo Go (App Store / Play Store) | Geen Apple-ontwikkelaarsaccount nodig. |
-| Kenmerken van kleding | **Google Gemini (gratis tier)**, met OpenRouter als gratis reserve | Zonder sleutel vul je ze zelf in. |
+| Kleding herkennen | **Eigen neuraal netwerk (CNN)** in de serverfunctie | Geen sleutel of quotum, en je foto's gaan nergens anders heen. Zie `ml/README.md`. |
 | Outfits genereren | Gemini of OpenRouter; anders de ingebouwde regelgenerator | De regelgenerator kijkt naar seizoen, formaliteit, warmte en kleurcombinaties, en springt ook in als de AI faalt. |
 | Online aanvullen | SerpApi Google Shopping (gratis: 250 zoekopdrachten per maand) | Vindt echte producten die je kast aanvullen, met outfits erbij om te passen. Zonder sleutel krijg je zoeklinks. |
 | Virtueel passen | Publieke IDM-VTON Space op Hugging Face | Alleen bovenstukken en jassen. Kan druk zijn of een dagquotum hebben; een gratis `HF_TOKEN` geeft meer quotum. Licentie alleen voor niet-commercieel gebruik. |
@@ -115,7 +116,7 @@ Alle opties staan met uitleg in `supabase/functions/.env.example`. De belangrijk
 
 | Secret | Standaard | Doel |
 |---|---|---|
-| `GEMINI_API_KEY` | leeg | Gratis AI: herkennen, outfits, winkelideeën |
+| `GEMINI_API_KEY` | leeg | Gratis AI voor outfits en winkelideeën |
 | `OPENROUTER_API_KEY` | leeg | Gratis reserve als het Gemini-quotum op is |
 | `ANTHROPIC_API_KEY` | leeg | Betaald (Claude), hoogste kwaliteit |
 | `AI_PROVIDERS` | `gemini,openrouter,claude` | Volgorde waarin de AI-providers geprobeerd worden |

@@ -21,24 +21,6 @@ export async function userClient(req: Request): Promise<{ supabase: SupabaseClie
   return { supabase, userId: data.user.id };
 }
 
-export async function downloadAsBase64(
-  supabase: SupabaseClient,
-  bucket: string,
-  path: string,
-): Promise<{ data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" }> {
-  const { data, error } = await supabase.storage.from(bucket).download(path);
-  if (error || !data) throw new HttpError(404, `Afbeelding niet gevonden: ${path}`);
-  const bytes = new Uint8Array(await data.arrayBuffer());
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  const type = data.type;
-  const mediaType = type === "image/png" || type === "image/webp" ? type : "image/jpeg";
-  return { data: btoa(binary), mediaType };
-}
-
 /** Telt hoe vaak een gebruiker een AI-actie in de laatste 24 uur heeft gedaan. */
 export async function usageLast24h(supabase: SupabaseClient, kind: string): Promise<number> {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();

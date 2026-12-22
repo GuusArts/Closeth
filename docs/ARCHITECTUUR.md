@@ -11,7 +11,7 @@ gebruikers) en **zonder herbouw doorschaalt** naar tienduizenden gebruikers.
 │  iOS · Android · (web)   │──JWT──▶│  Auth  ·  Postgres + RLS  ·  Storage │
 │                          │        │                                      │
 │  - foto's verkleinen op  │        │  Edge Functions (Deno)               │
-│    het toestel (≤1080px) │──────▶ │   classify-item   ──▶ Claude (vision)│
+│    het toestel (≤1080px) │──────▶ │   classify-item   (eigen CNN)        │
 │  - uploaden naar Storage │        │   generate-outfits ─▶ Claude         │
 │                          │        │   try-on          ──▶ fal.ai FASHN   │
 └──────────────────────────┘        └──────────────────────────────────────┘
@@ -37,12 +37,13 @@ Ga je de app ooit aanbieden aan anderen, schakel dan over op `TRYON_PROVIDER=fal
 
 ## AI-providers en terugval
 
-Alle AI-aanroepen lopen via één laag (`supabase/functions/_shared/ai.ts`). De
+Kleding herkennen doet een eigen neuraal netwerk in `classify-item`, zonder externe
+dienst (zie `ml/README.md`). Outfits en winkelideeën lopen via één laag (`supabase/functions/_shared/ai.ts`). De
 providers worden op volgorde geprobeerd; faalt er één, bijvoorbeeld omdat het
 quotum op is, dan volgt de volgende:
 
-1. **Google Gemini (gratis tier).** Closeth kiest automatisch het nieuwste Flash-Lite-model, omdat dat het ruimste gratis quotum heeft. Dit model kan foto's lezen, en via `responseJsonSchema` komt het antwoord gegarandeerd in de juiste structuur terug.
-2. **OpenRouter (gratis modellen).** `openrouter/free` kiest zelf een gratis model dat beeld ondersteunt, bijvoorbeeld Gemma 4.
+1. **Google Gemini (gratis tier).** Closeth kiest automatisch het nieuwste Flash-Lite-model, omdat dat het ruimste gratis quotum heeft. Via `responseJsonSchema` komt het antwoord gegarandeerd in de juiste structuur terug.
+2. **OpenRouter (gratis modellen).** `openrouter/free` kiest zelf een beschikbaar gratis model.
 3. **Claude (betaald).** Structured outputs voor de hoogste kwaliteit.
 4. **Geen AI.** Je vult de kenmerken zelf in en de regelgenerator maakt de outfits.
 
@@ -68,7 +69,8 @@ je een zoeklink naar Google Shopping, maar geen foto, en dus ook geen passen.
 |---|---|---|---|
 | Frontend | **React Native + Expo (SDK 58), Expo Router** | Eén TypeScript-codebase voor iOS en Android (en web). Builds in de cloud via EAS, dus geen Mac nodig voor iOS-builds. Updates zonder nieuwe store-review via `eas update`. | Flutter (andere taal), native Swift/Kotlin (twee codebases) |
 | Backend | **Supabase** (Postgres, Auth, Storage, Edge Functions) | Geen kosten per lees/schrijf-actie, zoals bij Firebase. Gratis tier om te starten, Pro $25/mnd inclusief 100k MAU. Gewone Postgres: geen lock-in, later zelf te hosten. | Firebase (wordt duur bij veel reads), Convex, eigen server op Fly/Render |
-| Classificatie + outfits | **Claude (Anthropic API)**, optioneel; standaard Haiku 5.5, met structured outputs | Herkent foto's goed (kleur, materiaal, patroon). Structured outputs geven gegarandeerd geldige JSON. Outfitgeneratie redeneert over seizoen, formaliteit en kleurharmonie. | OpenAI/Gemini vision, eigen CLIP-model (goedkoper per stuk, maar veel ontwikkelwerk) |
+| Kleding herkennen | **Eigen CNN (MobileNetV3)** in de serverfunctie | Geen kosten per foto, geen quotum, privé. Ziet minder dan een groot model: geen merk of stijl, en materiaal alleen als het duidelijk is. | Gemini of Claude vision (meer details, wel een sleutel en externe verwerking) |
+| Outfits | **Gemini/OpenRouter (gratis) of Claude**, optioneel | Structured outputs geven gegarandeerd geldige JSON. Outfitgeneratie redeneert over seizoen, formaliteit en kleurharmonie. | Alleen de regelgenerator |
 | Virtueel passen | **Gratis: IDM-VTON Space (Hugging Face)**. Betaald: **FASHN v1.6 via fal.ai** | Gratis variant voor persoonlijk gebruik. FASHN is commercieel bruikbaar, past ook onderstukken en jurken, en heeft geen eigen GPU nodig. | Replicate IDM-VTON (~$0,02), Google Virtual Try-On op fal, Kling Kolors (~$0,07) |
 
 ## Kosten per gebruiker (indicatie)
@@ -78,7 +80,7 @@ beeld-tokens). Kast van 100 stukken. Prijzen november 2026.
 
 | Actie | Claude Opus 5.5 (instelbaar) | Claude Haiku 5.5 (standaard) |
 |---|---|---|
-| Kledingstuk classificeren (eenmalig per stuk) | ≈ $0,02 | ≈ $0,0005 |
+| Kledingstuk herkennen | $0 (eigen CNN) | $0 (eigen CNN) |
 | 3 outfits genereren | ≈ $0,05–0,08 | ≈ $0,002 |
 | Virtueel passen (per kledingstuk-laag) | gratis (HF Space) of $0,075 (fal FASHN) | idem |
 
@@ -108,7 +110,7 @@ gebruiker. 100 GB is genoeg voor ±4.000 gebruikers met een volle kast.
 
 - **Database:** indexes op `(user_id, created_at)`, `category` en GIN op `seasons`. RLS-policies filteren op `user_id`. Supabase-compute is op te schalen zonder codewijziging.
 - **Edge Functions:** stateless en horizontaal geschaald door Supabase. Lange try-on-calls (20–60 s) blijven binnen de limiet van 150 s (Free) of 400 s (Pro).
-- **AI-kosten onder controle:** rate limits per gebruiker via `ai_usage` (alleen insert/select voor de gebruiker, dus niet te omzeilen). De kast staat als prompt-cache-blok in het verzoek, zodat herhaalde generaties goedkoper zijn. Classificatie draait op `effort: low`.
+- **AI-kosten onder controle:** rate limits per gebruiker via `ai_usage` (alleen insert/select voor de gebruiker, dus niet te omzeilen). De kast staat als prompt-cache-blok in het verzoek, zodat herhaalde generaties goedkoper zijn.
 - **Later uit te breiden:** try-on asynchroon maken met de fal-queue en een webhook (de gebruiker hoeft niet te wachten), embeddings voor "vergelijkbare stukken", weer-API voor automatische outfitsuggesties, en een betaald abonnement met hogere try-on-limieten (bijv. RevenueCat).
 
 ## Bronnen

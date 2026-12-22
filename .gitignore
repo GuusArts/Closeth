@@ -7,3 +7,7 @@ supabase/.temp/
 supabase/.branches/
 supabase/functions/.env
 setup-log.txt
+__pycache__/
+ml/venv/
+ml/data/
+ml/run*/

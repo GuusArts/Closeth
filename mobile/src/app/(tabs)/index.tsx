@@ -123,7 +123,7 @@ export default function Wardrobe() {
             <EmptyState
               icon="wardrobe"
               title="Je kast is nog leeg"
-              text="Fotografeer je eerste kledingstuk. De AI herkent categorie, kleur, materiaal en seizoen."
+              text="Fotografeer je eerste kledingstuk. Closeth herkent vanzelf wat het is en welke kleur het heeft."
               action={<Button label="Kledingstuk toevoegen" icon="add" onPress={() => router.push("/add-item")} />}
             />
           ) : (

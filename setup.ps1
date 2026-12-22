@@ -416,9 +416,9 @@ function Test-GeminiKey([string]$key) {
 
 $optionalKeys = @(
   @{ Name = 'GEMINI_API_KEY'; Title = 'Google Gemini (gratis)'; Url = 'https://aistudio.google.com/apikey';
-     Why = 'Herkent je kleding automatisch op de foto en stelt slimmere outfits samen. Gratis met een dagquotum; Google kan gratis-tier-gegevens gebruiken om producten te verbeteren.' },
+     Why = 'Stelt slimmere outfits samen en bedenkt betere winkelsuggesties. Kleding herkennen werkt ook zonder. Gratis met een dagquotum; Google kan gratis-tier-gegevens gebruiken om producten te verbeteren.' },
   @{ Name = 'OPENROUTER_API_KEY'; Title = 'OpenRouter (gratis reserve)'; Url = 'https://openrouter.ai/settings/keys';
-     Why = 'Reserve als je Gemini-quotum op is: gratis modellen die ook foto''s kunnen lezen.' },
+     Why = 'Reserve als je Gemini-quotum op is: gratis modellen die outfits kunnen samenstellen.' },
   @{ Name = 'SERPAPI_KEY'; Title = 'SerpApi Google Shopping (gratis, 250 zoekopdrachten/maand)'; Url = 'https://serpapi.com/manage-api-key';
      Why = 'Vindt echte producten online (foto, prijs, winkel) die je kast aanvullen, zodat je ze ook virtueel kunt passen.' }
 )

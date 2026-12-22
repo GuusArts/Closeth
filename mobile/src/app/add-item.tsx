@@ -6,7 +6,7 @@ import { AiBadge } from "@/components/AiBadge";
 import { Button } from "@/components/Button";
 import { ItemEditor, fieldsFrom, type ItemFields } from "@/components/ItemEditor";
 import { Screen } from "@/components/Screen";
-import { classifyItem, errorMessage, pickImage, uploadImage, type PickSource } from "@/lib/api";
+import { classifyItem, errorMessage, reviewHint, pickImage, uploadImage, type PickSource } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { colors, radius, space, type } from "@/lib/theme";
@@ -16,7 +16,7 @@ import { Icon } from "@/components/Icon";
 type Step =
   | { kind: "pick" }
   | { kind: "working"; uri: string; label: string }
-  | { kind: "review"; uri: string; item: ClothingItem; fields: ItemFields; aiFailed?: string };
+  | { kind: "review"; uri: string; item: ClothingItem; fields: ItemFields; aiFailed?: string; hint?: string };
 
 export default function AddItem() {
   const userId = useUserId();
@@ -44,11 +44,11 @@ export default function AddItem() {
       if (error) throw error;
       const item = row as ClothingItem;
 
-      setStep({ kind: "working", uri, label: "AI analyseert je kledingstuk…" });
+      setStep({ kind: "working", uri, label: "Kledingstuk herkennen…" });
       try {
         const res = await classifyItem(item.id);
         if (res.ok && res.item) {
-          setStep({ kind: "review", uri, item: res.item, fields: fieldsFrom(res.item) });
+          setStep({ kind: "review", uri, item: res.item, fields: fieldsFrom(res.item), hint: reviewHint(res.uncertain) });
         } else {
           setStep({ kind: "review", uri, item, fields: fieldsFrom(item), aiFailed: "Geen kledingstuk herkend. Vul de kenmerken zelf in." });
         }
@@ -82,8 +82,8 @@ export default function AddItem() {
           </View>
           <Text style={[type.display, styles.center]}>Fotografeer een kledingstuk</Text>
           <Text style={[type.small, styles.center]}>
-            Leg het plat neer of hang het op, tegen een rustige achtergrond. De AI vult categorie, kleur, materiaal,
-            seizoen en stijl automatisch in.
+            Leg het plat neer of hang het op, tegen een rustige achtergrond. Closeth herkent type, kleur en
+            patroon en stelt seizoen en stijl voor.
           </Text>
           <View style={styles.actions}>
             <Button label="Maak een foto" icon="camera" onPress={() => start("camera")} size="lg" />
@@ -119,7 +119,7 @@ export default function AddItem() {
         <Image source={{ uri: step.uri }} style={styles.reviewImage} contentFit="cover" accessibilityLabel="Foto van het kledingstuk" />
         {!step.aiFailed && (
           <View style={styles.imageBadge}>
-            <AiBadge label="Herkend door AI" onImage />
+            <AiBadge label="Automatisch herkend" onImage />
           </View>
         )}
       </View>
@@ -129,7 +129,9 @@ export default function AddItem() {
           <Text style={[type.small, { color: colors.danger, flex: 1 }]}>{step.aiFailed}</Text>
         </View>
       ) : (
-        <Text style={[type.small, styles.hint]}>Controleer de kenmerken en pas aan waar nodig.</Text>
+        <Text style={[type.small, styles.hint]}>
+          {step.hint ?? "Controleer de kenmerken en pas aan waar nodig."}
+        </Text>
       )}
       <ItemEditor value={step.fields} onChange={(fields) => setStep({ ...step, fields })} />
       <Button label="Opslaan in mijn kast" onPress={save} loading={saving} size="lg" style={{ marginTop: space.xl }} />

@@ -5,7 +5,7 @@ import { AiBadge } from "./AiBadge";
 
 const LABELS: Record<AiStatus, string> = {
   pending: "Wacht op AI",
-  processing: "AI analyseert",
+  processing: "Herkennen",
   done: "Klaar",
   failed: "Mislukt",
 };

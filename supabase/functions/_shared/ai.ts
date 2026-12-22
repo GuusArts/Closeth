@@ -1,30 +1,25 @@
-// Eén laag voor alle AI-aanroepen, met meerdere providers en automatische terugval.
+// Eén laag voor taalmodellen (outfits en winkelideeën), met meerdere providers en automatische terugval.
 //
 // Providers (de eerste met een sleutel wordt eerst geprobeerd; faalt hij,
 // bijvoorbeeld door een op quotum, dan volgt de volgende):
-//   gemini      GEMINI_API_KEY      gratis tier (Google AI Studio), Flash-modellen met beeld
-//   openrouter  OPENROUTER_API_KEY  gratis ":free"-modellen met beeld via OpenRouter
+//   gemini      GEMINI_API_KEY      gratis tier (Google AI Studio), Flash-modellen
+//   openrouter  OPENROUTER_API_KEY  gratis ":free"-modellen via OpenRouter
 //   claude      ANTHROPIC_API_KEY   betaald, hoogste kwaliteit
 //
 // Volgorde aanpassen kan met AI_PROVIDERS, bijv. "claude,gemini".
-// Zonder sleutels draait de app in gratis modus (handmatig + regelgenerator).
+// Zonder sleutels draait de app in gratis modus (regelgenerator). Kleding
+// herkennen gaat via het eigen netwerk in cnn/, niet via deze laag.
 import { betaZodOutputFormat, z } from "./deps.ts";
 import { anthropic, assertNotRefused, CLAUDE_MODEL, fallbackOptions } from "./claude.ts";
 import { HttpError } from "./http.ts";
 
 export type ProviderName = "gemini" | "openrouter" | "claude";
 
-export interface AiImage {
-  data: string; // base64
-  mediaType: "image/jpeg" | "image/png" | "image/webp";
-}
-
 export interface AiRequest<T> {
   system: string;
   prompt: string;
-  image?: AiImage;
   schema: z.ZodType<T>;
-  /** Gevoelig voor redeneren (outfits) of eenvoudig (classificatie). */
+  /** Gevoelig voor redeneren of eenvoudig. */
   effort: "low" | "medium";
   maxTokens: number;
   /** Optioneel: ruwe JSON opschonen vóór validatie (voor minder strikte gratis modellen). */
@@ -157,9 +152,7 @@ async function geminiModel(): Promise<string> {
 
 async function viaGemini<T>(req: AiRequest<T>): Promise<AiResult<T>> {
   const model = await geminiModel();
-  const parts: Record<string, unknown>[] = [];
-  if (req.image) parts.push({ inline_data: { mime_type: req.image.mediaType, data: req.image.data } });
-  parts.push({ text: req.prompt });
+  const parts = [{ text: req.prompt }];
 
   const call = (withSchema: boolean) =>
     fetch(`${GEMINI_BASE}/models/${model}:generateContent`, {
@@ -209,12 +202,8 @@ async function viaGemini<T>(req: AiRequest<T>): Promise<AiResult<T>> {
 // OpenRouter (gratis modellen)
 // ---------------------------------------------------------------------------
 async function viaOpenRouter<T>(req: AiRequest<T>): Promise<AiResult<T>> {
-  // 'openrouter/free' kiest zelf een gratis model dat beeld ondersteunt.
+  // 'openrouter/free' kiest zelf een beschikbaar gratis model.
   const model = Deno.env.get("OPENROUTER_MODEL") ?? "openrouter/free";
-  const content: Record<string, unknown>[] = [{ type: "text", text: req.prompt }];
-  if (req.image) {
-    content.push({ type: "image_url", image_url: { url: `data:${req.image.mediaType};base64,${req.image.data}` } });
-  }
 
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -230,7 +219,7 @@ async function viaOpenRouter<T>(req: AiRequest<T>): Promise<AiResult<T>> {
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: req.system + jsonInstruction(req.schema) },
-        { role: "user", content },
+        { role: "user", content: req.prompt },
       ],
     }),
   });
@@ -257,22 +246,13 @@ async function viaOpenRouter<T>(req: AiRequest<T>): Promise<AiResult<T>> {
 // Claude (betaald)
 // ---------------------------------------------------------------------------
 async function viaClaude<T>(req: AiRequest<T>): Promise<AiResult<T>> {
-  const content: (
-    | { type: "image"; source: { type: "base64"; media_type: AiImage["mediaType"]; data: string } }
-    | { type: "text"; text: string }
-  )[] = [];
-  if (req.image) {
-    content.push({ type: "image", source: { type: "base64", media_type: req.image.mediaType, data: req.image.data } });
-  }
-  content.push({ type: "text", text: req.prompt });
-
   const message = await anthropic().beta.messages.parse({
     model: CLAUDE_MODEL,
     max_tokens: req.maxTokens,
     ...fallbackOptions(),
     output_config: { effort: req.effort, format: betaZodOutputFormat(req.schema) },
     system: req.system,
-    messages: [{ role: "user", content }],
+    messages: [{ role: "user", content: req.prompt }],
   });
   assertNotRefused(message);
   if (!message.parsed_output) throw new Error("Kon het Claude-antwoord niet lezen");

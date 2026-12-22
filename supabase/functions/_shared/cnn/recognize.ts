@@ -1,0 +1,138 @@
+// Vertaalt de scores van het netwerk naar de kenmerken van een kledingstuk.
+//
+// Het netwerk ziet: type, kleuren, patroon en (als het zeker genoeg is) materiaal.
+// Seizoen, formaliteit en warmte zijn niet op een foto te zien; die volgen uit
+// het type en het materiaal, en zijn dus een startpunt dat je zelf bijstelt.
+import type { CATEGORIES, Classification } from "../taxonomy.ts";
+import { decode, toInput } from "./image.ts";
+import { run, type Scores, spec } from "./net.ts";
+
+type Category = (typeof CATEGORIES)[number];
+interface TypeInfo {
+  label: string; category: Category; het?: boolean; formality: Classification["formality"];
+  warmth: number; seasons: Classification["seasons"]; material?: string;
+}
+const ALL: Classification["seasons"] = ["spring", "summer", "autumn", "winter"];
+const COLD: Classification["seasons"] = ["autumn", "winter"];
+const WARM: Classification["seasons"] = ["spring", "summer"];
+const MILD: Classification["seasons"] = ["spring", "autumn", "winter"];
+
+const INFO: Record<string, TypeInfo> = {
+  tshirt: { label: "T-shirt", het: true, category: "top", formality: "casual", warmth: 2, seasons: ["spring", "summer", "autumn"] },
+  overhemd: { label: "overhemd", het: true, category: "top", formality: "smart_casual", warmth: 2, seasons: ALL },
+  blouse: { label: "blouse", category: "top", formality: "smart_casual", warmth: 2, seasons: ["spring", "summer", "autumn"] },
+  top: { label: "top", category: "top", formality: "casual", warmth: 1, seasons: WARM },
+  trui: { label: "trui", category: "top", formality: "casual", warmth: 4, seasons: MILD },
+  vest: { label: "vest", het: true, category: "top", formality: "casual", warmth: 3, seasons: MILD },
+  hoodie: { label: "hoodie", category: "top", formality: "casual", warmth: 4, seasons: MILD },
+  blazer: { label: "blazer", category: "outerwear", formality: "business", warmth: 3, seasons: MILD },
+  jas: { label: "jas", category: "outerwear", formality: "casual", warmth: 4, seasons: ["spring", "autumn"] },
+  winterjas: { label: "winterjas", category: "outerwear", formality: "casual", warmth: 5, seasons: COLD },
+  bodywarmer: { label: "bodywarmer", category: "outerwear", formality: "casual", warmth: 3, seasons: MILD },
+  broek: { label: "broek", category: "bottom", formality: "smart_casual", warmth: 3, seasons: ALL },
+  jeans: { label: "jeans", category: "bottom", formality: "casual", warmth: 3, seasons: MILD, material: "denim" },
+  legging: { label: "sportbroek", category: "bottom", formality: "sport", warmth: 3, seasons: ALL },
+  korte_broek: { label: "korte broek", category: "bottom", formality: "casual", warmth: 1, seasons: WARM },
+  rok: { label: "rok", category: "bottom", formality: "smart_casual", warmth: 2, seasons: ["spring", "summer", "autumn"] },
+  jurk: { label: "jurk", category: "dress", formality: "smart_casual", warmth: 2, seasons: ["spring", "summer", "autumn"] },
+  sneakers: { label: "sneakers", category: "shoes", formality: "casual", warmth: 3, seasons: ALL },
+  nette_schoenen: { label: "nette schoenen", category: "shoes", formality: "business", warmth: 3, seasons: ALL },
+  hakken: { label: "hakken", category: "shoes", formality: "formal", warmth: 2, seasons: ["spring", "summer", "autumn"] },
+  sandalen: { label: "sandalen", category: "shoes", formality: "casual", warmth: 1, seasons: WARM },
+  pet: { label: "pet", category: "accessory", formality: "casual", warmth: 2, seasons: ALL },
+  tas: { label: "tas", category: "accessory", formality: "casual", warmth: 1, seasons: ALL },
+  riem: { label: "riem", category: "accessory", formality: "smart_casual", warmth: 1, seasons: ALL },
+  horloge: { label: "horloge", het: true, category: "accessory", formality: "smart_casual", warmth: 1, seasons: ALL },
+  zonnebril: { label: "zonnebril", category: "accessory", formality: "casual", warmth: 1, seasons: WARM },
+  sjaal: { label: "sjaal", category: "accessory", formality: "casual", warmth: 4, seasons: COLD },
+  sieraad: { label: "sieraad", het: true, category: "accessory", formality: "smart_casual", warmth: 1, seasons: ALL },
+};
+
+/** Naam als alleen de hoofdcategorie zeker is. */
+const GENERIC: Record<Category, string> = {
+  top: "bovenstuk", bottom: "broek of rok", dress: "jurk", outerwear: "jas", shoes: "schoenen", accessory: "accessoire",
+};
+const ADJECTIVE: Record<string, string> = {
+  zwart: "zwarte", blauw: "blauwe", wit: "witte", grijs: "grijze", groen: "groene", rood: "rode", bruin: "bruine",
+  paars: "paarse", geel: "gele",
+};
+
+// Grenzen gekozen op de validatiefoto's (zie ml/README.md).
+export const LIMITS = { notClothing: 0.85, category: 0.6, type: 0.5, color: 0.4, secondColor: 0.5, pattern: 0.5, material: 0.65 };
+
+export type Recognition = Classification & {
+  confidence: number;
+  /** Velden waar het netwerk niet zeker van is; de app vraagt je die na te kijken. */
+  uncertain: ("category" | "subcategory" | "primary_color" | "pattern" | "materials")[];
+};
+
+function softmax(x: number[]): number[] {
+  const m = Math.max(...x), e = x.map((v) => Math.exp(v - m)), s = e.reduce((a, b) => a + b, 0);
+  return e.map((v) => v / s);
+}
+const sigmoid = (v: number) => 1 / (1 + Math.exp(-v));
+const best = (p: number[]) => p.reduce((b, v, i) => (v > p[b] ? i : b), 0);
+
+export function interpret(s: Scores): Recognition {
+  const p = softmax(s.types);
+  const none = p[spec.types.indexOf("geen_kleding")];
+  const byCategory = new Map<Category, number>();
+  spec.types.forEach((t, i) => {
+    const c = INFO[t]?.category;
+    if (c) byCategory.set(c, (byCategory.get(c) ?? 0) + p[i]);
+  });
+  // Eerst de categorie, dan het beste type daarbinnen: dat gaat minder vaak ver mis.
+  const [category, categoryP] = [...byCategory].sort((a, b) => b[1] - a[1])[0];
+  const type = spec.types
+    .map((t, i) => ({ t, p: p[i] }))
+    .filter((x) => INFO[x.t]?.category === category)
+    .sort((a, b) => b.p - a.p)[0];
+  const info = INFO[type.t];
+  const sureType = type.p >= LIMITS.type;
+  const label = sureType ? info.label : GENERIC[category];
+
+  const colorP = s.colors.map(sigmoid);
+  const order = colorP.map((v, i) => i).sort((a, b) => colorP[b] - colorP[a]);
+  const color = spec.colors[order[0]];
+  const colors = [color, ...order.slice(1, 3).filter((i) => colorP[i] >= LIMITS.secondColor).map((i) => spec.colors[i])];
+
+  const patternP = softmax(s.patterns), pi = best(patternP);
+  const materialP = softmax(s.materials), mi = best(materialP);
+  const material = info.material && sureType
+    ? info.material
+    : category !== "shoes" && category !== "accessory" && materialP[mi] >= LIMITS.material && spec.materials[mi] !== "denim"
+    ? spec.materials[mi]
+    : undefined;
+
+  const uncertain: Recognition["uncertain"] = [];
+  if (categoryP < LIMITS.category) uncertain.push("category");
+  if (!sureType) uncertain.push("subcategory");
+  if (colorP[order[0]] < LIMITS.color) uncertain.push("primary_color");
+  if (patternP[pi] < LIMITS.pattern) uncertain.push("pattern");
+  if (!material) uncertain.push("materials");
+
+  const adjective = sureType && info.het ? color : ADJECTIVE[color] ?? color;
+  const name = `${adjective} ${label}`;
+  return {
+    name: name[0].toUpperCase() + name.slice(1),
+    category,
+    subcategory: label.toLowerCase(),
+    primary_color: color,
+    colors,
+    pattern: spec.patterns[pi] as Classification["pattern"],
+    materials: material ? [material] : [],
+    seasons: info.seasons,
+    formality: info.formality,
+    warmth: Math.min(5, info.warmth + (material === "wol" ? 1 : 0)),
+    style_tags: [],
+    brand: null,
+    is_clothing: none < LIMITS.notClothing,
+    confidence: Math.round(type.p * 100) / 100,
+    uncertain,
+  };
+}
+
+/** Herkent het kledingstuk op een JPEG-foto. */
+export function recognize(jpeg: Uint8Array): Recognition {
+  return interpret(run(toInput(decode(jpeg))));
+}
