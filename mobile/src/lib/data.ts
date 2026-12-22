@@ -2,7 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OUTFIT_SELECT } from "./api";
 import { supabase } from "./supabase";
-import type { ClothingItem, Outfit, Profile, TryOnResult } from "./types";
+import type { ClothingItem, Outfit, Profile, Taste, TryOnResult, Wear } from "./types";
 
 interface QueryState<T> {
   data: T;
@@ -103,6 +103,32 @@ export function useOutfit(id: string) {
     },
     id,
   );
+}
+
+/** Wat je sinds die dag droeg, nieuwste eerst. */
+export function useWears(since: string) {
+  return useFocusQuery<Wear[]>(
+    [],
+    async () => {
+      const { data, error } = await supabase
+        .from("wears")
+        .select("worn_on, item_id, outfit_id")
+        .gte("worn_on", since)
+        .order("worn_on", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Wear[];
+    },
+    since,
+  );
+}
+
+/** Al je oordelen over combinaties. */
+export function useTaste() {
+  return useFocusQuery<Taste[]>([], async () => {
+    const { data, error } = await supabase.from("taste").select("item_ids, verdict").order("created_at", { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as Taste[];
+  });
 }
 
 export function useProfile() {

@@ -307,8 +307,8 @@ function Test-Schema {
   $headers = @{ apikey = $AnonKey }
   if ($AnonKey -like 'eyJ*') { $headers.Authorization = "Bearer $AnonKey" }
   $result = 'ok'
-  # De kolommen fit_vector en score controleren of ook de nieuwste migratie is toegepast.
-  foreach ($query in @('clothing_items?select=id,owned,fit_vector,cutout_path,photos', 'outfits?select=id,score', 'tryon_results?select=id')) {
+  # De kolommen fit_vector, score en last_worn en de tabellen wears en taste controleren of ook de nieuwste migratie is toegepast.
+  foreach ($query in @('clothing_items?select=id,owned,fit_vector,cutout_path,photos,last_worn', 'outfits?select=id,score', 'tryon_results?select=id', 'wears?select=item_id', 'taste?select=verdict')) {
     $table = $query.Split('?')[0]
     try {
       Invoke-WebRequest -Uri "$ApiUrl/rest/v1/$query&limit=1" -Headers $headers -UseBasicParsing | Out-Null
@@ -414,7 +414,16 @@ function Test-GeminiKey([string]$key) {
   } catch { return $false }
 }
 
+function Test-HfToken([string]$key) {
+  try {
+    Invoke-WebRequest -Uri 'https://huggingface.co/api/whoami-v2' -Headers @{ Authorization = "Bearer $key" } -UseBasicParsing | Out-Null
+    return $true
+  } catch { return $false }
+}
+
 $optionalKeys = @(
+  @{ Name = 'HF_TOKEN'; Title = 'Hugging Face (gratis, voor virtueel passen)'; Url = 'https://huggingface.co/settings/tokens/new?tokenType=read';
+     Why = 'Aanrader: zonder deze sleutel is het gratis tegoed om kleding te passen na een of twee keer op. Kies het type Read, geef hem een naam en druk op Create token.' },
   @{ Name = 'GEMINI_API_KEY'; Title = 'Google Gemini (gratis)'; Url = 'https://aistudio.google.com/apikey';
      Why = 'Stelt slimmere outfits samen en bedenkt betere winkelsuggesties. Kleding herkennen werkt ook zonder. Gratis met een dagquotum; Google kan gratis-tier-gegevens gebruiken om producten te verbeteren.' },
   @{ Name = 'OPENROUTER_API_KEY'; Title = 'OpenRouter (gratis reserve)'; Url = 'https://openrouter.ai/settings/keys';
@@ -441,6 +450,10 @@ foreach ($k in $optionalKeys) {
     if (-not $value) { Warn "Leeg, overgeslagen."; break }
     if ($k.Name -eq 'GEMINI_API_KEY' -and -not (Test-GeminiKey $value)) {
       Warn "Deze Gemini-sleutel werkt niet (controleer of je hem helemaal hebt gekopieerd)."
+      continue
+    }
+    if ($k.Name -eq 'HF_TOKEN' -and -not (Test-HfToken $value)) {
+      Warn "Deze Hugging Face-sleutel werkt niet (hij begint met hf_; controleer of je hem helemaal hebt gekopieerd)."
       continue
     }
     $r = SupaQuiet secrets set "$($k.Name)=$value"

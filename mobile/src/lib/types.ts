@@ -37,6 +37,8 @@ export interface ClothingItem {
   ai_status: AiStatus;
   ai_error: string | null;
   times_worn: number;
+  /** Laatste dag dat je het droeg (jjjj-mm-dd). */
+  last_worn?: string | null;
   created_at: string;
   /** false = online winkelsuggestie, nog niet in je kast. */
   owned: boolean;
@@ -66,6 +68,19 @@ export interface Outfit {
   is_favorite: boolean;
   created_at: string;
   outfit_items?: OutfitItemLink[];
+}
+
+/** Een kledingstuk op een dag. */
+export interface Wear {
+  worn_on: string;
+  item_id: string;
+  outfit_id: string | null;
+}
+
+/** Je oordeel over een combinatie; item_ids is gesorteerd. */
+export interface Taste {
+  item_ids: string[];
+  verdict: "like" | "dislike" | "never";
 }
 
 export interface TryOnResult {

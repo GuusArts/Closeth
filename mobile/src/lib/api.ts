@@ -151,6 +151,10 @@ export function generateOutfits(params: {
   occasion?: string;
   season?: string;
   weather?: string;
+  /** Gevoelstemperatuur in graden. */
+  temperature?: number;
+  /** Vandaag (jjjj-mm-dd), in je eigen tijdzone. */
+  today?: string;
   count?: number;
   anchor_item_id?: string;
 }) {

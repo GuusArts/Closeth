@@ -1,5 +1,6 @@
 // Genereert outfits uit de kledingkast van de gebruiker.
-// POST { occasion?: string, season?: string, weather?: string, count?: number, anchor_item_id?: string }
+// POST { occasion?: string, season?: string, weather?: string, temperature?: number, today?: string, count?: number, anchor_item_id?: string }
+import { loadTaste } from "../_shared/taste.ts";
 import { z } from "../_shared/deps.ts";
 import { aiConfigured, generateStructured } from "../_shared/ai.ts";
 import { ruleBasedOutfits, type Suggestion, type WardrobeItem } from "../_shared/rules.ts";
@@ -49,6 +50,8 @@ serve(async (req) => {
   const occasion = typeof body.occasion === "string" ? body.occasion.slice(0, 200) : undefined;
   const season = typeof body.season === "string" ? body.season.slice(0, 50) : undefined;
   const weather = typeof body.weather === "string" ? body.weather.slice(0, 200) : undefined;
+  const temperature = typeof body.temperature === "number" && Math.abs(body.temperature) < 60 ? body.temperature : undefined;
+  const today = typeof body.today === "string" && /^\d{4}-\d\d-\d\d$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const count = Math.min(5, Math.max(1, Number(body.count) || 3));
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const anchorId = typeof body.anchor_item_id === "string" && UUID.test(body.anchor_item_id)
@@ -63,7 +66,7 @@ serve(async (req) => {
 
   const { data: items, error } = await supabase
     .from("clothing_items")
-    .select("id, name, category, subcategory, primary_color, colors, pattern, materials, seasons, formality, warmth, style_tags, owned, fit_vector, fit_version")
+    .select("id, name, category, subcategory, primary_color, colors, pattern, materials, seasons, formality, warmth, style_tags, owned, fit_vector, fit_version, last_worn")
     .not("category", "is", null)
     // Alleen eigen kleding, plus het gekozen (winkel)stuk waar outfits omheen moeten.
     .or(anchorId ? `owned.eq.true,id.eq.${anchorId}` : "owned.eq.true")
@@ -82,10 +85,14 @@ serve(async (req) => {
     const known = (list as Item[]).filter(canRate);
     return known.length >= 2 ? rate(known).score : undefined;
   };
-  const opts = { occasion, season, weather, count, anchorId, fit };
+  const liking = await loadTaste(supabase);
+  const ids = (list: WardrobeItem[]) => list.map((i) => i.id);
+  const taste = (list: WardrobeItem[]) => (liking.forbidden(ids(list)) ? undefined : liking.score(ids(list)));
+  const opts = { occasion, season, weather, temperature, today, count, anchorId, fit, taste };
   const valid = (list: Suggestion[]) =>
     list.filter((o) =>
       isComplete(o.items.map((c) => c.category ?? "")) &&
+      !liking.forbidden(ids(o.items)) &&
       (!anchorId || o.items.some((c) => c.id === anchorId))
     );
 
@@ -107,7 +114,7 @@ serve(async (req) => {
 
   // Best passende outfits eerst.
   suggestions = suggestions.slice(0, count)
-    .map((o) => ({ o, s: fit(o.items) ?? -1 })).sort((a, b) => b.s - a.s).map((x) => x.o);
+    .map((o) => ({ o, s: (fit(o.items) ?? 40) + liking.score(ids(o.items)) * 4 })).sort((a, b) => b.s - a.s).map((x) => x.o);
 
   const saved = [];
   for (const outfit of suggestions) {

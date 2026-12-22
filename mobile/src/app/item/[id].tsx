@@ -1,6 +1,7 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { dayLabel } from "@/lib/daily";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { ChipRow } from "@/components/ChipRow";
@@ -159,6 +160,9 @@ export default function ItemDetail() {
             <Row label="Formaliteit" value={item.formality ? FORMALITY_LABELS[item.formality] : undefined} />
             <Row label="Patroon" value={item.pattern ? PATTERN_LABELS[item.pattern] ?? item.pattern : undefined} />
             <Row label="Merk" value={item.brand ?? undefined} />
+            {item.owned !== false && (
+              <Row label="Gedragen" value={item.last_worn ? `${item.times_worn}×, laatst ${dayLabel(item.last_worn)}` : "nog niet genoteerd"} />
+            )}
             <View style={styles.row}>
               <Text style={type.small}>Warmte</Text>
               <WarmthPicker value={item.warmth} />

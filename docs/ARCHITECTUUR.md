@@ -27,13 +27,21 @@ dus een gebruiker kan nooit bij andermans kleding of foto's.
 Voor persoonlijk gebruik kost Closeth niets. Zonder `ANTHROPIC_API_KEY` vul je
 de kenmerken van een stuk zelf in en genereert een regelgebaseerde generator
 (`supabase/functions/_shared/rules.ts`) de outfits. Virtueel passen gebruikt
-standaard de publieke IDM-VTON Space op Hugging Face (`TRYON_PROVIDER=hf`).
+standaard de publieke FASHN VTON 1.5 Space op Hugging Face (`TRYON_PROVIDER=hf`).
 
-- Die Space past alleen bovenstukken en jassen.
-- Hij draait op gedeelde gratis GPU's, dus soms is het wachten of is je dagquotum op.
-- De licentie (CC BY-NC-SA) staat geen commercieel gebruik toe.
+- Die Space past bovenstukken, jassen, broeken, rokken en jurken (Apache 2.0).
+- Is het tegoed op, dan neemt de IDM-VTON Space bovenstukken en jassen over. Lukt een stuk niet, dan zie je wat wel gelukt is.
+- Beide draaien op gedeelde gratis GPU's, dus soms is het wachten of is je dagquotum op.
+- De licentie van IDM-VTON (CC BY-NC-SA) staat geen commercieel gebruik toe.
 
 Ga je de app ooit aanbieden aan anderen, schakel dan over op `TRYON_PROVIDER=fal`.
+
+## Dagelijks gebruik
+
+- **Draaglogboek** (`wears`): een regel per stuk per dag. Een trigger houdt `times_worn` en `last_worn` op het kledingstuk bij.
+- **Smaak** (`taste`): mooi, niet mooi of nooit samen, per combinatie. `_shared/taste.ts` maakt er punten per paar van; favoriete outfits tellen als mooi.
+- **Weer**: de telefoon haalt de gevoelstemperatuur op bij Open-Meteo en stuurt alleen graden en een omschrijving mee.
+- `_shared/rules.ts` telt dit op bij het oordeel van het pasmodel. "Nooit samen" sluit een combinatie altijd uit, ook als een AI hem bedenkt.
 
 ## AI-providers en terugval
 
@@ -75,7 +83,7 @@ je een zoeklink naar Google Shopping, maar geen foto, en dus ook geen passen.
 | Backend | **Supabase** (Postgres, Auth, Storage, Edge Functions) | Geen kosten per lees/schrijf-actie, zoals bij Firebase. Gratis tier om te starten, Pro $25/mnd inclusief 100k MAU. Gewone Postgres: geen lock-in, later zelf te hosten. | Firebase (wordt duur bij veel reads), Convex, eigen server op Fly/Render |
 | Kleding herkennen | **Eigen CNN (MobileNetV3)** in de serverfunctie | Geen kosten per foto, geen quotum, privé. Ziet minder dan een groot model: geen merk of stijl, en materiaal alleen als het duidelijk is. | Gemini of Claude vision (meer details, wel een sleutel en externe verwerking) |
 | Outfits | **Gemini/OpenRouter (gratis) of Claude**, optioneel | Structured outputs geven gegarandeerd geldige JSON. Outfitgeneratie redeneert over seizoen, formaliteit en kleurharmonie. | Alleen de regelgenerator |
-| Virtueel passen | **Gratis: IDM-VTON Space (Hugging Face)**. Betaald: **FASHN v1.6 via fal.ai** | Gratis variant voor persoonlijk gebruik. FASHN is commercieel bruikbaar, past ook onderstukken en jurken, en heeft geen eigen GPU nodig. | Replicate IDM-VTON (~$0,02), Google Virtual Try-On op fal, Kling Kolors (~$0,07) |
+| Virtueel passen | **Gratis: FASHN VTON 1.5 Space (Hugging Face), met IDM-VTON als reserve**. Betaald: **FASHN v1.6 via fal.ai** | Gratis variant voor persoonlijk gebruik. FASHN is commercieel bruikbaar, past ook onderstukken en jurken, en heeft geen eigen GPU nodig. | Replicate IDM-VTON (~$0,02), Google Virtual Try-On op fal, Kling Kolors (~$0,07) |
 
 ## Kosten per gebruiker (indicatie)
 

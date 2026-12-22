@@ -2,12 +2,12 @@
 // POST { outfit_id: string, photo_path?: string }
 //
 // Providers (secret TRYON_PROVIDER):
-//  - "hf"  (standaard, gratis): de publieke IDM-VTON Hugging Face Space.
-//          Alleen bovenstukken/jassen. Licentie CC BY-NC-SA: prima voor
-//          persoonlijk gebruik, NIET voor een commerciële app. Optioneel
-//          HF_TOKEN (gratis HF-account) voor meer GPU-quotum.
-//  - "fal" (betaald, ~$0.075 per stuk): FASHN v1.6 via fal.ai, commercieel
-//          bruikbaar, ondersteunt ook broeken/rokken en jurken. Vereist FAL_KEY.
+//  - "hf"  (standaard, gratis): de publieke FASHN VTON 1.5 Space op Hugging Face
+//          (Apache 2.0). Past bovenstukken, jassen, broeken, rokken en jurken.
+//          Zonder HF_TOKEN (gratis HF-account) is het GPU-tegoed heel klein.
+//          Is het op, dan neemt de IDM-VTON Space bovenstukken en jassen over;
+//          die is alleen voor niet-commercieel gebruik (CC BY-NC-SA).
+//  - "fal" (betaald, ~$0.075 per stuk): FASHN v1.6 via fal.ai. Vereist FAL_KEY.
 //
 // Kledingstukken worden één voor één aangebracht: het resultaat van stap N is de
 // modelfoto voor stap N+1.
@@ -31,57 +31,135 @@ interface Provider {
 // ---------------------------------------------------------------------------
 // Hugging Face Space (gratis)
 // ---------------------------------------------------------------------------
-const HF_SPACE = Deno.env.get("HF_SPACE_URL") ?? "https://yisol-idm-vton.hf.space";
+const FASHN_SPACE = Deno.env.get("HF_FASHN_URL") ?? "https://fashn-ai-fashn-vton-1-5.hf.space";
+const IDM_SPACE = Deno.env.get("HF_SPACE_URL") ?? "https://yisol-idm-vton.hf.space";
 const HF_TOKEN = Deno.env.get("HF_TOKEN");
 const hfHeaders: Record<string, string> = HF_TOKEN ? { Authorization: `Bearer ${HF_TOKEN}` } : {};
 
 const fileData = (url: string) => ({ path: url, url, meta: { _type: "gradio.FileData" } });
+const busy = () =>
+  new HttpError(
+    503,
+    HF_TOKEN
+      ? "Je gratis pastegoed bij Hugging Face is voor nu op. Probeer het later opnieuw."
+      : "Het gratis pastegoed is op. Met een gratis Hugging Face-token (HF_TOKEN) krijg je meer; zie de README.",
+  );
+
+/** Leest een stroom server-sent events tot 'done' een antwoord geeft. */
+async function readEvents<T>(res: Response, done: (block: string) => T | undefined): Promise<T> {
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done: end } = await reader.read();
+      buffer += value ?? "";
+      const blocks = buffer.split("\n\n");
+      buffer = end ? "" : blocks.pop()!;
+      for (const block of blocks) {
+        const out = done(block);
+        if (out !== undefined) return out;
+      }
+      if (end) throw new HttpError(502, "Geen resultaat van de pasdienst ontvangen");
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
+/** FASHN VTON 1.5. Via de wachtrij van de website, want alleen die vertelt waarom iets mislukt. */
+let fashnFn: number | undefined;
+async function fashn(modelImageUrl: string, garmentUrl: string, step: Step): Promise<string> {
+  const headers = { ...hfHeaders, "Content-Type": "application/json" };
+  if (fashnFn === undefined) {
+    const config = await fetch(`${FASHN_SPACE}/config`, { headers: hfHeaders });
+    if (!config.ok) throw new HttpError(502, "De gratis pasdienst is nu niet bereikbaar, probeer het later opnieuw");
+    const { dependencies } = await config.json() as { dependencies: { id: number; api_name: string }[] };
+    fashnFn = dependencies.find((d) => d.api_name === "try_on")?.id;
+    if (fashnFn === undefined) throw new HttpError(502, "De gratis pasdienst is veranderd en werkt nu niet");
+  }
+  const session = crypto.randomUUID().slice(0, 12);
+  const join = await fetch(`${FASHN_SPACE}/gradio_api/queue/join`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      // persoon, kledingstuk, soort, soort foto, stappen, sturing, seed, zonder masker
+      data: [fileData(modelImageUrl), fileData(garmentUrl), step.kind, "flat-lay", 30, 1.5, 42, true],
+      fn_index: fashnFn,
+      session_hash: session,
+    }),
+  });
+  if (!join.ok) {
+    console.error("fashn start", join.status, (await join.text()).slice(0, 300));
+    throw new HttpError(502, "De gratis pasdienst is nu niet bereikbaar, probeer het later opnieuw");
+  }
+  await join.body?.cancel();
+  const stream = await fetch(`${FASHN_SPACE}/gradio_api/queue/data?session_hash=${session}`, { headers: hfHeaders });
+  if (!stream.ok) throw new HttpError(502, "De gratis pasdienst is nu niet bereikbaar, probeer het later opnieuw");
+  return await readEvents(stream, (block) => {
+    const line = block.split("\n").find((l) => l.startsWith("data:"));
+    if (!line) return undefined;
+    const e = JSON.parse(line.slice(5)) as {
+      msg: string; success?: boolean; title?: string; output?: { error?: string | null; data?: { url?: string }[] };
+    };
+    if (e.msg !== "process_completed") return undefined;
+    const url = e.output?.data?.[0]?.url;
+    if (e.success && url) return url;
+    console.error("fashn fout", e.title, e.output?.error);
+    throw /quota|exceeded/i.test(`${e.title} ${e.output?.error}`) ? busy() : new HttpError(502, "Virtueel passen is mislukt bij de pasdienst");
+  });
+}
+
+/** IDM-VTON: ouder en alleen bovenlichaam, maar vaak nog beschikbaar als FASHN op is. */
+async function idm(modelImageUrl: string, garmentUrl: string, step: Step): Promise<string> {
+  const start = await fetch(`${IDM_SPACE}/call/tryon`, {
+    method: "POST",
+    headers: { ...hfHeaders, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      data: [
+        { background: fileData(modelImageUrl), layers: [], composite: null },
+        fileData(garmentUrl),
+        step.subcategory ?? step.name ?? "clothing",
+        true,  // automatisch maskeren
+        false, // niet bijsnijden
+        30,    // denoising steps
+        42,    // seed
+      ],
+    }),
+  });
+  if (!start.ok) {
+    console.error("idm start", start.status, (await start.text()).slice(0, 300));
+    throw new HttpError(502, "De gratis pasdienst is nu niet bereikbaar, probeer het later opnieuw");
+  }
+  const { event_id } = await start.json() as { event_id: string };
+  const stream = await fetch(`${IDM_SPACE}/call/tryon/${event_id}`, { headers: hfHeaders });
+  return await readEvents(stream, (block) => {
+    const event = block.match(/^event: (\w+)/m)?.[1];
+    const data = block.match(/^data: (.*)$/m)?.[1];
+    if (event === "error") {
+      console.error("idm fout", data);
+      throw busy();
+    }
+    return event === "complete" && data ? (JSON.parse(data) as { url?: string }[])[0]?.url : undefined;
+  });
+}
 
 const hfProvider: Provider = {
-  label: "hf:idm-vton",
+  label: "hf:fashn-1.5",
+  // Eerst onder, dan boven: een trui valt zo netjes over de broek.
   layers: [
+    { category: "dress", kind: "one-pieces" },
+    { category: "bottom", kind: "bottoms" },
     { category: "top", kind: "tops" },
     { category: "outerwear", kind: "tops" },
   ],
   async apply(modelImageUrl, garmentUrl, step) {
-    const start = await fetch(`${HF_SPACE}/call/tryon`, {
-      method: "POST",
-      headers: { ...hfHeaders, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        data: [
-          { background: fileData(modelImageUrl), layers: [], composite: null },
-          fileData(garmentUrl),
-          step.subcategory ?? step.name ?? "clothing",
-          true,  // automatisch maskeren
-          false, // niet bijsnijden
-          30,    // denoising steps
-          42,    // seed
-        ],
-      }),
-    });
-    if (!start.ok) {
-      console.error("hf start", start.status, await start.text());
-      throw new HttpError(502, "De gratis pasdienst is nu niet bereikbaar, probeer het later opnieuw");
+    try {
+      return await fashn(modelImageUrl, garmentUrl, step);
+    } catch (err) {
+      if (step.kind !== "tops") throw err;
+      console.error("fashn lukte niet, verder met idm-vton");
+      return await idm(modelImageUrl, garmentUrl, step);
     }
-    const { event_id } = await start.json() as { event_id: string };
-
-    // Resultaat komt als server-sent events; wacht op 'complete' of 'error'.
-    const stream = await fetch(`${HF_SPACE}/call/tryon/${event_id}`, { headers: hfHeaders });
-    const text = await stream.text();
-    const events = text.split("\n\n");
-    for (const block of events) {
-      const event = block.match(/^event: (\w+)/m)?.[1];
-      const data = block.match(/^data: (.*)$/m)?.[1];
-      if (event === "complete" && data) {
-        const out = JSON.parse(data) as { url?: string }[];
-        if (out[0]?.url) return out[0].url;
-      }
-      if (event === "error") {
-        console.error("hf error", data);
-        throw new HttpError(503, "De gratis pasdienst is druk of je GPU-quotum is op. Probeer het later opnieuw.");
-      }
-    }
-    throw new HttpError(502, "Geen resultaat van de pasdienst ontvangen");
   },
   fetchResult: (url) => fetch(url, { headers: hfHeaders }),
 };
@@ -168,12 +246,7 @@ serve(async (req) => {
       .map((g) => ({ ...g, image_path: g.image_path!, kind: layer.kind }))
   );
   if (steps.length === 0) {
-    throw new HttpError(
-      400,
-      provider === hfProvider
-        ? "De gratis pasmodus kan alleen bovenstukken en jassen passen; deze outfit heeft er geen."
-        : "Deze outfit bevat geen kleding die gepast kan worden",
-    );
+    throw new HttpError(400, "Deze outfit bevat geen kleding die gepast kan worden");
   }
 
   const { data: tryon, error: insertError } = await supabase
@@ -193,9 +266,18 @@ serve(async (req) => {
     };
 
     let current = await signed("photos", photoPath);
+    const failed: string[] = [];
+    let problem: unknown;
     for (const step of steps) {
-      current = await provider.apply(current, await signed("wardrobe", step.image_path), step);
+      try {
+        current = await provider.apply(current, await signed("wardrobe", step.image_path), step);
+      } catch (err) {
+        // Is het tegoed halverwege op, laat dan zien wat wel gelukt is.
+        problem = err;
+        failed.push((step.name ?? step.subcategory ?? "een stuk").toLowerCase());
+      }
     }
+    if (failed.length === steps.length) throw problem;
 
     // Resultaat opslaan in eigen storage (provider-URL's verlopen).
     const img = await provider.fetchResult(current);
@@ -216,9 +298,10 @@ serve(async (req) => {
     if (updateError) throw updateError;
 
     const skipped = garments.length - steps.length;
-    const note = skipped === 0 ? undefined : provider === hfProvider
-      ? "In de gratis modus worden alleen bovenstukken en jassen gepast."
-      : "Schoenen en accessoires worden (nog) niet virtueel gepast.";
+    const note = [
+      failed.length > 0 && `Niet gelukt: ${failed.join(", ")}. ${problem instanceof HttpError ? problem.message : "Probeer het later opnieuw."}`,
+      skipped > 0 && "Schoenen en accessoires worden niet virtueel gepast.",
+    ].filter(Boolean).join(" ") || undefined;
 
     const { data: url } = await supabase.storage.from("photos").createSignedUrl(resultPath, 3600);
     return { tryon: done, result_url: url?.signedUrl, skipped, note };

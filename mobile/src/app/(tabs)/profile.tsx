@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/Button";
@@ -43,6 +43,8 @@ export default function Profile() {
         <Stat label="Kledingstukken" value={items.length} />
         <Stat label="Outfits" value={outfits.length} />
       </View>
+
+      <Button label="Draaglogboek" icon="log" variant="secondary" onPress={() => router.push("/log")} style={{ marginTop: space.md }} />
 
       <SectionHeader title="Virtueel passen vandaag" />
       <View style={styles.card}>

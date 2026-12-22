@@ -1,12 +1,13 @@
 // Kleine rekenkern voor de eigen kledingherkenner (MobileNetV3), zonder
 // afhankelijkheden. Voert de lagenlijst uit die ml/export.py wegschrijft.
+import { pointwiseFast } from "./kernel.ts";
 import { FLOATS, SPEC, WEIGHTS_INT8 } from "./weights.ts";
 
 type WeightRef = [offset: number, size: number, scale: number];
-interface Dense { in: number; out: number; act: string; w: WeightRef; b: number }
-interface Conv extends Dense { op: "conv"; k: number; s: number; dw: boolean }
+export interface Dense { in: number; out: number; act: string; w: WeightRef; b: number }
+export interface Conv extends Dense { k: number; s: number; dw: boolean }
 type Layer =
-  | Conv
+  | (Conv & { op: "conv" })
   | { op: "push" | "pop"; res: boolean }
   | { op: "se"; a: Dense; b: Dense }
   | { op: "pool" }
@@ -16,10 +17,10 @@ type Layer =
 interface Spec {
   input: number; types: string[]; colors: string[]; patterns: string[]; materials: string[]; layers: Layer[];
   /** Uitknipdeel: bouwt uit de tussenresultaten een masker op. */
-  decoder: { side: Conv[]; mix: [Conv, Conv][]; last: Conv } | null;
+  decoder: Decoder | null;
 }
 /** Beeld of tussenresultaat: kanalen achter elkaar, vierkant van n bij n. */
-interface Tensor { data: Float32Array; c: number; n: number }
+export interface Tensor { data: Float32Array; c: number; n: number }
 
 export const spec: Spec = JSON.parse(SPEC);
 
@@ -30,18 +31,23 @@ function bytes(b64: string): Uint8Array {
   return out;
 }
 
-let store: { q: Int8Array; f: Float32Array } | undefined;
-function weights(d: Dense): { w: Float32Array; b: Float32Array } {
-  store ??= { q: new Int8Array(bytes(WEIGHTS_INT8).buffer), f: new Float32Array(bytes(FLOATS).buffer) };
-  const [offset, size, scale] = d.w;
-  const w = new Float32Array(size);
-  const per = size / d.out;
-  for (let o = 0; o < d.out; o++) {
-    const s = store.f[scale + o];
-    for (let i = o * per, e = i + per; i < e; i++) w[i] = store.q[offset + i] * s;
-  }
-  return { w, b: store.f.subarray(d.b, d.b + d.out) };
+/** Gewichten van een netwerk: 8 bits per getal, met een schaal per kanaal. */
+export type Bank = (d: Dense) => { w: Float32Array; b: Float32Array };
+export function bank(int8: string, floats: string): Bank {
+  let store: { q: Int8Array; f: Float32Array } | undefined;
+  return (d) => {
+    store ??= { q: new Int8Array(bytes(int8).buffer), f: new Float32Array(bytes(floats).buffer) };
+    const [offset, size, scale] = d.w;
+    const w = new Float32Array(size);
+    const per = size / d.out;
+    for (let o = 0; o < d.out; o++) {
+      const s = store.f[scale + o];
+      for (let i = o * per, e = i + per; i < e; i++) w[i] = store.q[offset + i] * s;
+    }
+    return { w, b: store.f.subarray(d.b, d.b + d.out) };
+  };
 }
+const main = bank(WEIGHTS_INT8, FLOATS);
 
 function activate(x: Float32Array, act: string) {
   if (act === "re") {
@@ -55,7 +61,7 @@ function activate(x: Float32Array, act: string) {
 }
 
 function dense(x: Float32Array, d: Dense): Float32Array {
-  const { w, b } = weights(d);
+  const { w, b } = main(d);
   const y = new Float32Array(d.out);
   for (let o = 0, k = 0; o < d.out; o++) {
     let s = b[o];
@@ -66,9 +72,15 @@ function dense(x: Float32Array, d: Dense): Float32Array {
   return y;
 }
 
-function pointwise(x: Tensor, l: Conv): Tensor {
-  const { w, b } = weights(l);
+/** Alleen voor de test: reken zonder WebAssembly. */
+let slow = false;
+export const withoutWasm = (v: boolean) => { slow = v; };
+
+function pointwise(x: Tensor, l: Conv, from: Bank): Tensor {
+  const { w, b } = from(l);
   const size = x.n * x.n, X = x.data;
+  const fast = slow ? undefined : pointwiseFast(X, w, b, l.in, l.out, size);
+  if (fast) return { data: fast, c: l.out, n: x.n };
   const out = new Float32Array(l.out * size);
   for (let o = 0; o < l.out; o++) {
     const y = out.subarray(o * size, (o + 1) * size).fill(b[o]);
@@ -87,8 +99,8 @@ function pointwise(x: Tensor, l: Conv): Tensor {
   return { data: out, c: l.out, n: x.n };
 }
 
-function spatial(x: Tensor, l: Conv): Tensor {
-  const { w, b } = weights(l);
+function spatial(x: Tensor, l: Conv, source: Bank): Tensor {
+  const { w, b } = source(l);
   const { k, s } = l, pad = k >> 1, n = x.n, m = Math.floor((n + 2 * pad - k) / s) + 1;
   const out = new Float32Array(l.out * m * m), X = x.data;
   for (let o = 0; o < l.out; o++) {
@@ -111,6 +123,13 @@ function spatial(x: Tensor, l: Conv): Tensor {
     }
   }
   return { data: out, c: l.out, n: m };
+}
+
+/** Een convolutie met de activatie erna. */
+function conv(x: Tensor, l: Conv, from: Bank): Tensor {
+  const y = l.k === 1 ? pointwise(x, l, from) : spatial(x, l, from);
+  activate(y.data, l.act);
+  return y;
 }
 
 function means(x: Tensor): Float32Array {
@@ -138,19 +157,26 @@ function double(x: Tensor, plus: Tensor): Tensor {
   return { data: out, c: x.c, n };
 }
 
-function cut(taps: Tensor[]): Mask | undefined {
-  const d = spec.decoder;
-  if (!d || taps.length !== d.side.length) return undefined;
-  let x = pointwise(taps[4], d.side[4]);
-  for (const k of [3, 2, 1, 0]) {
-    x = double(x, pointwise(taps[k], d.side[k]));
-    for (const l of d.mix[k]) {
-      x = l.k === 1 ? pointwise(x, l) : spatial(x, l);
-      activate(x.data, l.act);
-    }
+export interface Decoder { side: Conv[]; mix: Conv[][]; last: Conv }
+
+/** Bouwt uit grove, slimme en fijne, domme tussenresultaten een scherp beeld op. */
+function decode(taps: Tensor[], d: Decoder, from: Bank): Mask {
+  let x = pointwise(taps[taps.length - 1], d.side[taps.length - 1], from);
+  for (let k = taps.length - 2; k >= 0; k--) {
+    x = double(x, pointwise(taps[k], d.side[k], from));
+    for (const l of d.mix[k]) x = conv(x, l, from);
   }
-  const last = pointwise(x, d.last);
+  const last = pointwise(x, d.last, from);
   return { data: last.data, n: last.n };
+}
+
+export interface UNet extends Decoder { first: Conv; down: Conv[][] }
+
+/** Een los klein netwerk dat van een beeld een beeld maakt. */
+export function runUNet(net: UNet, from: Bank, x: Tensor): Mask {
+  const taps = [conv(x, net.first, from)];
+  for (const layers of net.down) taps.push(layers.reduce((y, l) => conv(y, l, from), taps[taps.length - 1]));
+  return decode(taps, net, from);
 }
 
 /** input: genormaliseerd RGB-beeld (3 x n x n). Geeft ruwe scores per onderdeel. */
@@ -163,8 +189,7 @@ export function run(input: Float32Array): Scores {
   for (const l of spec.layers) {
     switch (l.op) {
       case "conv":
-        x = l.k === 1 ? pointwise(x, l) : spatial(x, l);
-        activate(x.data, l.act);
+        x = conv(x, l, main);
         break;
       case "push":
         saved = l.res ? x : undefined;
@@ -196,6 +221,6 @@ export function run(input: Float32Array): Scores {
   return {
     types: take(spec.types.length), colors: take(spec.colors.length),
     patterns: take(spec.patterns.length), materials: take(spec.materials.length), embedding,
-    mask: cut(taps),
+    mask: spec.decoder && taps.length === spec.decoder.side.length ? decode(taps, spec.decoder, main) : undefined,
   };
 }

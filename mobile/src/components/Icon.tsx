@@ -5,6 +5,8 @@ import type { StyleProp, ViewStyle } from "react-native";
 // Diepe imports: alleen de gebruikte iconen komen in de bundle.
 import { ArrowSquareOutIcon } from "phosphor-react-native/src/icons/ArrowSquareOut";
 import { NeedleIcon } from "phosphor-react-native/src/icons/Needle";
+import { CalendarCheckIcon } from "phosphor-react-native/src/icons/CalendarCheck";
+import { CloudRainIcon } from "phosphor-react-native/src/icons/CloudRain";
 import { ShuffleIcon } from "phosphor-react-native/src/icons/Shuffle";
 import { StackIcon } from "phosphor-react-native/src/icons/Stack";
 import { ArrowsClockwiseIcon } from "phosphor-react-native/src/icons/ArrowsClockwise";
@@ -116,6 +118,8 @@ const ICONS = {
   warning: WarningCircleIcon,
   warmth: ThermometerSimpleIcon,
   weather: CloudSunIcon,
+  rain: CloudRainIcon,
+  log: CalendarCheckIcon,
   compose: SquaresFourIcon,
   fullBody: FrameCornersIcon,
   background: SquareIcon,

@@ -8,17 +8,27 @@ import { ItemImage } from "@/components/ItemImage";
 import { OutfitCard } from "@/components/OutfitCard";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
+import { VerdictRow } from "@/components/VerdictRow";
+import { WeatherField } from "@/components/WeatherField";
 import { OUTFIT_SELECT, errorMessage, generateOutfits, shopSuggestions, type ShopSource } from "@/lib/api";
 import { ShopCard, ShopCardSkeleton } from "@/components/ShopCard";
-import { useItem } from "@/lib/data";
+import { localDay } from "@/lib/daily";
+import { useItem, useTaste } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { SEASONS, SEASON_LABELS, currentSeason, type Season } from "@/lib/taxonomy";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
-import type { ClothingItem, Outfit } from "@/lib/types";
+import { useWeather } from "@/lib/weather";
+import { outfitItems, type ClothingItem, type Outfit } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 import { OCCASION_ICONS, SEASON_ICONS } from "@/lib/icons";
 
 const OCCASIONS = ["Werk", "Casual", "Date", "Feest", "Sport", "Bruiloft"];
+
+/** "12 graden en regen" -> 12; zonder getal niets. */
+function degreesIn(text: string): number | undefined {
+  const m = text.match(/(-?\d{1,2})\s*(?:°|graden|c\b)/i);
+  return m ? Number(m[1]) : undefined;
+}
 
 export default function Generate() {
   const { anchor } = useLocalSearchParams<{ anchor?: string }>();
@@ -27,6 +37,8 @@ export default function Generate() {
   const [custom, setCustom] = useState("");
   const [season, setSeason] = useState<Season>(currentSeason());
   const [weather, setWeather] = useState("");
+  const forecast = useWeather();
+  const { data: taste, reload: reloadTaste } = useTaste();
   const [count, setCount] = useState(3);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +72,9 @@ export default function Generate() {
       const res = await generateOutfits({
         occasion: custom.trim() || occasion || undefined,
         season: SEASON_LABELS[season],
-        weather: weather.trim() || undefined,
+        weather: weather.trim() || forecast.weather?.text,
+        temperature: weather.trim() ? degreesIn(weather) : forecast.weather?.feels,
+        today: localDay(),
         count,
         anchor_item_id: anchor || undefined,
       });
@@ -120,15 +134,8 @@ export default function Generate() {
         ))}
       </ChipRow>
 
-      <SectionHeader title="Weer (optioneel)" />
-      <TextInput
-        style={styles.input}
-        value={weather}
-        onChangeText={setWeather}
-        placeholder="Bijv. 12 graden en regen"
-        placeholderTextColor={colors.muted}
-        accessibilityLabel="Weer"
-      />
+      <SectionHeader title="Weer" />
+      <WeatherField forecast={forecast} value={weather} onChange={setWeather} />
 
       <SectionHeader title="Aantal outfits" />
       <View style={styles.stepper}>
@@ -156,6 +163,7 @@ export default function Generate() {
             {results.map((o) => (
               <View key={o.id} style={{ gap: space.sm }}>
                 <OutfitCard outfit={o} />
+                <VerdictRow items={outfitItems(o)} taste={taste} onChange={reloadTaste} />
                 {o.reasoning && (
                   <View style={styles.reason}>
                     <Icon name="ai" size={13} color={colors.smart} weight="fill" />

@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AiBadge } from "@/components/AiBadge";
@@ -8,8 +9,10 @@ import { IconButton } from "@/components/IconButton";
 import { ItemImage } from "@/components/ItemImage";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ShopBadge } from "@/components/ShopBadge";
-import { formatPrice } from "@/lib/api";
-import { useOutfit } from "@/lib/data";
+import { VerdictRow } from "@/components/VerdictRow";
+import { errorMessage, formatPrice } from "@/lib/api";
+import { localDay, unwear, wear } from "@/lib/daily";
+import { useOutfit, useTaste } from "@/lib/data";
 import { deleteOutfit, setFavorite } from "@/lib/outfits";
 import { CATEGORY_SINGULAR } from "@/lib/taxonomy";
 import { colors, PAGE, radius, space, type } from "@/lib/theme";
@@ -19,12 +22,30 @@ import { Icon } from "@/components/Icon";
 export default function OutfitDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: outfit, loading, reload } = useOutfit(id);
+  const { data: taste, reload: reloadTaste } = useTaste();
+  const [noting, setNoting] = useState(false);
   const insets = useSafeAreaInsets();
 
   if (loading && !outfit) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.ink} />;
   if (!outfit) return <Text style={[type.body, { padding: space.xl }]}>Outfit niet gevonden.</Text>;
 
   const items = outfitItems(outfit);
+  // Een stuk uit de winkel kun je nog niet dragen.
+  const wearable = items.filter((i) => i.owned !== false);
+  const today = wearable.length > 0 && wearable.every((i) => i.last_worn === localDay());
+
+  async function noteWear() {
+    setNoting(true);
+    try {
+      const ids = wearable.map((i) => i.id);
+      await (today ? unwear(ids) : wear(ids, id));
+      await reload();
+    } catch (err) {
+      Alert.alert("Noteren mislukt", errorMessage(err));
+    } finally {
+      setNoting(false);
+    }
+  }
 
   function confirmDelete() {
     Alert.alert("Outfit verwijderen?", "Je kledingstukken blijven gewoon in je kast.", [
@@ -79,11 +100,25 @@ export default function OutfitDetail() {
 
         <FitCard items={items} outfitId={id} />
 
+        <View style={{ marginTop: space.xl }}>
+          <VerdictRow items={items} taste={taste} onChange={reloadTaste} />
+        </View>
+
+        {wearable.length === items.length && (
+          <Button
+            label={today ? "Vandaag aan, tik om te wissen" : "Dit draag ik vandaag"}
+            icon={today ? "check" : "log"}
+            variant={today ? "secondary" : "primary"}
+            onPress={noteWear}
+            loading={noting}
+            style={{ marginTop: space.xl }}
+          />
+        )}
         <Button
           label="Pas deze outfit"
           icon="tryon"
-          size="lg"
-          style={{ marginTop: space.xl }}
+          variant="secondary"
+          style={{ marginTop: space.md }}
           onPress={() => router.push({ pathname: "/tryon/[outfitId]", params: { outfitId: id } })}
         />
 

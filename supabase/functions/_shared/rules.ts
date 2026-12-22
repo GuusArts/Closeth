@@ -5,6 +5,8 @@ export type WardrobeItem = {
   id: string; name: string | null; category: string | null; subcategory: string | null;
   primary_color: string | null; colors: string[]; pattern: string | null; materials: string[];
   seasons: string[]; formality: string | null; warmth: number | null; style_tags: string[];
+  /** Laatste dag dat je het droeg (jjjj-mm-dd). */
+  last_worn?: string | null;
 };
 
 export type Suggestion = { name: string; items: WardrobeItem[]; occasion: string; reasoning: string };
@@ -27,6 +29,18 @@ const NEUTRALS = /zwart|wit|grijs|beige|ecru|creme|crème|navy|donkerblauw|denim
 
 const WARMTH_TARGET: Record<string, number> = { summer: 1.5, spring: 2.5, autumn: 3.5, winter: 4.5 };
 
+/** Hoe warm (1-5) moet kleding zijn bij deze temperatuur? */
+function warmthFor(t: number): number {
+  return Math.max(1, Math.min(5, 5 - (t - 2) / 6));
+}
+
+/** Gisteren nog aan: liever even iets anders. Schoenen en jassen draag je gewoon vaker achter elkaar. */
+function justWorn(i: WardrobeItem, today?: string): number {
+  if (!today || !i.last_worn || i.category === "shoes" || i.category === "outerwear") return 0;
+  const days = (Date.parse(today) - Date.parse(i.last_worn)) / 86_400_000;
+  return days < 0 || days >= 5 ? 0 : (5 - days) * 0.5;
+}
+
 function formalityIndex(f: string | null): number {
   const i = FORMALITY_ORDER.indexOf(f ?? "casual");
   return i === -1 ? 1 : i;
@@ -46,15 +60,25 @@ export function ruleBasedOutfits(
     occasion?: string; season?: string; weather?: string; count: number; anchorId?: string;
     /** Oordeel van het pasmodel over een combinatie, 0-100; undefined als het die niet kan beoordelen. */
     fit?: (items: WardrobeItem[]) => number | undefined;
+    /** Gevoelstemperatuur in graden; gaat voor op het seizoen. */
+    temperature?: number;
+    /** Wat je eerder van combinaties vond; undefined = mag nooit samen. */
+    taste?: (items: WardrobeItem[]) => number | undefined;
+    /** Vandaag (jjjj-mm-dd), om net gedragen stukken even over te slaan. */
+    today?: string;
   },
 ): Suggestion[] {
   const season = opts.season ? SEASON_FROM_LABEL[opts.season.toLowerCase()] : undefined;
   const targetFormality = formalityIndex(
     OCCASION_FORMALITY.find(([re]) => re.test(opts.occasion ?? ""))?.[1] ?? "casual",
   );
-  const targetWarmth = season ? WARMTH_TARGET[season] : 3;
-  const coldOrWet = /regen|koud|wind|sneeuw|nat/i.test(opts.weather ?? "") ||
-    season === "autumn" || season === "winter";
+  const targetWarmth = opts.temperature !== undefined
+    ? warmthFor(opts.temperature)
+    : season ? WARMTH_TARGET[season] : 3;
+  const wet = /regen|bui|sneeuw|onweer|\bnat\b/i.test(opts.weather ?? "");
+  const coldOrWet = wet || (opts.temperature !== undefined
+    ? opts.temperature < 15
+    : /koud|wind/i.test(opts.weather ?? "") || season === "autumn" || season === "winter");
 
   const fitsSeason = (i: WardrobeItem) => !season || i.seasons.length === 0 || i.seasons.includes(season);
   const pool = wardrobe.filter(fitsSeason);
@@ -62,7 +86,9 @@ export function ruleBasedOutfits(
 
   const itemScore = (i: WardrobeItem) =>
     -Math.abs(formalityIndex(i.formality) - targetFormality) * 2 -
-    Math.abs((i.warmth ?? 3) - targetWarmth) * 0.5;
+    Math.abs((i.warmth ?? 3) - targetWarmth) * (opts.temperature !== undefined ? 0.9 : 0.5) -
+    (wet && /sandalen|hakken/.test(i.subcategory ?? "") ? 2 : 0) -
+    justWorn(i, opts.today);
 
   const pairScore = (a: WardrobeItem, b: WardrobeItem) => {
     let s = 0;
@@ -75,7 +101,9 @@ export function ruleBasedOutfits(
   // Het pasmodel weegt zwaarder dan de kleurregels; zonder oordeel blijft alleen de regel over.
   const fitScore = (items: WardrobeItem[]) => ((opts.fit?.(items) ?? 50) - 50) / 8;
   const total = (items: WardrobeItem[]) => {
-    let s = fitScore(items);
+    const liked = opts.taste ? opts.taste(items) : 0;
+    if (liked === undefined) return -Infinity;
+    let s = fitScore(items) + liked;
     items.forEach((a, i) => {
       s += itemScore(a);
       for (const b of items.slice(i + 1)) s += pairScore(a, b) / items.length;
@@ -106,8 +134,9 @@ export function ruleBasedOutfits(
     const found = wanted ? from.sort((a, b) => itemScore(b) - itemScore(a)).slice(0, 6) : [];
     return found.length ? found : [undefined];
   };
+  const allowed = <T extends { score: number }>(list: T[]) => list.filter((c) => c.score > -Infinity);
   const shoes = choices("shoes", true), coats = choices("outerwear", coldOrWet);
-  const candidates = anchored.sort((x, y) => y.score - x.score).slice(0, 14).flatMap((base) =>
+  const candidates = allowed(allowed(anchored).sort((x, y) => y.score - x.score).slice(0, 14).flatMap((base) =>
     shoes.flatMap((shoe) =>
       coats.map((coat) => {
         const extra = [shoe, coat, anchorItem?.category === "accessory" ? anchorItem : undefined];
@@ -116,7 +145,7 @@ export function ruleBasedOutfits(
         return { base, items, score: total(items) + Math.random() };
       })
     )
-  );
+  ));
 
   // Steeds de beste nemen, maar liever met stukken die nog niet gebruikt zijn.
   const used = new Map<string, number>(), taken = new Set<(typeof bases)[number]>();
