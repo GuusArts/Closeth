@@ -1,5 +1,6 @@
 // Knipt het kledingstuk uit de foto: PNG met doorzichtige achtergrond, strak bijgesneden.
 import type { Pixels } from "./image.ts";
+import { iron } from "./iron.ts";
 import type { Mask } from "./net.ts";
 
 const MAX_SIDE = 960;
@@ -77,8 +78,47 @@ function mainParts(on: Uint8Array, n: number): Uint8Array {
   return out.map((v, i) => (v || holes.sizes[holes.label[i]] < biggest * 0.02 ? 1 : 0));
 }
 
-/** undefined als het masker niet te vertrouwen is; de app toont dan gewoon de foto. */
-export async function cutout(photo: Pixels, mask: Mask): Promise<CutoutResult | undefined> {
+/**
+ * Aan de rand zit in elke pixel nog wat achtergrond gemengd: dat geeft een licht of donker lijntje.
+ * Die pixels krijgen daarom de kleur van de stof ernaast.
+ */
+function cleanRim(raw: Uint8Array, w: number, h: number) {
+  const line = 1 + w * 4, done = new Uint8Array(w * h);
+  const at = (x: number, y: number) => y * line + 1 + x * 4;
+  const solid = (x: number, y: number) => x < 0 || y < 0 || x >= w || y >= h || raw[at(x, y) + 3] > 250;
+  let rim: number[] = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (raw[at(x, y) + 3] === 0) continue;
+      // De rand is nog twee pixels verder naar binnen vervuild.
+      if (solid(x, y) && solid(x + 2, y) && solid(x - 2, y) && solid(x, y + 2) && solid(x, y - 2)) done[y * w + x] = 1;
+      else rim.push(y * w + x);
+    }
+  }
+  for (let round = 0; round < 12 && rim.length; round++) {
+    const left: number[] = [], ready: number[] = [];
+    for (const i of rim) {
+      const x = i % w, y = (i - x) / w;
+      let r = 0, g = 0, b = 0, c = 0;
+      for (let q = Math.max(0, y - 1); q <= Math.min(h - 1, y + 1); q++) {
+        for (let p = Math.max(0, x - 1); p <= Math.min(w - 1, x + 1); p++) {
+          if (!done[q * w + p]) continue;
+          const o = at(p, q);
+          r += raw[o]; g += raw[o + 1]; b += raw[o + 2]; c++;
+        }
+      }
+      if (c === 0) { left.push(i); continue; }
+      const o = at(x, y);
+      raw[o] = r / c; raw[o + 1] = g / c; raw[o + 2] = b / c;
+      ready.push(i);
+    }
+    for (const i of ready) done[i] = 1;
+    rim = left;
+  }
+}
+
+/** pressed: ook strijken. undefined als het masker niet te vertrouwen is; de app toont dan gewoon de foto. */
+export async function cutout(photo: Pixels, mask: Mask, pressed = false): Promise<CutoutResult | undefined> {
   const n = mask.n, scale = n / Math.max(photo.width, photo.height);
   const w = photo.width * scale, h = photo.height * scale, left = (n - w) / 2, top = (n - h) / 2;
   const keep = mainParts(Uint8Array.from(mask.data, (v) => (v > 0 ? 1 : 0)), n);
@@ -119,6 +159,8 @@ export async function cutout(photo: Pixels, mask: Mask): Promise<CutoutResult | 
       if (a === 0) raw[o - 4] = raw[o - 3] = raw[o - 2] = 0;
     }
   }
+  cleanRim(raw, ow, oh);
+  if (pressed) iron(raw, ow, oh, 1);
   return {
     png: await png(raw, ow, oh),
     ratio: Math.round(ow / oh * 1000) / 1000,

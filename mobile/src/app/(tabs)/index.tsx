@@ -245,7 +245,7 @@ export default function RailScreen() {
               {!adding && <TextLink label={items.length === 1 ? "je enige stuk" : `alle ${items.length} stukken`} onPress={() => router.push("/wardrobe")} />}
               {!adding && unlabeled > 0 && <TextLink label={`${unlabeled} zonder label`} onPress={() => router.push("/wardrobe")} />}
             </View>
-            {cutting > 0 && <Text style={[type.eyebrow, styles.cutting]}>nog {cutting} aan het uitknippen…</Text>}
+            {cutting > 0 && <Text style={[type.eyebrow, styles.cutting]}>nog {cutting} aan het uitknippen en strijken…</Text>}
           </>
         )}
       </ScrollView>

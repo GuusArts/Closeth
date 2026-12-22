@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { ChipRow } from "@/components/ChipRow";
-import { ItemImage } from "@/components/ItemImage";
+import { Cutout } from "@/components/Cutout";
 import { OutfitCard } from "@/components/OutfitCard";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -95,7 +95,7 @@ export default function Generate() {
     <Screen edges={["bottom"]}>
       {anchor && anchorItem && (
         <View style={styles.anchor}>
-          <ItemImage path={anchorItem.image_path} color={anchorItem.primary_color} style={styles.anchorImg} />
+          <Cutout item={anchorItem} width={56} height={68} />
           <View style={{ flex: 1 }}>
             <Text style={type.label}>Outfits rond</Text>
             <Text style={type.bodyMedium}>{anchorItem.name}</Text>
@@ -252,7 +252,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
-  anchorImg: { width: 48, height: 64, borderRadius: radius.sm },
   input: {
     minHeight: 50,
     borderRadius: radius.input,

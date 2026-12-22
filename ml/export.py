@@ -91,12 +91,8 @@ if __name__ == "__main__":
     model = ClothingNet(pretrained=False)
     model.load_state_dict(torch.load(f"{a.run}/model.pt"))
     model.eval()
-    cut = None
-    if pathlib.Path(f"{a.run}/cutout.pt").exists():
-        from train_cutout import Cutout
-        cut = Cutout(); cut.load_state_dict(torch.load(f"{a.run}/cutout.pt")); cut.eval()
-    layers, decoder, q, f = build(model, cut)
-    spec = {"input": INPUT, "types": L.TYPES, "colors": L.COLORS, "patterns": L.PATTERNS, "materials": L.MATERIALS, "layers": layers, "decoder": decoder}
+    layers, _, q, f = build(model)  # uitknippen heeft een eigen netwerk: zie distill.py
+    spec = {"input": INPUT, "types": L.TYPES, "colors": L.COLORS, "patterns": L.PATTERNS, "materials": L.MATERIALS, "layers": layers}
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(
         "// Gegenereerd door ml/export.py. Niet met de hand aanpassen.\n"

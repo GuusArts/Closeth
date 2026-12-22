@@ -16,7 +16,9 @@ const f = (() => {
   return new Float32Array(b.buffer);
 })();
 
-export const FIT_VERSION = spec.version;
+const CUT_VERSION = 2;
+/** Pasmodel en uitsnede samen: verandert er een, dan bekijken we elke foto nog een keer. */
+export const FIT_VERSION = spec.version * 100 + CUT_VERSION;
 export const FIT_LENGTH = spec.parts.reduce((n, p) => n + p.proj, 0);
 const CATEGORIES = ["top", "bottom", "dress", "outerwear", "shoes", "accessory"];
 

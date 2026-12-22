@@ -9,7 +9,8 @@ import type { Mask } from "./net.ts";
 
 const BINS = 12, ROUNDS = 6;
 
-export function refine(photo: Pixels, mask: Mask): Mask {
+/** own, tint, pull: hoe zwaar het netwerk, de kleur en de buren meetellen. */
+export function refine(photo: Pixels, mask: Mask, own = 0.9, tint = 0.4, pull = 1): Mask {
   const m = mask.n, n = m * 2, scale = Math.max(photo.width, photo.height) / n;
   const left = (n - photo.width / scale) / 2, top = (n - photo.height / scale) / 2;
   const rgb = new Float32Array(n * n * 3), inside = new Uint8Array(n * n), z = new Float32Array(n * n);
@@ -61,7 +62,7 @@ export function refine(photo: Pixels, mask: Mask): Mask {
   for (let i = 0; i < n * n; i++) {
     if (!inside[i]) { base[i] = -8; continue; }
     const b = bin(i), c = Math.log((on[b] / nOn + 2e-4) / (off[b] / nOff + 2e-4));
-    base[i] = Math.max(-6, Math.min(6, z[i])) * 0.7 + Math.max(-3, Math.min(3, c)) * 0.8;
+    base[i] = Math.max(-6, Math.min(6, z[i])) * own + Math.max(-3, Math.min(3, c)) * tint;
   }
 
   // Buren die op elkaar lijken, trekken elkaar mee.
@@ -82,8 +83,8 @@ export function refine(photo: Pixels, mask: Mask): Mask {
     const next = new Float32Array(n * n);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const i = y * n + x;
-      next[i] = base[i] + (x > 0 ? right[i - 1] * t[i - 1] : 0) + (x < n - 1 ? right[i] * t[i + 1] : 0) +
-        (y > 0 ? down[i - n] * t[i - n] : 0) + (y < n - 1 ? down[i] * t[i + n] : 0);
+      next[i] = base[i] + pull * ((x > 0 ? right[i - 1] * t[i - 1] : 0) + (x < n - 1 ? right[i] * t[i + 1] : 0) +
+        (y > 0 ? down[i - n] * t[i - n] : 0) + (y < n - 1 ? down[i] * t[i + n] : 0));
     }
     q = next;
   }

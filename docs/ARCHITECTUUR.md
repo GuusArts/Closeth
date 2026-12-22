@@ -45,7 +45,7 @@ Ga je de app ooit aanbieden aan anderen, schakel dan over op `TRYON_PROVIDER=fal
 
 ## AI-providers en terugval
 
-Herkennen en uitknippen gebeurt in één blik: `classify-item` bewaart naast de kenmerken een
+Herkennen, uitknippen en strijken gebeurt in één verzoek: `classify-item` bewaart naast de kenmerken een
 PNG met doorzichtige achtergrond (`cutout_path`) en een korte getallenrij voor het pasmodel
 (`fit_vector`). `rate-outfit` vult dat aan voor oudere stukken en beoordeelt outfits.
 

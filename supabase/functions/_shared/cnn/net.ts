@@ -1,6 +1,6 @@
 // Kleine rekenkern voor de eigen kledingherkenner (MobileNetV3), zonder
 // afhankelijkheden. Voert de lagenlijst uit die ml/export.py wegschrijft.
-import { pointwiseFast } from "./kernel.ts";
+import { pointwiseFast, spatialFast } from "./kernel.ts";
 import { FLOATS, SPEC, WEIGHTS_INT8 } from "./weights.ts";
 
 type WeightRef = [offset: number, size: number, scale: number];
@@ -16,8 +16,6 @@ type Layer =
 
 interface Spec {
   input: number; types: string[]; colors: string[]; patterns: string[]; materials: string[]; layers: Layer[];
-  /** Uitknipdeel: bouwt uit de tussenresultaten een masker op. */
-  decoder: Decoder | null;
 }
 /** Beeld of tussenresultaat: kanalen achter elkaar, vierkant van n bij n. */
 export interface Tensor { data: Float32Array; c: number; n: number }
@@ -25,9 +23,16 @@ export interface Tensor { data: Float32Array; c: number; n: number }
 export const spec: Spec = JSON.parse(SPEC);
 
 function bytes(b64: string): Uint8Array {
-  const s = atob(b64);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  // Ingebouwd waar dat kan; anders zelf, in blokken van vier tekens (sneller dan atob bij megabytes).
+  const native = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
+  if (native) return native.call(Uint8Array, b64);
+  const text = new TextEncoder().encode(b64), code = new Uint8Array(128);
+  for (let i = 0; i < 64; i++) code["ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".charCodeAt(i)] = i;
+  const pad = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0, out = new Uint8Array(text.length / 4 * 3 - pad);
+  for (let i = 0, o = 0; i < text.length; i += 4) {
+    const v = code[text[i]] << 18 | code[text[i + 1]] << 12 | code[text[i + 2]] << 6 | code[text[i + 3]];
+    out[o++] = v >> 16; out[o++] = v >> 8; out[o++] = v;
+  }
   return out;
 }
 
@@ -60,8 +65,8 @@ function activate(x: Float32Array, act: string) {
   }
 }
 
-function dense(x: Float32Array, d: Dense): Float32Array {
-  const { w, b } = main(d);
+function dense(x: Float32Array, d: Dense, from: Bank): Float32Array {
+  const { w, b } = from(d);
   const y = new Float32Array(d.out);
   for (let o = 0, k = 0; o < d.out; o++) {
     let s = b[o];
@@ -102,7 +107,9 @@ function pointwise(x: Tensor, l: Conv, from: Bank): Tensor {
 function spatial(x: Tensor, l: Conv, source: Bank): Tensor {
   const { w, b } = source(l);
   const { k, s } = l, pad = k >> 1, n = x.n, m = Math.floor((n + 2 * pad - k) / s) + 1;
-  const out = new Float32Array(l.out * m * m), X = x.data;
+  const X = x.data, fast = slow || s > 2 ? undefined : spatialFast(X, w, b, l.in, l.out, n, k, s, m, l.dw);
+  if (fast) return { data: fast, c: l.out, n: m };
+  const out = new Float32Array(l.out * m * m);
   for (let o = 0; o < l.out; o++) {
     const y = out.subarray(o * m * m, (o + 1) * m * m).fill(b[o]);
     const from = l.dw ? o : 0, to = l.dw ? o + 1 : l.in;
@@ -142,7 +149,7 @@ function means(x: Tensor): Float32Array {
   return out;
 }
 
-export interface Scores { types: number[]; colors: number[]; patterns: number[]; materials: number[]; embedding: number[]; mask?: Mask }
+export interface Scores { types: number[]; colors: number[]; patterns: number[]; materials: number[]; embedding: number[] }
 /** Per punt hoe zeker het bij het kledingstuk hoort (voor sigmoid), vierkant van n bij n. */
 export interface Mask { data: Float32Array; n: number }
 
@@ -170,26 +177,16 @@ function decode(taps: Tensor[], d: Decoder, from: Bank): Mask {
   return { data: last.data, n: last.n };
 }
 
-export interface UNet extends Decoder { first: Conv; down: Conv[][] }
-
-/** Een los klein netwerk dat van een beeld een beeld maakt. */
-export function runUNet(net: UNet, from: Bank, x: Tensor): Mask {
-  const taps = [conv(x, net.first, from)];
-  for (const layers of net.down) taps.push(layers.reduce((y, l) => conv(y, l, from), taps[taps.length - 1]));
-  return decode(taps, net, from);
-}
-
-/** input: genormaliseerd RGB-beeld (3 x n x n). Geeft ruwe scores per onderdeel. */
-export function run(input: Float32Array): Scores {
-  let x: Tensor = { data: input, c: 3, n: spec.input };
+/** Loopt de lagen van een MobileNet af. */
+function walk(layers: Layer[], from: Bank, x: Tensor) {
   let saved: Tensor | undefined;
   let v: Float32Array = new Float32Array();
   let embedding: number[] = [];
   const taps: Tensor[] = [];
-  for (const l of spec.layers) {
+  for (const l of layers) {
     switch (l.op) {
       case "conv":
-        x = conv(x, l, main);
+        x = conv(x, l, from);
         break;
       case "push":
         saved = l.res ? x : undefined;
@@ -198,7 +195,7 @@ export function run(input: Float32Array): Scores {
         if (l.res && saved) for (let i = 0; i < x.data.length; i++) x.data[i] += saved.data[i];
         break;
       case "se": {
-        const g = dense(dense(means(x), l.a), l.b), size = x.n * x.n;
+        const g = dense(dense(means(x), l.a, from), l.b, from), size = x.n * x.n;
         for (let c = 0; c < x.c; c++) {
           const f = Math.min(1, Math.max(0, g[c] / 6 + 0.5));
           for (let i = c * size, e = i + size; i < e; i++) x.data[i] *= f;
@@ -213,14 +210,24 @@ export function run(input: Float32Array): Scores {
         break;
       case "fc":
         if (l.out < 512) embedding = Array.from(v); // de vingerafdruk is de invoer van de laatste laag
-        v = dense(v, l);
+        v = dense(v, l, from);
     }
   }
+  return { v, embedding, taps };
+}
+
+/** Een MobileNet dat alleen een masker maakt. */
+export function runMask(net: { input: number; layers: Layer[]; decoder: Decoder }, from: Bank, input: Float32Array): Mask {
+  return decode(walk(net.layers, from, { data: input, c: 3, n: net.input }).taps, net.decoder, from);
+}
+
+/** input: genormaliseerd RGB-beeld (3 x n x n). Geeft ruwe scores per onderdeel. */
+export function run(input: Float32Array): Scores {
+  const { v, embedding } = walk(spec.layers, main, { data: input, c: 3, n: spec.input });
   const all = Array.from(v);
   const take = (n: number) => all.splice(0, n);
   return {
     types: take(spec.types.length), colors: take(spec.colors.length),
     patterns: take(spec.patterns.length), materials: take(spec.materials.length), embedding,
-    mask: spec.decoder && taps.length === spec.decoder.side.length ? decode(taps, spec.decoder, main) : undefined,
   };
 }

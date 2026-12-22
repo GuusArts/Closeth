@@ -55,4 +55,44 @@
         (local.set $o (i32.add (local.get $o) (i32.const 1)))
         (br $eachout)))
       (local.set $from (i32.add (local.get $from) (local.get $n)))
-      (br $strip)))))
+      (br $strip))))
+
+  ;; k x k-convolutie van een kanaal naar een kanaal, opgeteld bij wat er al in y staat.
+  ;; x: beeld met nullen eromheen, 'wide' punten per regel. y: rows regels van 'cols' punten (viervoud).
+  (func (export "spatial") (param $x i32) (param $w i32) (param $y i32) (param $wide i32) (param $k i32)
+        (param $s i32) (param $rows i32) (param $cols i32)
+    (local $r i32) (local $c i32) (local $i i32) (local $j i32) (local $p i32) (local $q i32) (local $pw i32) (local $sum v128)
+    (local $line i32) (local $jump i32)
+    (local.set $line (i32.shl (local.get $wide) (i32.const 2)))
+    (local.set $jump (i32.mul (local.get $line) (local.get $s)))
+    (loop $row
+      (local.set $c (i32.const 0))
+      (local.set $p (local.get $x))
+      (loop $col
+        (local.set $sum (v128.load (local.get $y)))
+        (local.set $pw (local.get $w))
+        (local.set $q (local.get $p))
+        (local.set $i (i32.const 0))
+        (loop $ky
+          (local.set $j (i32.const 0))
+          (if (i32.eq (local.get $s) (i32.const 1))
+            (then (loop $kx
+              (local.set $sum (f32x4.add (local.get $sum) (f32x4.mul (v128.load32_splat (local.get $pw))
+                (v128.load (i32.add (local.get $q) (i32.shl (local.get $j) (i32.const 2)))))))
+              (local.set $pw (i32.add (local.get $pw) (i32.const 4)))
+              (br_if $kx (i32.lt_u (local.tee $j (i32.add (local.get $j) (i32.const 1))) (local.get $k)))))
+            (else (loop $kx2
+              (local.set $sum (f32x4.add (local.get $sum) (f32x4.mul (v128.load32_splat (local.get $pw))
+                (i8x16.shuffle 0 1 2 3 8 9 10 11 16 17 18 19 24 25 26 27
+                  (v128.load (i32.add (local.get $q) (i32.shl (local.get $j) (i32.const 2))))
+                  (v128.load offset=16 (i32.add (local.get $q) (i32.shl (local.get $j) (i32.const 2))))))))
+              (local.set $pw (i32.add (local.get $pw) (i32.const 4)))
+              (br_if $kx2 (i32.lt_u (local.tee $j (i32.add (local.get $j) (i32.const 1))) (local.get $k))))))
+          (local.set $q (i32.add (local.get $q) (local.get $line)))
+          (br_if $ky (i32.lt_u (local.tee $i (i32.add (local.get $i) (i32.const 1))) (local.get $k))))
+        (v128.store (local.get $y) (local.get $sum))
+        (local.set $y (i32.add (local.get $y) (i32.const 16)))
+        (local.set $p (i32.add (local.get $p) (i32.shl (local.get $s) (i32.const 4))))
+        (br_if $col (i32.lt_u (local.tee $c (i32.add (local.get $c) (i32.const 4))) (local.get $cols))))
+      (local.set $x (i32.add (local.get $x) (local.get $jump)))
+      (br_if $row (i32.lt_u (local.tee $r (i32.add (local.get $r) (i32.const 1))) (local.get $rows))))))

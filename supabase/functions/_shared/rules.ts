@@ -88,6 +88,7 @@ export function ruleBasedOutfits(
     -Math.abs(formalityIndex(i.formality) - targetFormality) * 2 -
     Math.abs((i.warmth ?? 3) - targetWarmth) * (opts.temperature !== undefined ? 0.9 : 0.5) -
     (wet && /sandalen|hakken/.test(i.subcategory ?? "") ? 2 : 0) -
+    (opts.temperature !== undefined && opts.temperature < 12 && /korte broek|shorts?\b/i.test(i.subcategory ?? "") ? 4 : 0) -
     justWorn(i, opts.today);
 
   const pairScore = (a: WardrobeItem, b: WardrobeItem) => {

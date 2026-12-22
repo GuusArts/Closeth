@@ -69,7 +69,7 @@ export default function AddItem() {
       if (error) throw error;
       const item = row as ClothingItem;
 
-      setStep({ kind: "working", uris, label: "Uitknippen en label maken…" });
+      setStep({ kind: "working", uris, label: "Uitknippen, strijken en label maken…" });
       try {
         const res = await classifyItem(item.id, { onProgress: progress(uris) });
         if (res.ok && res.item) {

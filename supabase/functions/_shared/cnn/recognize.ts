@@ -5,7 +5,8 @@
 // het type en het materiaal, en zijn dus een startpunt dat je zelf bijstelt.
 import type { CATEGORIES, Classification } from "../taxonomy.ts";
 import { decode, type Pixels, toInput } from "./image.ts";
-import { run, type Scores, spec, type Mask } from "./net.ts";
+import { type Mask, run, type Scores, spec } from "./net.ts";
+import { outline } from "./scissors.ts";
 
 type Category = (typeof CATEGORIES)[number];
 interface TypeInfo {
@@ -174,7 +175,7 @@ export function interpret(s: Scores & { chroma?: number }): Recognition {
 }
 
 /** Alles wat het netwerk op een JPEG-foto ziet, plus de foto zelf (om uit te knippen). */
-export function look(jpeg: Uint8Array): Scores & { photo: Pixels; chroma: number } {
-  const photo = decode(jpeg), seen = run(toInput(photo));
-  return { ...seen, photo, chroma: seen.mask ? chroma(photo, seen.mask) : 0 };
+export function look(jpeg: Uint8Array): Scores & { photo: Pixels; mask: Mask; chroma: number } {
+  const photo = decode(jpeg), seen = run(toInput(photo, spec.input)), mask = outline(photo);
+  return { ...seen, photo, mask, chroma: chroma(photo, mask) };
 }

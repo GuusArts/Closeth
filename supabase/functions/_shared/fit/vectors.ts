@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "../deps.ts";
 import { cutout } from "../cnn/cutout.ts";
 import { refine } from "../cnn/refine.ts";
-import { look } from "../cnn/recognize.ts";
+import { interpret, look } from "../cnn/recognize.ts";
 import { FIT_VERSION, type FitItem, fitVector } from "./score.ts";
 
 /** Een foto kost ongeveer een halve seconde rekentijd. Een tegelijk: de grens is twee seconden, en die tijd kan optellen over verzoeken. */
@@ -13,8 +13,10 @@ export interface Photo { path: string; cutout_path?: string | null; cutout_ratio
 export interface Seen { fit_vector: number[]; fit_version: number; cutout_path: string | null; cutout_ratio: number | null }
 
 /** Knipt het kledingstuk uit een foto en bewaart de uitsnede naast het origineel. */
-export async function cutPhoto(supabase: SupabaseClient, path: string, seen: ReturnType<typeof look>): Promise<Omit<Photo, "path">> {
-  const cut = seen.mask && await cutout(seen.photo, refine(seen.photo, seen.mask));
+export async function cutPhoto(supabase: SupabaseClient, path: string, seen: ReturnType<typeof look>, category?: string | null): Promise<Omit<Photo, "path">> {
+  // Alleen stof strijken: bij schoenen en tassen hoort de schaduw bij de vorm.
+  const kind = category ?? interpret(seen).category;
+  const cut = await cutout(seen.photo, refine(seen.photo, seen.mask), kind !== "shoes" && kind !== "accessory");
   const none = { cutout_path: null, cutout_ratio: null, quality: 0 };
   if (!cut) return none;
   const [folder, ...rest] = path.split("/");
@@ -41,7 +43,7 @@ export async function ensureVectors(
     if (data?.type === "image/jpeg") {
       try {
         const looked = look(new Uint8Array(await data.arrayBuffer()));
-        const { quality: _, ...cut } = await cutPhoto(supabase, item.image_path!, looked);
+        const { quality: _, ...cut } = await cutPhoto(supabase, item.image_path!, looked, item.category);
         seen = { ...cut, fit_vector: fitVector(looked), fit_version: FIT_VERSION } as Seen;
       } catch (err) {
         console.error("foto niet te lezen", item.id, err instanceof Error ? err.message : err);

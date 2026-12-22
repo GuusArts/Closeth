@@ -84,22 +84,39 @@ venv/bin/python evaluate.py run data && venv/bin/python export.py run
 - **Geplakte achtergronden:** losse kledingstukken komen tijdens het trainen op steeds andere achtergronden, zodat het netwerk naar het kledingstuk kijkt en niet naar de studio.
 - **Grove labels:** "Shoes" of "Pants" telt als een groep; elke keuze binnen de groep is goed.
 - **Eerlijke test:** de telefoonfoto's zijn gesplitst per inzender, dus het netwerk heeft nooit iets van de testpersonen gezien.
-- **Klein genoeg voor de server:** gewichten zijn afgerond naar 8 bits (4,8 MB) en `cnn/net.ts` rekent alles uit zonder externe bibliotheek, in ongeveer 0,4 seconde.
+- **Klein genoeg voor de server:** gewichten zijn afgerond naar 8 bits en `cnn/net.ts` rekent alles uit zonder externe bibliotheek. Het zware rekenwerk zit in een kleine WebAssembly-kern (`ml/wasm`), die twee tot vijf keer zo snel is als gewone code.
 
 # 2. Uitknippen
 
-Een klein extra deel (`train_cutout.py`) dat meekijkt met de herkenner en per beeldpunt zegt
-of het bij het kledingstuk hoort. Het kost ongeveer 0,1 seconde extra.
+Een apart netwerk (`distill.py`) zegt per beeldpunt of het bij het kledingstuk hoort. Het kijkt op
+320 punten breed, scherper dan de herkenner (192).
 
-1. Eerst leert het op losse stukken die op andere ondergronden zijn geplakt.
-2. Dan komen er echte telefoonfoto's bij. Niemand heeft die omlijnd, dus `real_masks.py`
-   maakt maskers door de eigen schatting met GrabCut aan te scherpen; alleen foto's waarop
-   die twee het eens zijn, doen mee.
-3. Stap 2 wordt herhaald met het betere model.
+Het leert van een veel groter model, BiRefNet lite (MIT-licentie). Dat knipt bijna foutloos, maar
+heeft per foto zo'n 9 seconden en gigabytes geheugen nodig: te zwaar voor de gratis server.
+Daarom omlijnt het grote model eenmalig een stapel telefoonfoto's (`teacher_masks.py`), en
+leert ons kleine model die omlijning na te doen. Je foto's gaan dus nog steeds nergens anders heen.
 
-Overlap op geplakte testbeelden: 97,3% gemiddeld, slechtste tiende 95,0%. Dat cijfer zegt weinig over echte foto's; daarvoor is
-met het oog gekeken. Een rustige ondergrond gaat goed, een druk gebloemd dekbed niet altijd.
-In de app kun je dan "gebruik de hele foto" kiezen.
+@@CIJFERS@@
+
+Daarna, in de app:
+
+- **Nawerken** (`refine.ts`): de rand volgt de kleuren van de foto zelf, op dubbele scherpte.
+- **Schone rand** (`cleanRim` in `cutout.ts`): in randpixels zit nog wat achtergrond gemengd; die krijgen de kleur van de stof ernaast.
+
+`train_cutout.py` en `real_masks.py` maken de eerste, grovere versie waar `distill.py` mee begint.
+
+## Strijken
+
+`iron.ts` haalt kreukels uit de uitsnede. Dat is rekenwerk, geen getraind model:
+
+- Een kreukel maakt stof geleidelijk lichter of donkerder, zonder de kleur te veranderen. Een opdruk, streep of naad is een harde stap of een andere kleur.
+- Alleen de zachte verschillen worden opgeteld tot een schaduwkaart, en die delen we eruit.
+- Ribstof en breisels wisselen ook zacht, maar regelmatig. Herhaalt de structuur zich overal, dan blijft die staan.
+- Een tiende van de vorm blijft staan, anders lijkt het van karton. Schoenen en accessoires worden niet gestreken.
+
+Een getraind strijkmodel is ook geprobeerd; dat voegde niets toe. Wat niet lukt: scherpe, diepe vouwen met een
+harde schaduwrand blijven deels zichtbaar, en een kledingstuk dat scheef ligt wordt niet rechtgetrokken.
+De gewone foto blijft altijd bewaard en is in de app met een tik te zien.
 
 # 3. Passen
 
@@ -141,10 +158,15 @@ venv/bin/python train_cutout.py data run2 && venv/bin/python real_masks.py data 
 ```
 
 ```bash
+venv/bin/python teacher_masks.py birefnet_lite.onnx ../clothing-dataset maskers && venv/bin/python distill.py maskers data run2
+```
+
+```bash
 venv/bin/python export.py run2 && venv/bin/python export_outfits.py run2 data 3
 ```
 
 Hoog het laatste getal (de versie) elke keer op: de app bekijkt je kleding dan vanzelf opnieuw.
+Verandert alleen het uitknippen of strijken, hoog dan `CUT_VERSION` in `_shared/fit/score.ts` op.
 
 ## Meerdere foto's per kledingstuk
 

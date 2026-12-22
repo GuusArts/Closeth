@@ -4,7 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { FitCard } from "@/components/FitCard";
-import { ItemImage } from "@/components/ItemImage";
+import { Cutout } from "@/components/Cutout";
 import { OutfitCollage } from "@/components/OutfitCollage";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -127,7 +127,9 @@ export default function NewOutfit() {
                     onPress={() => toggle(item)}
                     style={[styles.pickCard, on && styles.pickCardOn]}
                   >
-                    <ItemImage path={item.image_path} style={styles.pickImage} />
+                    <View style={styles.pickImage}>
+                      <Cutout item={item} width={87} height={120} />
+                    </View>
                     {on && (
                       <View style={styles.check}>
                         <Icon name="check" size={14} color={colors.onInk} weight="bold" />
@@ -174,7 +176,7 @@ const styles = StyleSheet.create({
   },
   pickCard: { width: 108, gap: 6, borderRadius: radius.card + 3, padding: 3, borderWidth: 1.5, borderColor: "transparent" },
   pickCardOn: { borderColor: colors.primary },
-  pickImage: { width: 99, height: 132, borderRadius: radius.card - 2, backgroundColor: colors.surfaceAlt },
+  pickImage: { width: 99, height: 132, borderRadius: radius.card - 2, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" },
   pickLabel: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink, paddingHorizontal: 2 },
   check: {
     position: "absolute",

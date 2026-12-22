@@ -6,7 +6,7 @@ import { AiBadge } from "@/components/AiBadge";
 import { Button } from "@/components/Button";
 import { FitCard } from "@/components/FitCard";
 import { IconButton } from "@/components/IconButton";
-import { ItemImage } from "@/components/ItemImage";
+import { Cutout } from "@/components/Cutout";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ShopBadge } from "@/components/ShopBadge";
 import { VerdictRow } from "@/components/VerdictRow";
@@ -136,7 +136,9 @@ export default function OutfitDetail() {
               }
               style={[styles.itemRow, i < items.length - 1 && styles.itemDivider]}
             >
-              <ItemImage path={item.image_path} color={item.primary_color} style={styles.thumb} />
+              <View style={styles.thumb}>
+                <Cutout item={item} width={48} height={60} />
+              </View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={type.bodyMedium} numberOfLines={1}>
                   {item.name ?? "Kledingstuk"}
@@ -189,6 +191,6 @@ const styles = StyleSheet.create({
   },
   itemRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
   itemDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  thumb: { width: 48, height: 64, borderRadius: radius.sm },
+  thumb: { width: 56, height: 68, borderRadius: radius.sm, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" },
   shopMeta: { flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" },
 });

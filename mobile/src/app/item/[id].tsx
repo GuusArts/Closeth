@@ -1,6 +1,7 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Cutout } from "@/components/Cutout";
 import { dayLabel } from "@/lib/daily";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
@@ -21,13 +22,15 @@ import {
   PATTERN_LABELS,
   SEASON_LABELS,
 } from "@/lib/taxonomy";
-import { colors, fonts, radius, space, type } from "@/lib/theme";
+import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
 
 export default function ItemDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const userId = useUserId();
   const { data: item, loading, reload } = useItem(id);
   const [editing, setEditing] = useState(false);
+  const [original, setOriginal] = useState(false);
+  const stage = useWindowDimensions().width - PAGE * 2;
   const [fields, setFields] = useState<ItemFields | null>(null);
   const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo">(null);
 
@@ -121,7 +124,18 @@ export default function ItemDetail() {
           ),
         }}
       />
-      <ItemImage path={item.image_path} color={item.primary_color} style={styles.image} accessibilityLabel={item.name ?? "Kledingstuk"} />
+      {item.cutout_path && !original ? (
+        <View style={[styles.image, styles.stage]} accessible accessibilityRole="image" accessibilityLabel={item.name ?? "Kledingstuk"}>
+          <Cutout item={item} width={stage - 48} height={(stage * 4) / 3 - 48} />
+        </View>
+      ) : (
+        <ItemImage path={item.image_path} color={item.primary_color} style={styles.image} accessibilityLabel={item.name ?? "Kledingstuk"} />
+      )}
+      {item.cutout_path && (
+        <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setOriginal(!original)} style={styles.flip}>
+          <Text style={styles.flipText}>{original ? "toon uitgeknipt en gestreken" : "toon de gewone foto"}</Text>
+        </Pressable>
+      )}
       <View style={{ marginTop: space.md, gap: space.sm }}>
         <PhotoStrip
           item={item}
@@ -136,7 +150,7 @@ export default function ItemDetail() {
             reload();
           }}
         />
-        {busy === "photo" && <Text style={type.small}>Foto uitknippen en vergelijken…</Text>}
+        {busy === "photo" && <Text style={type.small}>Foto uitknippen, strijken en vergelijken…</Text>}
       </View>
 
       {editing && fields ? (
@@ -224,6 +238,9 @@ function TagBlock({ title, values }: { title: string; values: string[] }) {
 
 const styles = StyleSheet.create({
   image: { width: "100%", aspectRatio: 3 / 4, borderRadius: radius.hero, marginTop: space.sm },
+  stage: { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" },
+  flip: { alignSelf: "center", marginTop: space.md },
+  flipText: { ...type.eyebrow, color: colors.ink, textDecorationLine: "underline" },
   titleBlock: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", marginTop: space.xl, marginBottom: space.sm },
   card: {
     backgroundColor: colors.surface,
