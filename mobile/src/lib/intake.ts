@@ -82,7 +82,7 @@ async function work(id: string) {
       patch(id, { item, sent: job.sent + fresh.length });
 
       const res = await classifyItem(item.id);
-      patch(id, res.ok && res.item ? { item: res.item, uncertain: res.uncertain ?? [] } : { error: "Geen kleding herkend" });
+      patch(id, res.ok && res.item ? { item: res.item, uncertain: res.uncertain ?? [], error: undefined } : { error: "Geen kleding herkend" });
       job = find(id);
     } while (job && job.sent < Math.min(job.photos.length, MAX_PHOTOS));
     if (!job) return;
