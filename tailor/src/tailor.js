@@ -3,8 +3,9 @@ import { hood, hoodArea, without } from "./hood.js";
 import { load, prepare, run } from "./net.js";
 import { top, trousers, skirt, STOF } from "./pattern.js";
 import { puff } from "./puff.js";
+import { kindOf } from "./stof.js";
 import { shoes } from "./shoe.js";
-import { backside, bleed, inside, unshade } from "./fabric.js";
+import { backside, bleed, calm, inside, unshade } from "./fabric.js";
 
 let net = null;
 export const useNet = (W) => {
@@ -21,21 +22,19 @@ function family(m) {
 }
 /** Maten en stof, zoals een kleermaker die inschat. Breedtes plat gemeten, in cm. */
 function recipe(m, f) {
-  const o = { pattern: m.pattern || undefined, look: {} };
+  const o = { pattern: m.pattern || undefined, look: { kind: kindOf(m) } };
   const denim = has(m, /jeans|denim|spijker/) || made(m, /denim/),
-    wool = made(m, /wol|wool|tweed|kasjmier|cashmere/),
-    leather = made(m, /leer|leather|suède|suede/),
-    silk = made(m, /zijde|silk|satijn|satin|viscose/);
+    leather = made(m, /leer|leather|suède|suede/);
   if (f === "t") {
     if (has(m, /blazer|colbert/))
-      (Object.assign(o, { chest: 51, collar: { reach: 3 }, vee: 0.95, stof: STOF.stevig, sleeve: 15 }), (o.look.thick = 0.55));
+      (Object.assign(o, { chest: 51, collar: { reach: 3 }, vee: 0.95, stof: STOF.colbert, sleeve: 15 }), (o.look.thick = 0.55));
     else if (has(m, /winterjas|parka|donsjas|puffer/))
       (Object.assign(o, { chest: 58, stof: STOF.dik, sleeve: 17.5 }), (o.look.thick = 1.1));
-    else if (m.category === "outerwear") (Object.assign(o, { chest: 55, stof: STOF.stevig, sleeve: 16 }), (o.look.thick = 0.7));
+    else if (m.category === "outerwear") (Object.assign(o, { chest: 55, stof: STOF.colbert, sleeve: 16 }), (o.look.thick = 0.7));
     else if (has(m, /overhemd|blouse|shirt met knoop/) || (has(m, /hemd/) && !has(m, /onderhemd/)))
       Object.assign(o, { chest: 53, collar: { reach: 2 }, vee: 0.7, stof: STOF.dun });
     else if (has(m, /polo/)) Object.assign(o, { chest: 51, collar: { reach: 2, up: 2.6, down: 3.8 }, vee: 0.7 });
-    else if (has(m, /trui|vest|hoodie|sweater/)) (Object.assign(o, { chest: 53 }), (o.look.weave = "brei"), (o.look.thick = 0.6));
+    else if (has(m, /trui|vest|hoodie|sweater/)) (Object.assign(o, { chest: 53 }), (o.look.thick = 0.6));
     else if (m.category === "dress") Object.assign(o, { chest: 45, stof: STOF.dun });
     else if (has(m, /\btop\b/)) Object.assign(o, { chest: 45, stof: STOF.dun });
     else o.chest = 51;
@@ -43,12 +42,7 @@ function recipe(m, f) {
     o.long = !has(m, /kort|short|bermuda|capri|driekwart|7\/8|cropped/);
     if (has(m, /legging|sport/)) Object.assign(o, { stof: STOF.tricot, waist: 38 });
     else o.stof = denim ? STOF.denim : STOF.stevig;
-    if (denim) o.look.weave = "keper";
   } else if (f === "s") Object.assign(o, { waist: 38, stof: denim || leather ? STOF.stevig : STOF.dun });
-  if (denim) o.look.weave = "keper";
-  if (wool) o.look.sheen = 0.6;
-  if (leather) Object.assign(o.look, { rough: 0.45, sheen: 0, relief: 0.1 });
-  if (silk) Object.assign(o.look, { rough: 0.5, sheen: 0.8, relief: 0.12 });
   return o;
 }
 const N = {
@@ -164,7 +158,14 @@ export function tailor(im, m = {}, over = {}, q = net || m.L ? points(im, m) : {
       area = q.f === "t" ? hoodArea(im, q.L, has(m, /hoodie|capuchon|parka|anorak/)) : null,
       iou = cover(c, area ? without(im, area) : im);
     if (iou > 0.72) {
-      const maps = { front, back: backside(front, c, o.pattern), inside: inside(front) };
+      let back = backside(front, c, o.pattern);
+      if (back.type === "solid" && !front.calm) {
+        // bij spijkerstof horen lichte dijen en knieën erbij
+        calm(front, c.box, o.look.kind === "denim" ? 0.45 : 0.85);
+        front.calm = true;
+        back = backside(front, c, "solid");
+      }
+      const maps = { front, back, inside: inside(front) };
       return {
         cloth: c,
         chest: o.chest ?? 51,
@@ -206,7 +207,7 @@ export function tailor(im, m = {}, over = {}, q = net || m.L ? points(im, m) : {
     points: q,
     front,
     f: null,
-    look: hat && !has(m, /pet|cap/) ? { weave: "brei", relief: 0.5, rough: 0.9 } : {},
+    look: { kind: hat && !has(m, /pet|cap/) ? "brei" : kindOf(m) },
     maps: {
       front,
       back: p.sides

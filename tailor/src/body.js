@@ -34,9 +34,9 @@ export function pose(deg = 24, fit = {}) {
     kL = fit.leg ?? (() => 1),
     kT = fit.torso ?? (() => 1);
   const a = (deg * Math.PI) / 180,
-    b = (Math.max(6, deg * 0.72) * Math.PI) / 180,
+    b = (Math.max(6, deg * 0.8) * Math.PI) / 180,
     u = [Math.sin(a), -Math.cos(a), 0],
-    l = [Math.sin(b) * Math.cos(0.22), -Math.cos(b) * Math.cos(0.22), Math.sin(0.22)],
+    l = [Math.sin(b) * Math.cos(0.19), -Math.cos(b) * Math.cos(0.19), Math.sin(0.19)],
     el = SHOULDER.map((v, i) => v + u[i] * UPPER);
   const point = (s, t) => {
     const p = t < UPPER ? SHOULDER.map((v, i) => v + u[i] * t) : el.map((v, i) => v + l[i] * (t - UPPER));
@@ -50,9 +50,11 @@ export function pose(deg = 24, fit = {}) {
     return [(d[0] / n) * s, d[1] / n, d[2] / n];
   };
   const limbs = (s) => [
-    [point(s, 0), point(s, 10), 5.2, Math.min(4.6, kA(10))],
-    [point(s, 10), point(s, UPPER), Math.min(4.6, kA(10)), Math.min(3.8, kA(UPPER))],
-    [point(s, UPPER), point(s, UPPER + LOWER), Math.min(3.8, kA(UPPER)), Math.min(2.6, kA(UPPER + LOWER))],
+    // schouder en bovenarm vullen een ruime mouw, anders valt de stof daar in een deuk
+    [point(s, 0), point(s, 10), Math.max(5.2, Math.min(6.4, kA(10) * 0.95)), Math.max(Math.min(4.6, kA(10)), Math.min(5.8, kA(10) * 0.86))],
+    [point(s, 10), point(s, UPPER), Math.max(Math.min(4.6, kA(10)), Math.min(5.8, kA(10) * 0.86)), Math.min(4, kA(UPPER))],
+    // de hand telt mee, anders glijdt een boord van de pols
+    [point(s, UPPER), point(s, UPPER + LOWER + 12), Math.min(4, kA(UPPER)), Math.min(2.5, kA(UPPER + LOWER))],
     [[8.8 * s, 86, -0.9], [9 * s, 47, 0.2], Math.min(9.3, kL(78)), Math.min(5.8, kL(47))],
     [[9 * s, 47, 0.2], [9.4 * s, 9, -1.6], Math.min(5.8, kL(47)), Math.min(3.9, kL(12))],
   ];
@@ -76,6 +78,23 @@ export function pose(deg = 24, fit = {}) {
       ...(fit.hull ? [null, null] : limbs(-1).slice(3)),
     ],
   };
+}
+
+/** Waar hangt de arm? Per centimeter hoogte: midden, diepte en dikte. De stof van de romp hoort daar aan de binnenkant van te blijven. */
+export function armAt(body, slack = 1.3) {
+  const T = new Float32Array(170 * 3).fill(-1);
+  for (let t = 8; t <= UPPER + LOWER + 12; t += 0.25) {
+    const [x, y, z] = body.point(1, t),
+      k = Math.round(y) * 3,
+      P = body.parts[t < 10 ? 0 : t < UPPER ? 1 : 2],
+      [a, b] = t < 10 ? [0, 10] : t < UPPER ? [10, UPPER] : [UPPER, UPPER + LOWER + 12],
+      q = (t - a) / (b - a);
+    if (k < 0 || k >= T.length) continue;
+    T[k] = x;
+    T[k + 1] = z;
+    T[k + 2] = P[2] + (P[3] - P[2]) * q + slack;
+  }
+  return T;
 }
 
 function cone(p, a, b, ra, rb) {
@@ -109,7 +128,7 @@ export function torsoAt(y, hull) {
   });
 }
 /** kT(y): hoeveel smaller romp en bovenbenen hier zijn dan normaal, zodat elk kledingstuk erom past. */
-export function bodyDist(p, parts, kT, hull) {
+export function bodyDist(p, parts, kT, hull, web) {
   const T = torsoAt(p[1], hull),
     q = kT ? kT(p[1]) : 1,
     [a, b, c] = T,
@@ -122,7 +141,10 @@ export function bodyDist(p, parts, kT, hull) {
   const r = [x, p[1], z + c];
   for (let i = 0; i < parts.length; i++) if (parts[i] && i % 5 > 2) d = smin(d, cone(r, ...parts[i]), 3);
   d *= q;
-  for (let i = 0; i < parts.length; i++) if (parts[i] && i % 5 < 3) d = smin(d, cone(p, ...parts[i]), 4);
+  // schouder en borst lopen vol in elkaar over: in een kuil bij de oksel zou de stof wegvallen
+  for (let i = 0; i < parts.length; i++)
+    if (parts[i] && i % 5 < 3)
+      d = smin(d, cone(p, ...parts[i]), web ?? (i % 5 ? 4 : p[1] > 122 ? 11 : 4 + Math.max(0, (p[1] - 114) / 8) * 7));
   return d;
 }
 
@@ -146,6 +168,20 @@ export class Field {
             body.kT,
             body.hull && core,
           );
+  }
+  /** Vorm erbij, binnen een kader: bijvoorbeeld de schoenen waar een broekspijp op rust. f(x, y, z) geeft de afstand. */
+  join(f, lo, hi) {
+    const [nx, ny, nz] = this.n,
+      h = this.h,
+      a = lo.map((v, i) => Math.max(0, Math.floor((v - this.o[i]) / h))),
+      b = hi.map((v, i) => Math.min(this.n[i] - 1, Math.ceil((v - this.o[i]) / h)));
+    for (let z = a[2]; z <= b[2] && z < nz; z++)
+      for (let y = a[1]; y <= b[1] && y < ny; y++)
+        for (let x = a[0]; x <= b[0]; x++) {
+          const k = x + nx * (y + ny * z);
+          this.d[k] = Math.min(this.d[k], f(this.o[0] + x * h, this.o[1] + y * h, this.o[2] + z * h));
+        }
+    return this;
   }
   clone() {
     const f = Object.create(Field.prototype);

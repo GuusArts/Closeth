@@ -2,7 +2,10 @@
 // Hoofd, handen en voeten zijn afstandsvelden (cm, y omhoog, z naar voren); het lijf volgt het lichaam waar de stof op viel.
 // Het gezicht is een handvol draden en kralen waarvan elk punt meebeweegt, zodat de ene stemming in de andere overvloeit.
 import * as THREE from "three";
+import { bodyDist } from "./body.js";
 import { STITCH } from "./knit.js";
+import { BONES, CHEST, FOOT, FORE } from "./rig.js";
+import { fibres, tile } from "./stof.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   lerp = (a, b, t) => a + (b - a) * t,
@@ -71,7 +74,7 @@ function hand(x, y, z) {
 }
 /** Enkel met of zonder voet, rechts. */
 const ankle = (x, y, z) => Math.max(cap(x, y, z, [9.2, 24, -0.9], [9.4, 5, -1.7], 4.6, 3.2), y - 17);
-const foot = (x, y, z) =>
+export const foot = (x, y, z) =>
   Math.max(
     smin(
       ankle(x, y, z),
@@ -215,15 +218,30 @@ function wrapTex(d, w, h) {
 }
 /** Getwijnd garen: strengen die schuin om de draad lopen. */
 function plyMaps() {
-  const n = 32,
-    H = (x, y) => Math.abs(Math.sin(((x + y) / n) * Math.PI)) ** 0.7,
+  const n = 96,
+    vezel = Float32Array.from({ length: n * n }, () => 0),
+    R = (
+      (s) => () =>
+        ((s = (s * 16807) % 2147483647) - 1) / 2147483646
+    )(19);
+  // vezels: dunne streepjes die met de streng meelopen
+  for (let k = 0; k < 900; k++) {
+    let x = R() * n,
+      y = R() * n;
+    const v = R() - 0.45,
+      l = 8 + R() * 20;
+    for (let i = 0; i < l; i++) {
+      vezel[(((y + i * 0.8) | 0) % n) * n + ((((x - i * 0.8) | 0) + 4 * n) % n)] += v * 0.3;
+    }
+  }
+  const H = (x, y) => Math.abs(Math.sin(((x + y) / n) * Math.PI)) ** 0.7 + vezel[((y + n) % n) * n + ((x + n) % n)] * 0.16,
     col = new Uint8Array(n * n * 4),
     nrm = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
       const i = (y * n + x) * 4,
-        v = Math.round(255 * (0.42 + 0.58 * H(x, y))),
-        a = (H(x + 1, y) - H(x - 1, y)) * 2.4,
+        v = Math.round(255 * clamp(0.4 + 0.52 * H(x, y), 0, 1)),
+        a = (H(x + 1, y) - H(x - 1, y)) * 5,
         l = Math.hypot(a, a, 1);
       col.set([v, v, v, 255], i);
       nrm.set([127 - (a / l) * 127, 127 - (a / l) * 127, 127 + 127 / l, 255], i);
@@ -264,7 +282,7 @@ function thread(path, r, out, twist = 1.1) {
     const bx = ty * az - tz * ay,
       by = tz * ax - tx * az,
       bz = tx * ay - ty * ax,
-      R = r * (i === 0 || i === n - 1 ? 0.35 : 1);
+      R = r * (i === 0 || i === n - 1 ? 0.3 : i === 1 || i === n - 2 ? 0.86 : 1);
     if (i) L += Math.hypot(c[0] - path[i - 1][0], c[1] - path[i - 1][1], c[2] - path[i - 1][2]);
     for (let q = 0; q <= RING; q++) {
       const w = (q / RING) * 2 * Math.PI,
@@ -402,6 +420,8 @@ const flat = (m) => [...m.lid, m.arc ?? -1, ...m.brow, ...m.mouth, m.blush, m.wi
   WIDE = 20,
   POSE = 21;
 
+const STEEK = 1.12, // breedte van een steek op het lijf
+  DONS = 4; // laagjes haartjes op het garen
 const WOOL = new THREE.Color().setRGB(0.6, 0.5, 0.4),
   ROEST = new THREE.Color().setRGB(0.42, 0.105, 0.04),
   EYE = [3.35, 166.3],
@@ -411,8 +431,19 @@ export class Mate {
   constructor() {
     this.root = new THREE.Group();
     this.root.userData.id = "maatje";
+    // botten: het lijf buigt ermee, hoofd, handen en voeten hangen eraan
+    this.bones = [...Array(BONES)].map(() => {
+      const b = new THREE.Bone();
+      b.matrixAutoUpdate = false;
+      this.root.add(b);
+      return b;
+    });
+    this.skeleton = new THREE.Skeleton(
+      this.bones,
+      this.bones.map(() => new THREE.Matrix4()),
+    );
     this.head = new THREE.Group();
-    this.root.add(this.head);
+    this.bones[CHEST].add(this.head);
     const inner = (this.inner = new THREE.Group()); // de punten van het hoofd zelf, met de hals als draaipunt
     inner.position.set(-NECK[0], -NECK[1], -NECK[2]);
     this.head.add(inner);
@@ -433,26 +464,42 @@ export class Mate {
       sheenRoughness: 0.5,
       sheenColor: new THREE.Color(0.32, 0.3, 0.27),
     });
-    this.wool.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { blush: this.blush, ribC: { value: rc }, ribN: { value: rn } });
+    const paint = (s, laag) => {
+      Object.assign(s.uniforms, {
+        blush: this.blush,
+        ribC: { value: rc },
+        ribN: { value: rn },
+        garen: { value: tile("wol", 384) },
+        haren: { value: fibres() },
+        laag,
+      });
       s.vertexShader = s.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float part;\nvarying float vPart;\nvarying vec3 vP;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPart = part;\nvP = position;");
+        .replace(
+          "#include <common>",
+          "#include <common>\nattribute float part;\nvarying float vPart;\nvarying vec3 vP;\nuniform vec2 laag;",
+        )
+        .replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvPart = part;\nvP = position;\ntransformed += normal * laag.x * laag.y - vec3(0., .3, 0.) * laag.x * laag.y * laag.y;",
+        );
       s.fragmentShader = s.fragmentShader
         .replace(
           "#include <common>",
           `#include <common>
-uniform float blush; uniform sampler2D ribC, ribN; varying float vPart; varying vec3 vP;
+uniform float blush; uniform vec2 laag; uniform sampler2D ribC, ribN, garen, haren; varying float vPart; varying vec3 vP; vec2 mUv;
 float ruis(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float broekje() { return vPart < 2.5 && abs(vP.x) < 21.5 && vP.y > 72. && vP.y < 99. ? 1. : 0.; }
 float boord() { return (vPart < .5 && vP.y > 146.) || (broekje() > .5 && vP.y > 95.) || (vPart > 1.5 && vPart < 2.5 && vP.y > 10. && vP.y < 17.4) ? 1. : 0.; }`,
         )
         .replace(
           "#include <map_fragment>",
-          `vec2 steek = floor(vMapUv);
+          `// tussen arm en romp loopt de telling niet door: daar telt de plek zelf, als een ingezette naad
+mUv = vPart > .01 && vPart < .99 ? vec2(vP.z, vP.y / .766) / ${STEEK.toFixed(2)} : vMapUv;
+vec2 steek = floor(mUv);
 float b = boord();
-vec3 wol = diffuse * mix(texture2D(map, vMapUv).rgb, texture2D(ribC, vMapUv).rgb, b);
-if (vPart < .5) { vec2 q = vec2(steek.x + 2., floor(vMapUv.y - ${(131 / (1.5 * 0.766)).toFixed(1)}));
+vec4 draad = texture2D(garen, mUv / vec2(4., 6.));
+vec3 wol = diffuse * mix(vec3(draad.b * 1.62), texture2D(ribC, mUv).rgb * (.7 + .6 * draad.b), b);
+if (vPart < .5) { vec2 q = vec2(steek.x + 2., floor(mUv.y - ${(131.5 / (STEEK * 0.766)).toFixed(1)}));
   float hart = q.y == 4. ? (q.x == 1. || q.x == 3. ? 1. : 0.) : q.y == 3. || q.y == 2. ? 1. : q.y == 1. ? (q.x > .5 && q.x < 3.5 ? 1. : 0.) : q.y == 0. ? (q.x == 2. ? 1. : 0.) : 0.;
   if (q.x < 0. || q.x > 4. || vP.z < 0.) hart = 0.;
   wol = mix(wol, wol * vec3(.72, .2, .1), hart); }
@@ -461,13 +508,26 @@ if (vPart > 1.5 && vPart < 2.5 && vP.y < 17.6) { bool streep = (vP.y > 12.2 && v
 if (broekje() > .5) wol *= vP.y < 74.2 || (vP.y > 95. && vP.y < 96.8) ? vec3(.72, .2, .1) : vec3(.27, .1, .24);
 if (vPart > 2.5) wol = mix(wol, wol * vec3(.5, .15, .07), smoothstep(3.2, 3.8, vPart));
 if (vPart > 2.5 && vP.z > 0.) { vec2 k = vec2((abs(vP.x) - 4.9) / 1.75, (vP.y - 162.2) / 1.45); wol = mix(wol, wol * vec3(1.05, .5, .42), clamp(exp(-dot(k, k)) * blush, 0., 1.)); }
-diffuseColor.rgb = wol * (.94 + .12 * ruis(steek));`,
+vec2 stap = fwidth(mUv);
+float ver = smoothstep(.02, .12, max(stap.x, stap.y));
+diffuseColor.rgb = wol * (1. + (.12 * ruis(steek) - .06) * (1. - smoothstep(.08, .3, max(stap.x, stap.y))));
+if (laag.y > 0.) {
+  // haartjes: hoe hoger, hoe minder er nog staan. Van ver smelten ze samen tot een zachte rand
+  vec4 g = texture2D(haren, mUv * .11);
+  vec4 h = texture2D(haren, mUv * vec2(.47, .36) + (g.gb - .5) * .16 * laag.y);
+  float lang = h.r * (.45 + .85 * h.g);
+  diffuseColor.a = mix(smoothstep(laag.y - .02, laag.y + .16, lang) * .85, .42 * (1. - laag.y), ver);
+  if (diffuseColor.a < .02) discard;
+  diffuseColor.rgb *= 1. + .3 * laag.y;
+}`,
         )
         .replace(
           "#include <normal_fragment_maps>",
-          "vec3 mapN = mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(ribN, vNormalMapUv).xyz, boord()) * 2. - 1.;\nmapN.xy *= normalScale;\nnormal = normalize(tbn * mapN);",
+          "vec2 mapG = texture2D(garen, mUv / vec2(4., 6.)).rg * 2. - 1.;\nvec3 mapN = mix(vec3(mapG, .8), texture2D(ribN, mUv).xyz * 2. - 1., boord());\nmapN.xy *= normalScale;\nnormal = normalize(tbn * mapN);",
         );
     };
+    this.wool.onBeforeCompile = (s) => paint(s, { value: new THREE.Vector2() });
+    this.paint = paint;
     const yarn = (c, k = {}) =>
       new THREE.MeshPhysicalMaterial({
         color: c,
@@ -499,17 +559,17 @@ diffuseColor.rgb = wol * (.94 + .12 * ruis(steek));`,
       [9.2, 179.5, 12.6],
       0.56,
       (x, y, z) => [y > 157 && y > hairline(x, z) + 0.7 ? 4 : 3, Math.atan2(x, z + 0.4), 7.4, y],
-      1.42,
+      0.98,
     );
-    mesh(face, this.wool);
+    this.fluff(mesh(face, this.wool), 0.2);
     this.hair(face);
     this.front();
     // handen en voeten, links is het spiegelbeeld van rechts
     const wrist = (x, y, z) => [1, Math.atan2(z - 1.6, x - 28.6), 2.6, y],
       leg = (x, y, z) => [2, y > 6 ? Math.atan2(x - 9.4, z + 1.7) : (x - 10) / 4, 4, y > 6 ? y : 6 - z];
-    const H = skin(hand, [23, 68, -5], [34, 100.5, 13], 0.62, wrist, 1.05),
-      A = skin(ankle, [4, 0.4, -7], [15, 18, 5], 0.8, leg, 1.5),
-      B = skin(foot, [4, -0.8, -8], [15.4, 18, 16.5], 0.8, leg, 1.5);
+    const H = skin(hand, [23, 68, -5], [34, 100.5, 13], 0.62, wrist, 0.8),
+      A = skin(ankle, [4, 0.4, -7], [15, 18, 5], 0.8, leg, 1.1),
+      B = skin(foot, [4, -0.8, -8], [15.4, 18, 16.5], 0.8, leg, 1.1);
     this.hands = [];
     this.feet = [];
     this.ankles = [];
@@ -517,8 +577,8 @@ diffuseColor.rgb = wol * (.94 + .12 * ruis(steek));`,
       const pair = (g, to) => {
         const o = new THREE.Group();
         o.scale.x = s;
-        const m = mesh(g, this.wool, o);
-        this.root.add(o);
+        const m = this.fluff(mesh(g, this.wool, o), 0.16);
+        this.bones[(g === H ? FORE : FOOT) + (s < 0 ? 1 : 0)].add(o);
         to.push(o);
         return m;
       };
@@ -539,6 +599,36 @@ diffuseColor.rgb = wol * (.94 + .12 * ruis(steek));`,
     this.until = 0;
     this.quiet = 0;
     this.shape();
+  }
+  /** Dons: dezelfde vorm een paar keer over zichzelf heen, elke keer iets verder van de huid en met minder haartjes. */
+  fluff(q, long) {
+    const M = (this.dons ??= new Map());
+    for (let i = 1; i <= DONS; i++) {
+      const k = `${long}/${i}`;
+      if (!M.has(k)) {
+        const m = this.wool.clone();
+        Object.assign(m, { transparent: true, depthWrite: false });
+        m.onBeforeCompile = (s) => this.paint(s, { value: new THREE.Vector2(long, i / DONS) });
+        m.customProgramCacheKey = () => "dons";
+        M.set(k, m);
+      }
+      const c = q.isSkinnedMesh ? new THREE.SkinnedMesh(q.geometry, M.get(k)) : new THREE.Mesh(q.geometry, M.get(k));
+      if (q.isSkinnedMesh) c.bind(q.skeleton, q.bindMatrix);
+      c.frustumCulled = q.frustumCulled;
+      c.receiveShadow = true;
+      c.raycast = () => {};
+      c.renderOrder = i;
+      q.add(c);
+      (this.hairs ??= []).push([c, i]);
+    }
+    return q;
+  }
+  /** Van veraf smelten de haartjes samen: dan is één laagje genoeg. fine: hoeveel centimeter er in een beeldpunt past. */
+  near(fine) {
+    const far = fine > 0.16;
+    if (far === this.far) return;
+    this.far = far;
+    for (const [c, i] of this.hairs || []) c.visible = !far || i === 2;
   }
   /** Punt op het gezicht, d centimeter ervoor. */
   on(x, y, d = 0) {
@@ -742,7 +832,7 @@ diffuseColor.rgb = wol * (.94 + .12 * ruis(steek));`,
     this.nod = 1;
   }
   /** Laat het lijf aansluiten op de kleren. field: lichaam zonder stof, body: de houding, cuffs: waar een lange mouw eindigt en heen wijst. */
-  fit(field, body, { cuffs, shoes = false } = {}) {
+  fit(field, body, { cuffs, shoes = false, rig } = {}) {
     if (this.trunk) {
       this.trunk.geometry.dispose();
       this.trunk.removeFromParent();
@@ -771,10 +861,23 @@ diffuseColor.rgb = wol * (.94 + .12 * ruis(steek));`,
       slim = (x, y) => {
         const a = clamp((24 - Math.abs(x)) / 6, 0, 1),
           b = clamp((y - 80) / 8, 0, 1) * clamp((143 - y) / 5, 0, 1);
-        return 0.35 + 1.05 * a * b;
+        // een arm in een lange mouw is smaller dan een blote arm
+        return 0.35 + 1.05 * a * b + (cuffs?.[x < 0 ? 1 : 0] ? 0.9 * (1 - a) * clamp((y - 60) / 20, 0, 1) : 0);
       },
-      f = (x, y, z) => smin(at(x, y, z) + slim(x, y), cap(x, y, z, [0, 144, -1.4], [0, 160.5, -1.2], 5.4, 5), 1.5),
       el = body.point(1, 28),
+      fd = body.dir(1, 54),
+      // de onderarm stopt bij de pols, daar zit de hand
+      pols = (x, y, z) =>
+        Math.abs(x) > 19 && y < el[1] ? (Math.abs(x) - el[0]) * fd[0] + (y - el[1]) * fd[1] + (z - el[2]) * fd[2] - 26 : -9,
+      // stof valt mooi over een gevulde oksel, maar het maatje zelf heeft er een gewone: anders spant er een vlies als de arm omhoog gaat
+      naked = (x, y, z) => {
+        const q = at(x, y, z),
+          a = Math.abs(x),
+          t = a > 10 && a < 30 && y > 90 && q < 6 ? clamp((133 - y) / 6, 0, 1) : 0;
+        return t ? lerp(q, bodyDist([x, y, z], field.body.parts, field.body.kT, false, 2.5), t) : q;
+      },
+      f = (x, y, z) =>
+        Math.max(smin(naked(x, y, z) + slim(x, y), cap(x, y, z, [0, 144, -1.4], [0, 160.5, -1.2], 5.4, 5), 1.5), pols(x, y, z)),
       sh = body.point(1, 0),
       wr = body.point(1, 54);
     const wrap = (px, y, z) => {
@@ -793,7 +896,17 @@ diffuseColor.rgb = wol * (.94 + .12 * ruis(steek));`,
       if (x > 18.5 && Math.hypot(near[1], near[2], near[3]) < 9) return [1, s * Math.atan2(near[1], near[3]), 3.7, -near[0]];
       return [0, Math.atan2(px, z + 1), lerp(14.5, 5.6, clamp((y - 126) / 20, 0, 1)), y];
     };
-    this.trunk = this.mesh(skin(f, [-62, 8, -16], [62, 162, 16], 1.9, wrap, 1.5, 0.8), this.wool, this.root);
+    const lijf = skin(f, [-62, 8, -16], [62, 162, 16], 1.9, wrap, STEEK, 0.8),
+      tied = rig.bind(lijf.attributes.position.array, null, true, true);
+    lijf.setAttribute("skinIndex", new THREE.BufferAttribute(tied.id, 4));
+    lijf.setAttribute("skinWeight", new THREE.BufferAttribute(tied.wt, 4));
+    this.trunk = new THREE.SkinnedMesh(lijf, this.wool);
+    this.trunk.castShadow = this.trunk.receiveShadow = true;
+    this.trunk.frustumCulled = false;
+    this.root.add(this.trunk);
+    this.trunk.bind(this.skeleton, new THREE.Matrix4());
+    this.fluff(this.trunk, 0.22);
+    this.pose(rig);
     // handen aan het eind van de arm, vingers in de richting van de onderarm
     const from = new THREE.Vector3(4.8, -25, 3.6).normalize();
     this.hands.forEach((g, i) => {
@@ -808,6 +921,13 @@ diffuseColor.rgb = wol * (.94 + .12 * ruis(steek));`,
     });
     this.feet.forEach((g) => (g.visible = !shoes));
     this.ankles.forEach((g) => (g.visible = shoes));
+  }
+  /** Neem de houding van het skelet over. */
+  pose(rig) {
+    this.bones.forEach((b, i) => {
+      b.matrix.set(...rig.m[i], 0, 0, 0, 1);
+      b.matrixWorldNeedsUpdate = true;
+    });
   }
   /** Muts op: hij hangt aan het hoofd en bedekt de krullen erboven. g: de muts zelf, met zijn midden in de oorsprong. */
   hat(g, puff) {

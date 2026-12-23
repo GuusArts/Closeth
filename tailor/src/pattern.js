@@ -3,6 +3,15 @@
 import { pose, torsoAt } from "./body.js";
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
   dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** Punt uit een raster, ook halverwege twee vakjes. */
+const at = (G, i, j) => {
+  const a = i | 0,
+    b = j | 0;
+  if (a === i && b === j) return G[a][b];
+  const c = a === i ? a : a + 1,
+    d = b === j ? b : b + 1;
+  return [0, 1].map((k) => (G[a][b][k] + G[c][b][k] + G[a][d][k] + G[c][d][k]) / 4);
+};
 
 /** Verdeelt een pad van punten in n gelijke stukken. */
 export function spread(path, n) {
@@ -125,7 +134,7 @@ function fill(bottom, top, left, right) {
   return G;
 }
 
-class Builder {
+export class Builder {
   constructor() {
     this.g = [];
     this.seamPaths = [];
@@ -135,6 +144,7 @@ class Builder {
     this.rest = [];
     this.soft = [];
     this.panels = [];
+    this.woven = [];
     this.seen = new Map();
   }
   vert(x, y, z, g = 0) {
@@ -152,14 +162,16 @@ class Builder {
     this.rest.push(l);
     this.soft.push(s);
   }
-  /** Draden, schuin en buigen, met lengtes uit het (rechtgetrokken) patroon Q. */
+  /** Draden, schuin en buigen, met lengtes uit het (rechtgetrokken) patroon Q: een raster punten, of een functie die de afstand geeft. */
   weave(ids, Q, m) {
     const nu = ids.length - 1,
       nv = ids[0].length - 1,
+      d = typeof Q === "function" ? Q : (i, j, k, l) => dist(at(Q, i, j), at(Q, k, l)),
       L = (i, j, k, l, s) => {
         if (k < 0 || l < 0 || k > nu || l > nv) return;
-        this.link(ids[i][j], ids[k][l], dist(Q[i][j], Q[k][l]), s);
+        this.link(ids[i][j], ids[k][l], d(i, j, k, l), s);
       };
+    this.woven.push({ ids, d, m });
     for (let i = 0; i <= nu; i++)
       for (let j = 0; j <= nv; j++) {
         L(i, j, i + 1, j, m.stretch);
@@ -171,6 +183,11 @@ class Builder {
         L(i, j, i + 1, j - 1, m.shear);
         L(i, j, i + 2, j, m.bend);
         L(i, j, i, j + 2, m.bend);
+        if (m.core) {
+          // tussenvoering: een colbert of winterjas houdt zijn vorm over een langer stuk
+          L(i, j, i + 4, j, m.core);
+          L(i, j, i, j + 4, m.core);
+        }
       }
   }
   /** o: draairichting (buitenkant), face: 1 = kant van de foto, -1 = achterkant, open: randen waar je naar binnen kijkt. */
@@ -221,6 +238,7 @@ class Builder {
       rest: Float32Array.from(this.rest),
       soft: Float32Array.from(this.soft),
       panels: this.panels,
+      woven: this.woven,
       ...extra,
     };
   }
@@ -230,7 +248,8 @@ export const STOF = {
   tricot: { stretch: 6e-8, shear: 8e-6, bend: 1.2e-5 },
   stevig: { stretch: 1e-8, shear: 2e-6, bend: 2e-6 },
   denim: { stretch: 1e-8, shear: 2e-6, bend: 3e-6 },
-  dik: { stretch: 1e-8, shear: 1.5e-6, bend: 8e-7 },
+  colbert: { stretch: 1e-8, shear: 2e-6, bend: 1.4e-6, core: 1.5e-6 },
+  dik: { stretch: 1e-8, shear: 1.5e-6, bend: 8e-7, core: 8e-7 },
 };
 
 const mirror = (G, ax) =>
@@ -350,7 +369,7 @@ export function top(L, inside, o = {}) {
       }),
       A = TF.slice(0, c0 + 1),
       Z = [col, ...TF.slice(c0 + 1)];
-    tie = col.map((k, j) => [TF[c0][j], k, (o.gap ?? 9) * (0.8 + 0.2 * Math.cos((j / M) * 6))]);
+    tie = col.map((k, j) => [TF[c0][j], k, (o.gap ?? 15) * (1 - 0.45 * (j / M))]);
     B.weave(A, QF.slice(0, c0 + 1), m);
     B.weave(Z, QF.slice(c0), m);
     B.panel("voorL", A, GF.slice(0, c0 + 1), 1, 1, [
@@ -384,7 +403,8 @@ export function top(L, inside, o = {}) {
     long = bare ? 0 : ((dist(L.sL, L.coL) + dist(L.sR, L.coR)) / 2) * px;
   const deg = o.arm ?? (bare ? 16 : Math.max(13, Math.min(27, 9 + (0.4 * (lean("L") + lean("R"))) / 2))),
     body = pose(deg);
-  let arm = null;
+  let arm = null,
+    cuffs;
   if (!bare) {
     const S = Math.max(4, Math.round((((dist(L.sL, L.coL) + dist(L.aL, L.ciL) + dist(L.sR, L.coR) + dist(L.aR, L.ciR)) / 4) * px) / cell));
     // de buitenkant van de mouw is langer dan de binnenkant: dat verschil D zit bovenaan bij het armsgat en loopt daarna weg
@@ -394,8 +414,13 @@ export function top(L, inside, o = {}) {
           [L[(z ? "s" : "a") + q], ...(L["e" + (z ? "o" : "i") + q] ? [L["e" + (z ? "o" : "i") + q]] : []), L["c" + (z ? "o" : "i") + q]],
           n,
         );
-    const Lo = ((run(path("L", 1, 40)) + run(path("R", 1, 40))) / 2) * px,
-      Li = ((run(path("L", 0, 40)) + run(path("R", 0, 40))) / 2) * px,
+    const Lw = ((run(path("L", 1, 40)) + run(path("R", 1, 40))) / 2) * px,
+      // hoe breder de schouders, hoe lager de mouw begint en hoe minder arm er over is
+      lang = 53 - Math.max(0, (dist(L.sL, L.sR) * px) / 2 - 19.5),
+      // te lang voor deze armen? Dan neemt de kleermaker de mouw in; een beetje extra blijft over voor plooien
+      kort = Lw > lang ? (lang + Math.min(3, (Lw - lang) * 0.15)) / Lw : 1,
+      Lo = Lw * kort,
+      Li = ((run(path("L", 0, 40)) + run(path("R", 0, 40))) / 2) * px * kort,
       gat = ((dist(L.aL, L.sL) + dist(L.aR, L.sR)) / 2) * px,
       D0 = Math.max(0.25 * gat, Math.min(0.72 * gat, Lo - Li, Lo * 0.5));
     const fall = (l) => {
@@ -445,6 +470,7 @@ export function top(L, inside, o = {}) {
       yi = (l) => yo(l) + D[l];
     const Qm = [...Array(K + 1)].map((_, k) => V.map((w, l) => [(k / K - 0.5) * w, yi(l) + ((yo(l) - yi(l)) * k) / K]));
     arm = V.map((w, l) => [2.5 + (yi(l) + yo(l)) / 2, w]).slice(1);
+    cuffs = { at: 58.5, rows: [] };
     for (const s of [-1, 1]) {
       const G = s < 0 ? GL : GR,
         i = s < 0 ? 0 : N,
@@ -475,6 +501,8 @@ export function top(L, inside, o = {}) {
           Bk[k].push(k === 0 || k === K ? id : B.vert(...P(-1), 1));
         }
       }
+      // elke ring mag een eind opstropen, maar blijft in volgorde: anders slaat de boord binnenstebuiten
+      for (let l = S; l > S * 0.45; l--) cuffs.rows.push([s, [...F.map((c) => c[l]), ...Bk.map((c) => c[l])], (yo(S) - yo(l)) * 0.62]);
       B.weave(F, Qm, m);
       B.weave(Bk, Qm, m);
       B.panel("mouw" + s, F, G, -s, 1, [["j", S, 0, K]]);
@@ -498,9 +526,13 @@ export function top(L, inside, o = {}) {
     B.seamPaths.push(TF[i].slice(0, Ja + 1));
   }
   B.seamPaths.push(row(TF, M, 0, In), row(TF, M, N - In, N));
+  // de schoudernaden blijven boven de schouders: een open jas glijdt er anders aan één kant af
+  const yoke = [...row(TF, M, 0, In), ...row(TF, M, N - In, N)].map((i) => [i, B.p[i * 3]]);
   const torso = QF[0].map((q, j) => [up - (q[1] + QF[N][j][1]) / 2, QF[N][j][0] - q[0]]).filter((_, j) => j <= Ja);
   return B.done({
     tie,
+    yoke,
+    cuffs,
     girths: { torso, arm },
     sides: [left, right],
     box: [Math.min(L.aL[0], L.hL[0]), Math.max(L.aL[1], L.nF[1]), Math.max(L.aR[0], L.hR[0]), Math.max(L.hC[1], (L.hL[1] + L.hR[1]) / 2)],
@@ -533,7 +565,10 @@ export function trousers(L, inside, o = {}) {
     riseLen = (len([L.wL, L.hipL]) + len([L.wR, L.hipR])) / 2,
     wy = o.waistY ?? Math.max(92, Math.min(109, 75.5 + riseLen)),
     crY = wy - riseLen * 0.98,
-    want = o.inseam && Math.min(o.inseam, crY - 3.5), // hangt het kruis laag, dan is er minder pijp nodig
+    // een smalle pijp past niet over de schoen en stopt bij de enkel
+    zoom = ((dist(L.hiL, L.hoL) + dist(L.hiR, L.hoR)) / 2) * px,
+    smal = Math.max(0, Math.min(1, (17.5 - zoom) / 4)) * 7,
+    want = o.inseam && Math.min(o.inseam, crY - 5) - smal, // hangt het kruis laag, dan is er minder pijp nodig
     cut = !want ? 1 : o.long && inseam > 32 && inseam < want ? Math.max(1, Math.min(1.9, (want - 6) / inseam)) : Math.min(1, want / inseam),
     leg = Math.round((inseam * Math.max(1, cut)) / cell);
   // elke helft: heupdeel (taille→kruis) en pijp (kruis→zoom)
@@ -573,8 +608,10 @@ export function trousers(L, inside, o = {}) {
     kort = o.inseam ? (i) => uit + (cut - uit) * (i / n) : () => 1;
   const D = (A, C, q = () => 1) => {
     const one = (G, i1, j1, i2, j2) => {
-      const x = G[i1][j1][0] - G[i2][j2][0],
-        y = G[i1][j1][1] - G[i2][j2][1],
+      const p = at(G, i1, j1),
+        r = at(G, i2, j2),
+        x = p[0] - r[0],
+        y = p[1] - r[1],
         k = q((i1 + i2) / 2);
       return i1 === i2 ? Math.hypot(x, y) * k : Math.hypot(x, y * k);
     };
@@ -585,26 +622,6 @@ export function trousers(L, inside, o = {}) {
       r = half(1, f > 0 ? wF : wB);
     F[f] = { l, r, du: D(l[0], r[0]), dl: D(l[1], r[1], kort) };
   }
-  const wv = (I, d) => {
-    const a = I.length - 1,
-      c = I[0].length - 1,
-      Z = (i, j, k, l, s) => {
-        if (k < 0 || l < 0 || k > a || l > c) return;
-        B.link(I[i][j], I[k][l], d(i, j, k, l), s);
-      };
-    for (let i = 0; i <= a; i++)
-      for (let j = 0; j <= c; j++) {
-        Z(i, j, i + 1, j, m.stretch);
-        Z(i, j, i, j + 1, m.stretch);
-      }
-    for (let i = 0; i <= a; i++)
-      for (let j = 0; j <= c; j++) {
-        Z(i, j, i + 1, j + 1, m.shear);
-        Z(i, j, i + 1, j - 1, m.shear);
-        Z(i, j, i + 2, j, m.bend);
-        Z(i, j, i, j + 2, m.bend);
-      }
-  };
   const legLen = ((len([L.hipL, L.koL, L.hoL]) + len([L.hipR, L.koR, L.hoR])) / 2) * cut;
   for (const f of [1, -1])
     for (const s of [-1, 1]) {
@@ -639,7 +656,7 @@ export function trousers(L, inside, o = {}) {
         }
       }
       up[key] = I;
-      wv(I, F[f].du);
+      B.weave(I, F[f].du, m);
       B.panel("heup" + key, I, G[0], s * f, f, [["j", 0, 0, n]]);
       for (let i = 0; i <= n; i++) {
         J.push([]);
@@ -663,7 +680,7 @@ export function trousers(L, inside, o = {}) {
         }
       }
       dn[key] = J;
-      wv(J, F[f].dl);
+      B.weave(J, F[f].dl, m);
       B.panel("pijp" + key, J, G[1], s * f, f, [["j", leg, 0, n]]);
     }
   B.seams(m.bend * 0.6);

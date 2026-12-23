@@ -112,6 +112,105 @@ export function unshade(im, shade, [ox, oy, side], amount = 0.85) {
     }
   return im;
 }
+/**
+ * Effen stof heeft één kleur: lichte en donkere vlekken op de foto zijn licht, vouwen en glans van dat ene moment.
+ * Die gaan eruit, anders lijkt katoen op satijn en vallen er twee soorten plooien door elkaar. Draden, stiksel en opdruk blijven.
+ */
+export function calm(im, box, amount = 0.85) {
+  const { width: w, height: h, data: d, solid: A } = im,
+    [x0, y0, x1, y1] = box.map(Math.round),
+    all = [[], [], []];
+  for (let y = Math.max(0, y0); y < Math.min(h, y1); y += 4)
+    for (let x = Math.max(0, x0); x < Math.min(w, x1); x += 4)
+      if (A[y * w + x]) for (let k = 0; k < 3; k++) all[k].push(d[(y * w + x) * 4 + k]);
+  if (all[0].length < 50) return im;
+  const M = all.map(med),
+    lum = (r, g, b) => r * 0.3 + g * 0.59 + b * 0.11 + 6,
+    m = lum(...M),
+    f = Math.max(2, Math.round(w * 0.006)),
+    W = Math.ceil(w / f),
+    H = Math.ceil(h / f);
+  let S = [0, 1, 2].map(() => new Float32Array(W * H));
+  const N = new Float32Array(W * H);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const j = ((y / f) | 0) * W + ((x / f) | 0);
+      N[j]++;
+      for (let k = 0; k < 3; k++) S[k][j] += d[(y * w + x) * 4 + k];
+    }
+  S = S.map((a) => {
+    a = a.map((v, i) => v / N[i]);
+    for (let r = 0; r < 2; r++)
+      for (const [ax, step] of [
+        [1, W],
+        [W, 1],
+      ]) {
+        const b = a.slice(),
+          n = ax === 1 ? W : H;
+        for (let q = 0; q < (ax === 1 ? H : W); q++)
+          for (let i = 0; i < n; i++) {
+            const j = q * step + i * ax;
+            a[j] = (b[i ? j - ax : j] + 2 * b[j] + b[i < n - 1 ? j + ax : j]) / 4;
+          }
+      }
+    return a;
+  });
+  // per vakje: hoeveel moet elke kleur omhoog of omlaag? Een andere kleur (opdruk, rits, bies) blijft zoals hij is
+  const G = [0, 1, 2].map(() => new Float32Array(W * H)),
+    odd = new Uint8Array(W * H), // 1: andere kleur, 2: al bekeken, 3: restje achtergrond
+    full = (j) => A[Math.min(h - 1, ((j / W) | 0) * f + (f >> 1)) * w + Math.min(w - 1, (j % W) * f + (f >> 1))];
+  let big = 0;
+  for (let j = 0; j < W * H; j++) {
+    const c = S.map((a) => a[j]),
+      l = lum(...c);
+    big += full(j);
+    if (Math.hypot(...c.map((v, k) => (v + 4) / l - (M[k] + 4) / m)) > 0.3 + 9 / l) odd[j] = 1;
+  }
+  // een klein vlekje in een andere kleur aan de rand is achtergrond die bij het uitknippen bleef zitten
+  for (let j = 0; j < W * H; j++) {
+    if (odd[j] !== 1) continue;
+    const L = [j];
+    let rim = false,
+      n = 0;
+    odd[j] = 2;
+    for (let q = 0; q < L.length; q++) {
+      const i = L[q],
+        x = i % W;
+      n += full(i);
+      if (!full(i)) rim = true;
+      for (const k of [x ? i - 1 : i, x < W - 1 ? i + 1 : i, i - W, i + W]) if (odd[k] === 1) ((odd[k] = 2), L.push(k));
+    }
+    if (rim && n < big * 0.006) for (const i of L) odd[i] = 3;
+  }
+  for (let j = 0; j < W * H; j++) {
+    const c = S.map((a) => a[j]),
+      l = lum(...c),
+      q = l / m,
+      off = Math.hypot(...c.map((v, k) => (v + 4) / l - (M[k] + 4) / m)),
+      e = Math.abs(Math.log(q)),
+      // hoe donkerder de stof, hoe minder de tint zegt
+      t = Math.exp(-((off / (0.16 + 9 / l)) ** 2)) * (1 - ss(0.7, 1.15, e)) * amount;
+    const x = j % W,
+      stain = odd[j] === 3 || (x && odd[j - 1] === 3) || (x < W - 1 && odd[j + 1] === 3) || odd[j - W] === 3 || odd[j + W] === 3;
+    for (let k = 0; k < 3; k++) G[k][j] = 1 + (Math.min(2.6, (M[k] + 6) / (c[k] + 6)) - 1) * (stain ? 1 : t);
+  }
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const X = Math.max(0, Math.min(W - 1.001, (x + 0.5) / f - 0.5)),
+        Y = Math.max(0, Math.min(H - 1.001, (y + 0.5) / f - 0.5)),
+        a = X | 0,
+        b = Y | 0,
+        u = X - a,
+        v = Y - b,
+        j = b * W + a,
+        i = (y * w + x) * 4;
+      for (let k = 0; k < 3; k++) {
+        const g = G[k];
+        d[i + k] = Math.min(255, d[i + k] * ((g[j] * (1 - u) + g[j + 1] * u) * (1 - v) + (g[j + W] * (1 - u) + g[j + W + 1] * u) * v));
+      }
+    }
+  return im;
+}
 const med = (a) => {
     a.sort((x, y) => x - y);
     return a.length ? a[a.length >> 1] : 0;

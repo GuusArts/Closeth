@@ -26,7 +26,7 @@ export function load(W) {
     }),
   };
 }
-function conv(x, L) {
+export function conv(x, L) {
   const { i: ci, o: co, k, s, g, w, bias } = L,
     n = x.n,
     m = Math.ceil(n / s),
@@ -56,7 +56,48 @@ function conv(x, L) {
         for (let j = 0; j < N; j++) y[y0 + j] += a * X[p + j];
       }
     }
-  else {
+  else if (k === 3) {
+    // 3 x 3: de invoer krijgt een rand van nullen, dan kunnen alle negen gewichten in één keer
+    const per = ci / g,
+      og = co / g,
+      e = n + 2,
+      E = e * e,
+      P = new Float32Array(ci * E);
+    for (let c = 0; c < ci; c++) for (let r = 0; r < n; r++) P.set(X.subarray(c * N + r * n, c * N + r * n + n), c * E + (r + 1) * e + 1);
+    for (let o = 0; o < co; o++) {
+      const y0 = o * m * m,
+        from = Math.floor(o / og) * per;
+      y.fill(bias[o], y0, y0 + m * m);
+      for (let c = 0; c < per; c++) {
+        const q = (o * per + c) * 9,
+          a0 = w[q],
+          a1 = w[q + 1],
+          a2 = w[q + 2],
+          b0 = w[q + 3],
+          b1 = w[q + 4],
+          b2 = w[q + 5],
+          c0 = w[q + 6],
+          c1 = w[q + 7],
+          c2 = w[q + 8];
+        for (let r = 0; r < m; r++) {
+          let u = (from + c) * E + r * s * e,
+            v = u + e,
+            t = v + e;
+          for (let i = y0 + r * m, end = i + m; i < end; i++, u += s, v += s, t += s)
+            y[i] +=
+              a0 * P[u] +
+              a1 * P[u + 1] +
+              a2 * P[u + 2] +
+              b0 * P[v] +
+              b1 * P[v + 1] +
+              b2 * P[v + 2] +
+              c0 * P[t] +
+              c1 * P[t + 1] +
+              c2 * P[t + 2];
+        }
+      }
+    }
+  } else {
     const pad = k >> 1,
       per = ci / g,
       og = co / g;

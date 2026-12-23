@@ -1,9 +1,13 @@
 // Het podium: trekt een of meer stukken aan het onzichtbare lichaam aan en laat je eromheen draaien.
 import * as THREE from "three";
-import { bodyFor, Field } from "./body.js";
-import { Mate } from "./mate.js";
+import { armAt, bodyFor, Field } from "./body.js";
+import { foot, Mate } from "./mate.js";
+import { covered, iron, refine } from "./drape.js";
+import { Motion } from "./leven.js";
+import { Live } from "./live.js";
+import { CHEST, FOOT, FORE, rest, Rig } from "./rig.js";
 import { sew } from "./sim.js";
-import { normals, Viewer } from "./view.js";
+import { normals, shade, Viewer } from "./view.js";
 import { cloth, points, tailor } from "./tailor.js";
 
 const text = (m) => `${m.subcategory || ""} ${m.name || ""}`.toLowerCase();
@@ -32,6 +36,20 @@ export const rank = (m) =>
 const opens = (m) => m.category === "outerwear" || /\bvest\b|cardigan|overhemd|blouse|blazer|colbert|jasje|bodywarmer|rits/.test(text(m));
 /** Waar het maatje naar kijkt als er iets verandert: opzij en omlaag. */
 const LOOK = { shoes: [0.12, 0.42], bottom: [0, 0.36], top: [0, 0.3], dress: [0, 0.34], outerwear: [0.55, 0.26], accessory: [0, -0.2] };
+const LIFT = 0.3;
+/** Hoe los valt een stof? Leer en jeans zwaaien nauwelijks, zijde en tricot juist wel. */
+const LOS = {
+  denim: 0.6,
+  leer: 0.45,
+  suede: 0.6,
+  tweed: 0.75,
+  brei: 1.1,
+  jersey: 1.2,
+  katoen: 1.1,
+  satijn: 1.6,
+  nylon: 0.8,
+  corduroy: 0.7,
+};
 const idle = () => new Promise((r) => setTimeout(r, 0)),
   ease = (t) => 1 - (1 - t) ** 3;
 
@@ -41,13 +59,19 @@ export class Stage {
     this.v = new Viewer(el, o);
     this.el = el;
     this.cache = new Map();
+    this.kept = new Map();
+    this.cost = 8; // hoelang het beeld ertussendoor bezig is, in ms
     this.plain = new Set();
     this.parts = new Map();
     this.job = 0;
     this.spin = o.spin ?? 0.22;
     this.vy = 0;
     this.zoom = 1;
+    this.eye = new THREE.Vector3();
     this.auto = true;
+    this.motion = new Motion();
+    this.was = 0;
+    this.slow = 0;
     this.hand();
     const c = document.createElement("canvas");
     c.width = c.height = 128;
@@ -108,7 +132,7 @@ export class Stage {
       } else {
         const [a, b] = [...P.values()],
           d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (pinch) this.zoom = Math.max(0.45, Math.min(1.5, (this.zoom * pinch) / d));
+        if (pinch) this.closer(pinch / d, (a[1] + b[1]) / 2);
         pinch = d;
         this.dirty = true;
       }
@@ -133,11 +157,37 @@ export class Stage {
       (e) => {
         if (!e.ctrlKey && this.o.touch) return;
         e.preventDefault();
-        this.zoom = Math.max(0.45, Math.min(1.5, this.zoom * (1 + e.deltaY * 0.001)));
-        this.dirty = true;
+        this.closer(1 + Math.max(-250, Math.min(250, e.deltaY)) * 0.0014, e.clientY);
       },
       { passive: false },
     );
+  }
+  /** Dichterbij of verder weg; wat er onder je vinger zit blijft onder je vinger. Dichtbij genoeg zie je de draden. */
+  closer(k, clientY) {
+    const G = this.goal,
+      was = this.zoom,
+      b = this.el.getBoundingClientRect();
+    this.zoom = Math.max(0.16, Math.min(1.5, was * k));
+    this.dirty = true;
+    if (!G) return;
+    const half = G.dist * Math.tan((this.v.cam.fov * Math.PI) / 360),
+      at = 1 - (2 * (clientY - b.top)) / b.height,
+      reach = half * Math.max(0, 1 - this.zoom);
+    this.up = Math.max(-reach, Math.min(reach, (this.up ?? 0) + at * half * (was - this.zoom)));
+  }
+  /** Een duwtje, om te zien hoe de stof meebeweegt: "draai", "sprong" of "wind". */
+  nudge(what) {
+    this.rouse();
+    this.auto = true;
+    if (what === "draai") this.vy = 8.5;
+    else if (what === "sprong") this.motion.hop();
+    else
+      this.motion.blow(
+        Math.cos(this.v.yaw) * 430 - Math.sin(this.v.yaw) * 200,
+        -Math.sin(this.v.yaw) * 430 - Math.cos(this.v.yaw) * 200,
+        1.5,
+      );
+    this.dirty = true;
   }
   /** Welk stuk raak je aan? */
   tap(e) {
@@ -150,9 +200,12 @@ export class Stage {
     while (g && !g.userData.id) g = g.parent;
     if (g && g === this.mate?.root) {
       this.mate.poke();
+      if (this.mate.mood === "verrast" || this.mate.mood === "trots") this.motion.hop();
       this.dirty = true;
       return;
     }
+    // tik je op de kleren, dan geven ze mee
+    if (hit) this.motion.blow(-Math.sin(this.v.yaw) * 620, -Math.cos(this.v.yaw) * 620, 0.28);
     this.o.onTap?.(g?.userData.id ?? null);
   }
   /** Iemand is er weer: even schrikken, dan door met de oude stemming. */
@@ -180,6 +233,7 @@ export class Stage {
     if (!this.mate) return;
     this.mate.feel("trots", 2.8);
     this.mate.nod = 1;
+    this.motion.hop();
   }
   move(dt) {
     const v = this.v;
@@ -222,16 +276,58 @@ export class Stage {
     const G = this.goal;
     if (G) {
       const k = 1 - Math.exp(-dt * 6);
-      if (v.mid.distanceTo(G.mid) > 0.05 || Math.abs(v.dist - G.dist * this.zoom) > 0.1) {
-        v.mid.lerp(G.mid, k);
+      const to = this.eye.copy(G.mid);
+      to.y += this.up ?? 0;
+      if (v.mid.distanceTo(to) > 0.02 || Math.abs(v.dist - G.dist * this.zoom) > 0.05) {
+        v.mid.lerp(to, k);
         v.dist += (G.dist * this.zoom - v.dist) * k;
         this.dirty = true;
       }
     }
+    if (this.rig && this.parts.size && !this.busy) this.live(dt);
+    this.was = v.yaw;
     if (this.dirty) {
       this.dirty = false;
+      this.mate?.near(v.fine);
       v.draw();
     }
+  }
+  /** Lijf en stof een beeldje verder. De camera draait om het lijf; voor de stof voelt dat als een lijf dat draait. */
+  live(dt) {
+    if (dt <= 0) return;
+    const w = (this.was - this.v.yaw) / dt,
+      M = this.motion,
+      sleepy = this.mate?.mood === "slaap",
+      p = this.mate ? M.step(dt, w, sleepy) : (M.step(dt, w), rest());
+    this.pose(p);
+    const t0 = performance.now(),
+      own = this.mate ? M.gust : null,
+      moving = !!this.mate || Math.abs(M.w) > 0.02 || this.swing;
+    if (moving) {
+      let fast = 0;
+      for (const g of this.parts.values()) {
+        const L = g.userData.live;
+        if (!L) continue;
+        L.step(Math.min(dt, 1 / 40), M.w, M.al, own);
+        fast = Math.max(fast, L.speed);
+      }
+      this.swing = fast > 1.5;
+      this.dirty = true;
+      // trage telefoon? Dan met minder stapjes per beeld
+      this.slow += (performance.now() - t0 - this.slow) * 0.05;
+      const n = this.slow > 10 ? 3 : this.slow < 5 ? 4 : 0;
+      if (n) for (const g of this.parts.values()) if (g.userData.live) g.userData.live.sub = n;
+    }
+  }
+  /** Zet het skelet, het maatje en alles wat eraan hangt in houding p. */
+  pose(p) {
+    const r = this.rig.set(p);
+    this.mate?.pose(r);
+    for (const g of this.parts.values())
+      for (const [w, b] of g.userData.tags || []) {
+        w.matrix.set(...r.m[b], 0, 0, 0, 1);
+        w.matrixWorldNeedsUpdate = true;
+      }
   }
   aim(jump) {
     const v = this.v,
@@ -330,13 +426,15 @@ export class Stage {
         await idle();
         if (!on()) return null;
         const q = points(p.im, p.meta);
-        this.cache.set(p.id, { q, front: cloth(p.im, q) });
+        this.cache.set(p.id, { q, front: cloth(p.im, q), nr: (this.count = (this.count ?? 0) + 1) });
       }
     // elke laag iets ruimer dan die eronder
     let chest = 0,
-      sleeve = 0,
-      deg = null;
-    const made = [];
+      sleeve = 0;
+    // armen ontspannen langs het lijf; onder een dikke jas staan ze iets verder uit
+    // altijd dezelfde stand, dan hoeft wat al genaaid is niet opnieuw als er een jas bij komt
+    const deg = 15,
+      made = [];
     for (const p of list) {
       const k = this.cache.get(p.id),
         layered = whole && p.rank >= 3 && p.rank < 9 && chest > 0,
@@ -345,43 +443,31 @@ export class Stage {
           : p.rank >= 4 && p.rank < 9 && this.o.open
             ? { open: true }
             : {};
-      if (whole && p.rank === 0) over.inseam = 70;
+      over.arm = deg;
+      if (whole && p.rank === 0) over.inseam = 80;
       else if (whole && !layered && p.rank < 9) over.ease = 1.15;
       this.at = p.id;
-      const t = tailor(p.im, p.meta, over, this.plain.has(p.id) ? { ...k.q, f: null } : k.q, k.front);
-      made.push({ p, t });
+      const key = JSON.stringify(over) + this.plain.has(p.id);
+      let t = k.cut?.get(key);
+      if (!t) {
+        t = tailor(p.im, p.meta, over, this.plain.has(p.id) ? { ...k.q, f: null } : k.q, k.front);
+        if (t.cloth) t.flat = t.cloth.pos.slice();
+        (k.cut ??= new Map()).set(key, t);
+        if (k.cut.size > 3) k.cut.delete(k.cut.keys().next().value);
+      }
+      made.push({ p, t, over: !!layered, key: `${p.id}${k.nr}${key}` });
       if (t.f === "t") {
         chest = Math.max(chest, t.chest);
-        if (t.cloth.girths.arm) sleeve = Math.max(sleeve, t.cloth.girths.arm[t.cloth.girths.arm.length >> 1][1]);
-        deg = Math.max(deg ?? 0, t.cloth.deg);
+        // een wijde korte mouw past opgevouwen onder een jas; alleen een lange mouw vraagt om een ruimere jas
+        const A = t.cloth.girths.arm;
+        if (A) sleeve = Math.max(sleeve, Math.min(A[A.length >> 1][1], A[A.length - 1][0] > 35 ? 99 : 12.5));
       }
     }
-    deg = deg ?? 18;
     const cloths = made.filter((m) => m.t.cloth),
       legs = cloths.some((m) => m.t.f === "b");
-    for (const m of cloths)
-      if (m.t.f === "t" && m.t.cloth.deg !== deg) {
-        const k = this.cache.get(m.p.id);
-        this.at = m.p.id;
-        m.t = tailor(
-          m.p.im,
-          m.p.meta,
-          {
-            chest: m.t.chest,
-            sleeve: 0,
-            arm: deg,
-            open: whole && m.p.rank >= 3 && opens(m.p.meta),
-            ease: whole && m.p.rank >= 1 ? 1.12 + 0.05 * m.p.rank : 1,
-          },
-          k.q,
-          k.front,
-        );
-      }
-    const body = bodyFor(
-        cloths.map((m) => m.t.cloth),
-        deg,
-        true,
-      ),
+    // een jas over een shirt heen is altijd ruimer: het lijf hoeft daar niet naar te kijken en blijft dus gelijk als de jas uitgaat
+    const near = cloths.filter((m) => !m.over).map((m) => m.t.cloth),
+      body = bodyFor(near, deg, true),
       next = new Map(),
       add = (m, g) => {
         g.userData.id = m.p.id;
@@ -391,48 +477,102 @@ export class Stage {
       for (const [id, g] of this.parts) if (next.get(id) !== g) this.drop(g);
       this.parts = next;
     };
-    let naked = null;
+    // hetzelfde lijf als net? Dan mag alles wat al genaaid is blijven
+    const size = (b) =>
+        [...Array(16)].map((_, i) => b.kT(78 + i * 4).toFixed(3)) + "" + b.parts.map((q) => [q[2].toFixed(2), q[3].toFixed(2)]),
+      bodyLegs = legs ? bodyFor(near, deg, false) : null,
+      same = size(body) + (bodyLegs ? size(bodyLegs) : "") + whole;
+    // de laatste paar lijven blijven bewaard, met alles wat er voor genaaid is
+    const kept = this.kept.get(same) ?? { nr: (this.count = (this.count ?? 0) + 1), rig: new Rig(body), sewn: new Map(), fields: null };
+    this.kept.delete(same);
+    this.kept.set(same, kept);
+    if (this.kept.size > 3) this.kept.delete(this.kept.keys().next().value);
+    const rig = (this.rig = kept.rig),
+      sewn = kept.sewn,
+      side = armAt(body);
+    let naked = null,
+      core,
+      all,
+      chain = "";
     if (cloths.length || this.mate) {
-      let core = new Field(body, true),
-        all = new Field(body);
-      naked = all;
-      const bodyLegs = legs
-        ? bodyFor(
-            cloths.map((m) => m.t.cloth),
-            deg,
-            false,
-          )
-        : null;
+      kept.fields ??= [new Field(body, true), new Field(body), bodyLegs && new Field(bodyLegs)];
+      [core, all] = kept.fields;
+      naked = kept.fields[2] ?? all;
       if (whole) {
         this.v.root.visible = this.parts.size > 0;
       }
       for (const m of cloths) {
+        chain += "/" + m.key;
+        const done = sewn.get(chain);
+        if (done) {
+          // opnieuw vooraan: het langst niet gebruikte valt er straks als eerste uit
+          sewn.delete(chain);
+          sewn.set(chain, done);
+          Object.assign(m, done.m);
+          ({ core, all } = done);
+          continue;
+        }
         tell("sew", m.p.id);
         this.at = m.p.id;
         await idle();
         if (!on()) return null;
-        const c = m.t.cloth;
+        const c = (m.grof = { ...m.t.cloth, pos: m.t.flat.slice() }),
+          sleeves = m.t.f === "t" && !c.bare;
         let F = [core, all];
         if (m.t.f === "b") {
-          const L = (naked = new Field(bodyLegs));
-          F = [L, L];
+          if (whole) {
+            const step = naked.clone().join((x, y, z) => foot(Math.abs(x), y, z) - 0.7, [-17, 0, -9], [17, 19, 17]);
+            F = [step, step];
+          } else F = [naked, naked];
         }
-        const s = sew(c, F, { frames: 110, floor: whole ? 2.5 : -1e9 });
-        while (!s.done) {
-          s.step(8);
-          await idle();
-          if (!on()) return null;
+        m.F = F;
+        // met geheven armen naaien en ze daarna laten zakken: zo komen de plooien onder de oksel en langs de mouw
+        const arms = (k) => ({ ...rest(), arm: [k, 0, 0, k, 0, 0] }),
+          floor = whole ? 1.2 : -1e9;
+        for (const s of [
+          () => sew(c, F, { frames: 64, sub: 10, floor, arms: side, pose: sleeves && { rig, at: () => arms(LIFT) } }),
+          () => {
+            m.fijn = refine(c);
+            return sew(m.fijn, F, {
+              frames: 56,
+              sub: 8,
+              floor,
+              arms: side,
+              tied: true,
+              posed: true,
+              pose: sleeves && { rig, at: (t) => (t < 0.45 ? arms(LIFT * (1 - ease(t / 0.45))) : null) },
+              damp: (t) => (t < 0.55 ? 0.99 : t < 0.85 ? 0.965 : 0.9),
+            });
+          },
+        ]) {
+          const q = s();
+          while (!q.done) {
+            // naaien in hapjes; tekent dit toestel langzaam, dan grotere hapjes, anders wacht je vooral op het beeld
+            const t = performance.now(),
+              bite = Math.max(28, Math.min(160, this.cost * 1.5));
+            do q.step(1);
+            while (!q.done && performance.now() - t < bite);
+            const u = performance.now();
+            await idle();
+            this.cost += (performance.now() - u - this.cost) * 0.3;
+            if (!on()) return null;
+          }
         }
+        iron(m.fijn, 3);
         if (whole) {
           core = core.clone();
           all = all.clone();
-          const N = normals(c);
-          core.wrap(c.pos, N, 0.55, c.group ? (i) => !c.group[i] : undefined);
-          all.wrap(c.pos, N, 0.55);
+          const N = normals(m.fijn),
+            g = m.fijn.group;
+          core.wrap(m.fijn.pos, N, 0.55, g ? (i) => !g[i] : undefined);
+          all.wrap(m.fijn.pos, N, 0.55);
         }
+        sewn.set(chain, { m: { grof: m.grof, fijn: m.fijn, F }, core, all });
+        if (sewn.size > 8) sewn.delete(sewn.keys().next().value);
       }
     }
     if (!on()) return null;
+    rig.set(rest());
     const fresh = [],
       tops = cloths.filter((m) => m.t.f === "t"),
       hat = list.some((p) => /muts|pet|hoed|cap\b/.test(text(p.meta)));
@@ -440,24 +580,53 @@ export class Stage {
       const { t } = m;
       this.at = m.p.id;
       if (t.cloth) {
-        const k = tops.indexOf(m);
-        const g = this.v.add(t.cloth, t.maps, {
+        const k = tops.indexOf(m),
+          // een laag eronder kent zijn buitenlagen: gaat de jas uit, dan mag die laag weer vrij bewegen
+          key = kept.nr + chain + k + cloths.slice(cloths.indexOf(m)).map((q) => q.key),
+          old = this.parts.get(m.p.id);
+        if (old?.userData.key === key) {
+          fresh.push([m, old]);
+          continue;
+        }
+        const live = new Live(m.grof, m.fijn, m.F, rig, {
+          hang: t.f === "t" ? 138 : t.f === "b" ? 102 : 104,
+          floppy: LOS[t.look.kind] ?? 1,
+          floor: whole ? 1.2 : -1e9,
+        });
+        // onder een jas met lange mouwen tekenen we de mouw van het shirt niet
+        const jas = k >= 0 && this.mate && tops.slice(k + 1).find((q) => q.fijn && (q.t.cloth.girths.arm?.at(-1)?.[0] ?? 0) > 30);
+        const g = this.v.add(m.fijn, t.maps, {
           ...t.look,
+          gone: jas ? covered(m.fijn, jas.fijn) : undefined,
+          live,
+          ao: shade(m.fijn, all),
           lift: Math.max(0, k) * 1.6 + (this.mate ? 1.2 : 0),
           under: k >= 0 && k < tops.length - 1,
         });
-        if (t.hood && (!hat || this.mate)) this.hood(g, t);
+        g.userData.key = key;
+        if (t.hood && (!hat || this.mate)) this.hood(g, { ...t, cloth: m.fijn });
+        // naar binnen toe is alles al genaaid: elke laag eronder blijft eronder
+        if (whole) for (const [, u] of fresh) if (u.userData.live) Live.layer(u.userData.live, live);
         fresh.push([m, g]);
       } else {
         const g = this.v.addPuff(t.puff, t.maps, t.look);
-        if (whole) this.put(m, g, t, body);
+        if (whole) {
+          this.put(m, g, t, body);
+          if (m.p.meta.category === "shoes" || (g.parent === this.v.root && !/muts|pet|hoed|cap\b/.test(text(m.p.meta)))) {
+            const o = new THREE.Group();
+            this.v.root.add(o);
+            this.tag(o, g, m.p.meta.category === "shoes" ? FOOT : /tas|rugzak/.test(text(m.p.meta)) ? FORE : CHEST);
+            fresh.push([m, o]);
+            continue;
+          }
+        }
         fresh.push([m, g]);
       }
     }
     this.at = null;
     if (this.mate) {
-      this.last = [naked, body];
-      this.mate.fit(naked, body, { cuffs: this.cuffs(cloths), shoes: list.some((p) => p.meta.category === "shoes") });
+      this.last = [naked, body, { rig }];
+      this.mate.fit(naked, body, { rig, cuffs: this.cuffs(cloths, body), shoes: list.some((p) => p.meta.category === "shoes") });
       const cap = fresh.find(([m]) => m.t.puff && /muts|pet|hoed|cap\b/.test(text(m.p.meta)));
       this.mate.hat(cap?.[1], cap?.[0].t.puff);
     }
@@ -467,6 +636,14 @@ export class Stage {
     this.aim();
     tell("done");
     return made.map(({ p, t }) => ({ id: p.id, sewn: !!t.cloth, iou: t.iou ?? t.points.iou }));
+  }
+  /** Laat iets hards (schoenen, tas, capuchon) aan een bot hangen. */
+  tag(g, o, bone) {
+    const w = new THREE.Group();
+    w.matrixAutoUpdate = false;
+    w.add(o);
+    g.add(w);
+    (g.userData.tags ??= []).push([w, bone]);
   }
   /** Zet de capuchon op de hals: precies waar de halspunten van de foto na het naaien zijn beland. */
   hood(g, t) {
@@ -498,47 +675,26 @@ export class Stage {
       q.scale.set(1, 0.72, 0.55);
       q.rotation.x = -2.05;
       q.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 1.5, (a[2] + b[2]) / 2 - 6.5);
-      return g.add(q);
+      return this.tag(g, q, CHEST);
     }
     h.position.set((a[0] + b[0]) / 2 - t.hood.foot[0], (a[1] + b[1]) / 2 - t.hood.foot[1], (a[2] + b[2]) / 2);
-    g.add(h);
+    this.tag(g, h, CHEST);
   }
-  /** Lange mouwen: midden en richting van de boord, rechts en links, gespiegeld naar rechts. Daar komt de hand uit. */
-  cuffs(cloths) {
-    const best = [null, null];
+  /** Lange mouwen: hoe ver langs de onderarm zit de boord? Daar komt de hand uit. Rechts en links, gespiegeld naar rechts. */
+  cuffs(cloths, body) {
+    const best = [null, null],
+      e = body.point(1, 28),
+      d = body.dir(1, 54);
     for (const { t } of cloths)
-      if (t.f === "t")
-        for (const s of [0, 1]) {
-          const sum = [0, 0, 0, 0],
-            up = [0, 0, 0, 0],
-            p = t.cloth.pos;
-          for (const P of t.cloth.panels) {
-            if (!P.name.startsWith("mouw")) continue;
-            for (const [ax, at] of P.open || []) {
-              const I = P.ids,
-                step = at === 0 ? 1 : -1,
-                row = (k) => (ax === "j" ? I.map((c) => c[at + step * k]) : I[at + step * k]);
-              for (const [R, o] of [
-                [row(0), sum],
-                [row(5), up],
-              ])
-                for (const v of R || [])
-                  if (v !== undefined && p[v * 3] < 0 === !!s) {
-                    o[0] += Math.abs(p[v * 3]);
-                    o[1] += p[v * 3 + 1];
-                    o[2] += p[v * 3 + 2];
-                    o[3]++;
-                  }
-            }
-          }
-          if (!sum[3] || !up[3]) continue;
-          const a = [0, 1, 2].map((k) => sum[k] / sum[3]),
-            b = [0, 1, 2].map((k) => up[k] / up[3]),
-            d = a.map((v, k) => v - b[k]),
-            l = Math.hypot(...d) || 1;
-          if (a[1] < 104 && (!best[s] || a[1] < best[s].at[1]))
-            best[s] = { at: a.map((v, k) => v - (d[k] / l) * 0.6), to: d.map((v) => v / l) };
-        }
+      for (const [s, ids, above] of t.cloth.cuffs?.rows || []) {
+        if (above) continue;
+        const p = t.cloth.pos,
+          far =
+            ids.reduce((q, v) => q + (Math.abs(p[v * 3]) - e[0]) * d[0] + (p[v * 3 + 1] - e[1]) * d[1] + (p[v * 3 + 2] - e[2]) * d[2], 0) /
+            ids.length,
+          i = s < 0 ? 1 : 0;
+        if (far > 16 && (!best[i] || far > best[i].far)) best[i] = { far, at: e.map((v, k) => v + d[k] * (far - 0.8)), to: d };
+      }
     return best;
   }
   /** Schoenen op de vloer, muts op het hoofd, tas naast de hand. */
@@ -574,6 +730,10 @@ export class Stage {
       this.v.dist = this.goal.dist;
     }
     this.mate?.settle(yaw);
+    if (this.rig && this.parts.size) {
+      this.pose(this.mate ? this.motion.at(this.at0 ?? 2.4) : rest());
+      for (const g of this.parts.values()) g.userData.live?.rest();
+    }
     this.v.draw();
   }
   turnTo(y) {
