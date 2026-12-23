@@ -331,6 +331,44 @@ function weave(kind) {
   t.needsUpdate = true;
   return t;
 }
+/** Een laag eroverheen wint bij het tekenen een paar centimeter van wat eronder zit: een puntje shirt prikt dan nooit door de jas. */
+function lift(grp, cm) {
+  const seen = new Set();
+  grp.traverse((q) => {
+    if (!q.material || seen.has(q.material)) return;
+    seen.add(q.material);
+    q.material.onBeforeCompile = (s) => {
+      s.uniforms.lift = { value: cm };
+      s.vertexShader = s.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float lift;")
+        .replace(
+          "#include <project_vertex>",
+          "#include <project_vertex>\nvec4 dichter = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + lift, 1.);\ngl_Position.z = dichter.z / dichter.w * gl_Position.w;",
+        );
+    };
+    q.material.customProgramCacheKey = () => "lift";
+  });
+}
+/** Voor- en achterkant delen hun rand niet: punten op dezelfde plek krijgen dezelfde richting, anders zie je daar een knik in het licht. */
+function weld(g) {
+  const p = g.attributes.position,
+    n = g.attributes.normal,
+    M = new Map(),
+    key = (i) => `${Math.round(p.getX(i) * 200)},${Math.round(p.getY(i) * 200)},${Math.round(p.getZ(i) * 200)}`;
+  for (let i = 0; i < p.count; i++) {
+    const k = key(i),
+      v = M.get(k) || [0, 0, 0];
+    v[0] += n.getX(i);
+    v[1] += n.getY(i);
+    v[2] += n.getZ(i);
+    M.set(k, v);
+  }
+  for (let i = 0; i < p.count; i++) {
+    const v = M.get(key(i)),
+      l = Math.hypot(...v) || 1;
+    n.setXYZ(i, v[0] / l, v[1] / l, v[2] / l);
+  }
+}
 export class Viewer {
   constructor(el, o = {}) {
     const r = (this.r = new THREE.WebGLRenderer({
@@ -343,7 +381,7 @@ export class Viewer {
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 1.0;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
     el.appendChild(r.domElement);
     this.el = el;
     const s = (this.scene = new THREE.Scene()),
@@ -433,6 +471,8 @@ export class Viewer {
       m.side = THREE.DoubleSide;
       add(collar(cloth, N, [im.front.width, im.front.height], cloth.collar), m);
     }
+    if (o.lift) lift(grp, o.lift);
+    if (o.under) grp.traverse((q) => (q.castShadow = false));
     this.root.add(grp);
     return grp;
   }
@@ -444,6 +484,7 @@ export class Viewer {
     if (p.tint) g.setAttribute("color", new THREE.BufferAttribute(p.tint, 3));
     g.setIndex([...p.front, ...p.back]);
     g.computeVertexNormals();
+    weld(g);
     g.addGroup(0, p.front.length, 0);
     g.addGroup(p.front.length, p.back.length, 1);
     const wv = weave(o.weave || "tricot");

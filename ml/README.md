@@ -1,7 +1,7 @@
 # Eigen modellen
 
-Drie kleine netwerken die samen in één blik op een foto werken: **herkennen** wat het is,
-**uitknippen** voor aan de rail, en **passen**: hoe goed stukken bij elkaar horen.
+Vier kleine netwerken: **herkennen** wat het is, **uitknippen** voor aan de rail, **passen** (hoe goed
+stukken bij elkaar horen) en de **kleermaker**, die de naden vindt om er een kledingstuk in 3D van te maken.
 
 # 1. Herkennen
 
@@ -148,6 +148,51 @@ Goed om te weten:
 - **De smaak is die van Polyvore rond 2015.** Het is een mening, geen wet.
 - **Twee bovenstukken over elkaar** komen te weinig voor; dat paar telt niet mee.
 - **De score is een percentage:** 80 betekent beter dan 80% van willekeurige combinaties van telefoonfoto's.
+
+# 4. De kleermaker (3D)
+
+Voor 3D moet de app weten waar de hals, oksels, boorden en zoom zitten. Een netwerk van 991.477 getallen
+wijst op één uitgeknipte foto tot 21 punten aan, en ziet tegelijk welke donkere plekken schaduw zijn. Hoe die
+punten een kledingstuk worden, staat in `tailor/README.md`.
+
+## Hoe het geleerd heeft
+
+- **Verzonnen kleding** (`garments.py`): 40.000 getekende shirts, truien, jassen, broeken en rokken, met echte stof uit
+  vrije foto's, plooien, scheve hoeken en slordige uitsnedes. Omdat ze getekend zijn, is elk punt precies bekend.
+- **Zelfstudie op echte foto's** (`teach.py`): het netwerk bekijkt elke oefenfoto acht keer, gespiegeld, gedraaid en
+  lichter. Alleen punten waar het acht keer hetzelfde ziet, tellen als les. Zo waren @BRUIKBAAR@ van de 553 echte foto's bruikbaar,
+  zonder dat iemand ze met de hand hoefde te markeren.
+- **Twee taken tegelijk**: punten en schaduw. De schaduwkaart haalt oude kreukels uit de stof.
+
+## Resultaat
+
+Gemeten op 21 echte telefoonfoto's die het netwerk nooit zag en die met de hand zijn gemarkeerd (`hand.py`).
+De afwijking is een deel van de grootte van het kledingstuk:
+
+| | Middelste afwijking | Gemiddeld | Binnen 5% |
+|---|---|---|---|
+| Alleen verzonnen kleding | 1,1% | 2,1% | 91% |
+| Met zelfstudie op echte foto's | @MED@ | @GEM@ | @BIN@ |
+
+Eenentwintig foto's is een kleine test, dus zie dit als richting en niet als garantie. Het gaat vooral mis bij mouwen die
+tegen het lijf aan liggen. Lukt een stuk niet, dan laat de app het als bolle vorm zien in plaats van genaaid.
+
+## Zelf trainen
+
+Zet in de map `CLOSETH_DATA` de mappen `train` en `test` (per foto een `.jpg` en een masker `.png` van 512 bij 512) en
+`images.csv` van de [clothing dataset](https://github.com/alexeygrigorev/clothing-dataset) (CC0). In `ml/tailor`:
+
+```bash
+python patches.py && python make.py 40000
+```
+
+```bash
+python train.py b.pt 800 0.003 && python teach.py b.pt real1
+```
+
+```bash
+python train.py c.pt 2000 0.0028 b.pt real1 && python export.py c.pt ../../tailor/src/net.json
+```
 
 # Alles opnieuw trainen
 

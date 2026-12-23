@@ -7,7 +7,8 @@ genereren, en pas ze virtueel op een foto van jezelf.
 
 - `mobile/`: Expo (React Native) app
 - `supabase/`: databaseschema (met RLS), storage-buckets en edge functions
-- `ml/`: training van de eigen modellen (herkennen, uitknippen, passen)
+- `ml/`: training van de eigen modellen (herkennen, uitknippen, passen, naden vinden)
+- `tailor/`: de kleermaker, die van een foto een kledingstuk in 3D maakt
 - `docs/ARCHITECTUUR.md`: technologiekeuze, kosten en schaalbaarheid
 
 ## Snelste manier (Windows): één bestand
@@ -39,6 +40,7 @@ Closeth draait voor eigen gebruik volledig gratis:
 | App op je telefoon | Expo Go (App Store / Play Store) | Geen Apple-ontwikkelaarsaccount nodig. |
 | Kleding herkennen | **Eigen neuraal netwerk (CNN)** in de serverfunctie | Geen sleutel of quotum, en je foto's gaan nergens anders heen. Zie `ml/README.md`. |
 | Kleding uitknippen en strijken | **Eigen model** in de serverfunctie | Je kleding hangt los aan de rail, zonder kreukels. De gewone foto blijft bewaard. |
+| Kleding in 3D | **Eigen model** en three.js, op je telefoon | Elke foto wordt een kledingstuk dat je kunt draaien en over elkaar kunt dragen. Er gaat niets naar een server. |
 | Outfits beoordelen | **Eigen pasmodel** in de serverfunctie | Score, uitleg en een ruiltip uit je eigen kast. Zie `ml/README.md`. |
 | Outfits genereren | Gemini of OpenRouter; anders de ingebouwde regelgenerator | De regelgenerator kijkt naar seizoen, formaliteit, warmte en kleurcombinaties, en springt ook in als de AI faalt. |
 | Online aanvullen | SerpApi Google Shopping (gratis: 250 zoekopdrachten per maand) | Vindt echte producten die je kast aanvullen, met outfits erbij om te passen. Zonder sleutel krijg je zoeklinks. |

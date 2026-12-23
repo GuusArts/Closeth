@@ -38,6 +38,7 @@ export class Stage {
     this.v = new Viewer(el, o);
     this.el = el;
     this.cache = new Map();
+    this.plain = new Set();
     this.parts = new Map();
     this.job = 0;
     this.spin = o.spin ?? 0.22;
@@ -218,6 +219,20 @@ export class Stage {
   }
   /** pieces: [{ id, im: ImageData, meta }]. Geeft per stuk terug hoe het gemaakt is. */
   async wear(pieces, tell = () => {}) {
+    for (;;) {
+      this.at = null;
+      try {
+        return await this.dress(pieces, tell);
+      } catch (e) {
+        // één lastig stuk mag nooit de hele outfit kosten: dat stuk komt er dan zonder naaien bij
+        const id = this.at;
+        if (id == null || this.plain.has(id)) throw e;
+        console.warn("kleermaker: zonder naaien", id, e);
+        this.plain.add(id);
+      }
+    }
+  }
+  async dress(pieces, tell) {
     const job = ++this.job,
       on = () => job === this.job,
       list = pieces.map((p) => ({ ...p, rank: rank(p.meta) })).sort((a, b) => a.rank - b.rank),
@@ -225,6 +240,7 @@ export class Stage {
     for (const p of list)
       if (!this.cache.has(p.id)) {
         tell("cut", p.id);
+        this.at = p.id;
         await idle();
         if (!on()) return null;
         const q = points(p.im, p.meta);
@@ -245,7 +261,8 @@ export class Stage {
             : {};
       if (whole && p.rank === 0) over.inseam = 70;
       else if (whole && !layered && p.rank < 9) over.ease = 1.15;
-      const t = tailor(p.im, p.meta, over, k.q, k.front);
+      this.at = p.id;
+      const t = tailor(p.im, p.meta, over, this.plain.has(p.id) ? { ...k.q, f: null } : k.q, k.front);
       made.push({ p, t });
       if (t.f === "t") {
         chest = Math.max(chest, t.chest);
@@ -259,11 +276,11 @@ export class Stage {
     for (const m of cloths)
       if (m.t.f === "t" && m.t.cloth.deg !== deg) {
         const k = this.cache.get(m.p.id);
+        this.at = m.p.id;
         m.t = tailor(
           m.p.im,
           m.p.meta,
           {
-            ...(m.t.cloth.open ? {} : {}),
             chest: m.t.chest,
             sleeve: 0,
             arm: deg,
@@ -303,6 +320,7 @@ export class Stage {
       }
       for (const m of cloths) {
         tell("sew", m.p.id);
+        this.at = m.p.id;
         await idle();
         if (!on()) return null;
         const c = m.t.cloth;
@@ -327,22 +345,55 @@ export class Stage {
       }
     }
     if (!on()) return null;
-    const fresh = [];
+    const fresh = [],
+      tops = cloths.filter((m) => m.t.f === "t"),
+      hat = list.some((p) => /muts|pet|hoed|cap\b/.test(text(p.meta)));
     for (const m of made) {
       const { t } = m;
-      if (t.cloth) fresh.push([m, this.v.add(t.cloth, t.maps, t.look)]);
-      else {
+      this.at = m.p.id;
+      if (t.cloth) {
+        const k = tops.indexOf(m);
+        const g = this.v.add(t.cloth, t.maps, { ...t.look, lift: Math.max(0, k) * 1.6, under: k >= 0 && k < tops.length - 1 });
+        if (t.hood && !hat) this.hood(g, t);
+        fresh.push([m, g]);
+      } else {
         const g = this.v.addPuff(t.puff, t.maps, t.look);
         if (whole) this.put(m, g, t, body);
         fresh.push([m, g]);
       }
     }
+    this.at = null;
     for (const [m, g] of fresh) add(m, g);
     swap();
     this.v.root.visible = true;
     this.aim();
     tell("done");
     return made.map(({ p, t }) => ({ id: p.id, sewn: !!t.cloth, iou: t.iou ?? t.points.iou }));
+  }
+  /** Zet de capuchon op de hals: precies waar de halspunten van de foto na het naaien zijn beland. */
+  hood(g, t) {
+    const c = t.cloth,
+      find = (p) => {
+        let best = 1e9,
+          v = 0;
+        for (const P of c.panels)
+          if (P.face > 0 && P.name.startsWith("voor"))
+            P.uv.forEach((col, i) =>
+              col.forEach((q, j) => {
+                const e = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2;
+                if (e < best) {
+                  best = e;
+                  v = P.ids[i][j];
+                }
+              }),
+            );
+        return [0, 1, 2].map((k) => c.pos[v * 3 + k]);
+      },
+      a = find(t.points.L.nL),
+      b = find(t.points.L.nR),
+      h = this.v.addPuff(t.hood.puff, t.hood.maps, t.look);
+    h.position.set((a[0] + b[0]) / 2 - t.hood.foot[0], (a[1] + b[1]) / 2 - t.hood.foot[1], (a[2] + b[2]) / 2);
+    g.add(h);
   }
   /** Schoenen op de vloer, muts op het hoofd, tas naast de hand. */
   put(m, g, t, body) {

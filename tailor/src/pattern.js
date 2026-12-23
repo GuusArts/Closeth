@@ -480,7 +480,13 @@ export function top(L, inside, o = {}) {
       B.panel("mouw" + s, F, G, -s, 1, [["j", S, 0, K]]);
       B.panel("mouwachter" + s, Bk, G, s, -1, [["j", S, 0, K]]);
     }
-  } else for (const i of [0, N]) for (const p of B.panels) p.open.push(["i", i, Ja, M]);
+  } else
+    for (const p of B.panels) {
+      // bij een open jas heeft elk voorpand maar één armsgat
+      const n = p.ids.length - 1;
+      if (p.name !== "voorR") p.open.push(["i", 0, Ja, M]);
+      if (p.name !== "voorL") p.open.push(["i", n, Ja, M]);
+    }
   B.seams(m.bend * 0.6);
   const row = (I, j, a, b) => {
     const q = [];

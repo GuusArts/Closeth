@@ -1,4 +1,5 @@
 // De hele weg van uitgeknipte foto naar 3D-stuk: punten zoeken, controleren, knippen en klaarleggen.
+import { hood, hoodArea, without } from "./hood.js";
 import { load, prepare, run } from "./net.js";
 import { top, trousers, skirt, STOF } from "./pattern.js";
 import { puff } from "./puff.js";
@@ -160,8 +161,10 @@ export function tailor(im, m = {}, over = {}, q = net || m.L ? points(im, m) : {
       };
     if (q.bare) o.sleeveless = true;
     const c = { t: top, b: trousers, s: skirt }[q.f](q.L, ins, o),
-      iou = cover(c, im);
-    if (iou > 0.72)
+      area = q.f === "t" ? hoodArea(im, q.L, has(m, /hoodie|capuchon|parka|anorak/)) : null,
+      iou = cover(c, area ? without(im, area) : im);
+    if (iou > 0.72) {
+      const maps = { front, back: backside(front, c, o.pattern), inside: inside(front) };
       return {
         cloth: c,
         chest: o.chest ?? 51,
@@ -170,8 +173,10 @@ export function tailor(im, m = {}, over = {}, q = net || m.L ? points(im, m) : {
         front,
         f: q.f,
         look: { ...o.look, cm: [im.width * c.px, im.height * c.px] },
-        maps: { front, back: backside(front, c, o.pattern), inside: inside(front) },
+        maps,
+        hood: area && hood(im, area, maps.back, c.px),
       };
+    }
     q.iou = iou;
   }
   const cm =
@@ -200,6 +205,20 @@ export function tailor(im, m = {}, over = {}, q = net || m.L ? points(im, m) : {
     front,
     f: null,
     look: hat && !has(m, /pet|cap/) ? { weave: "brei", relief: 0.5, rough: 0.9 } : {},
-    maps: { front, back: hat ? backside(front, { box: [w * 0.25, h * 0.35, w * 0.75, h * 0.9], sides: p.sides }, "solid") : front },
+    maps: {
+      front,
+      back: hat
+        ? backside(
+            front,
+            {
+              box: [w * 0.25, h * 0.35, w * 0.75, h * 0.9],
+              soft: 0.2,
+              // van onder naar boven, zoals bij de naden van een kledingstuk
+              sides: p.sides.map((s) => [...s].sort((a, b) => b[1] - a[1])),
+            },
+            "solid",
+          )
+        : front,
+    },
   };
 }

@@ -202,15 +202,38 @@ function quilt(im, src, w, h, b, lock) {
     }
   return out;
 }
+const ss = (a, b, x) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** Bij de zijnaad vloeit voor over in achter. sides: de twee randen van onder naar boven; soft: breedte van de overgang. */
+export function flank(back, front, sides, soft) {
+  const { width: w, height: h, data: d } = front,
+    o = back.data,
+    [Lf, Rt] = sides,
+    mix = (i, t) => {
+      for (let k = 0; k < 3; k++) o[i + k] += (d[i + k] - o[i + k]) * t;
+    },
+    at = (P, y) => {
+      let b = P[0];
+      for (const p of P) if (Math.abs(p[1] - y) < Math.abs(b[1] - y)) b = p;
+      return b[0];
+    },
+    top = Math.min(Lf[Lf.length - 1][1], Rt[Rt.length - 1][1]),
+    pad = soft ? w * 0.06 : 0;
+  for (let y = Math.max(0, Math.round(top)); y < h; y++) {
+    const l = at(Lf, y),
+      q = at(Rt, y),
+      m = (q - l) * (soft ?? 0.09);
+    for (let x = Math.max(0, (l - pad) | 0); x < l + m && x < w; x++) mix((y * w + x) * 4, 1 - ss(l, l + m, x));
+    for (let x = Math.min(w - 1, (q + pad) | 0); x > q - m && x >= 0; x--) mix((y * w + x) * 4, 1 - ss(0, m, q - x));
+  }
+}
 /** Achterkant van de stof. kind: solid, striped, checked of iets anders (bloemen, dierenprint). Leeg = zelf meten. */
 export function backside(im, cloth, kind) {
   const r = plain(im, cloth.box.map(Math.round), kind),
     { width: w, height: h, data: d } = im,
     o = r.data,
-    ss = (a, b, x) => {
-      const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-      return t * t * (3 - 2 * t);
-    },
     mix = (i, t) => {
       for (let k = 0; k < 3; k++) o[i + k] += (d[i + k] - o[i + k]) * t;
     };
@@ -221,22 +244,7 @@ export function backside(im, cloth, kind) {
       for (let x = 0; x < w; x++) mix((y * w + x) * 4, t);
     }
   } // broekspijpen: achter gelijk aan voor
-  else if (cloth.sides) {
-    const [Lf, Rt] = cloth.sides,
-      at = (P, y) => {
-        let b = P[0];
-        for (const p of P) if (Math.abs(p[1] - y) < Math.abs(b[1] - y)) b = p;
-        return b[0];
-      },
-      top = Math.min(Lf[Lf.length - 1][1], Rt[Rt.length - 1][1]);
-    for (let y = Math.max(0, Math.round(top)); y < h; y++) {
-      const l = at(Lf, y),
-        q = at(Rt, y),
-        m = (q - l) * 0.09;
-      for (let x = Math.max(0, l | 0); x < l + m && x < w; x++) mix((y * w + x) * 4, 1 - ss(l, l + m, x));
-      for (let x = Math.min(w - 1, q | 0); x > q - m && x >= 0; x--) mix((y * w + x) * 4, 1 - ss(0, m, q - x));
-    }
-  } // bij de zijnaad vloeit voor over in achter
+  else if (cloth.sides) flank(r, im, cloth.sides, cloth.soft);
   return r;
 }
 function plain(im, box, kind) {
