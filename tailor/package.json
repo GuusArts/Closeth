@@ -1,0 +1,14 @@
+{
+  "name": "closeth-tailor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs ../mobile/src/lib/tailor-page.ts"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

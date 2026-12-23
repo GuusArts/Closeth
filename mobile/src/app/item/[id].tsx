@@ -1,13 +1,12 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Cutout } from "@/components/Cutout";
+import { ItemStage } from "@/components/ItemStage";
 import { dayLabel } from "@/lib/daily";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { ChipRow } from "@/components/ChipRow";
 import { ItemEditor, WarmthPicker, fieldsFrom, type ItemFields } from "@/components/ItemEditor";
-import { ItemImage } from "@/components/ItemImage";
 import { Screen } from "@/components/Screen";
 import { StatusBadge } from "@/components/StatusBadge";
 import { addPhotos, choosePhoto, classifyItem, errorMessage, MAX_PHOTOS, pickImages, type PickSource } from "@/lib/api";
@@ -29,7 +28,6 @@ export default function ItemDetail() {
   const userId = useUserId();
   const { data: item, loading, reload } = useItem(id);
   const [editing, setEditing] = useState(false);
-  const [original, setOriginal] = useState(false);
   const stage = useWindowDimensions().width - PAGE * 2;
   const [fields, setFields] = useState<ItemFields | null>(null);
   const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo">(null);
@@ -124,18 +122,7 @@ export default function ItemDetail() {
           ),
         }}
       />
-      {item.cutout_path && !original ? (
-        <View style={[styles.image, styles.stage]} accessible accessibilityRole="image" accessibilityLabel={item.name ?? "Kledingstuk"}>
-          <Cutout item={item} width={stage - 48} height={(stage * 4) / 3 - 48} />
-        </View>
-      ) : (
-        <ItemImage path={item.image_path} color={item.primary_color} style={styles.image} accessibilityLabel={item.name ?? "Kledingstuk"} />
-      )}
-      {item.cutout_path && (
-        <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setOriginal(!original)} style={styles.flip}>
-          <Text style={styles.flipText}>{original ? "toon uitgeknipt en gestreken" : "toon de gewone foto"}</Text>
-        </Pressable>
-      )}
+      <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={stage} />
       <View style={{ marginTop: space.md, gap: space.sm }}>
         <PhotoStrip
           item={item}
@@ -237,10 +224,6 @@ function TagBlock({ title, values }: { title: string; values: string[] }) {
 }
 
 const styles = StyleSheet.create({
-  image: { width: "100%", aspectRatio: 3 / 4, borderRadius: radius.hero, marginTop: space.sm },
-  stage: { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" },
-  flip: { alignSelf: "center", marginTop: space.md },
-  flipText: { ...type.eyebrow, color: colors.ink, textDecorationLine: "underline" },
   titleBlock: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", marginTop: space.xl, marginBottom: space.sm },
   card: {
     backgroundColor: colors.surface,

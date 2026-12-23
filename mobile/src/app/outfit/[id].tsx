@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import { FitCard } from "@/components/FitCard";
 import { IconButton } from "@/components/IconButton";
 import { Cutout } from "@/components/Cutout";
+import { OutfitStage } from "@/components/OutfitStage";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ShopBadge } from "@/components/ShopBadge";
 import { VerdictRow } from "@/components/VerdictRow";
@@ -63,7 +64,8 @@ export default function OutfitDetail() {
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
-      <View style={{ height: insets.top + space.sm + 52 }}>
+      <View style={styles.hero}>
+        <OutfitStage items={items} top={insets.top} onChange={() => router.push({ pathname: "/rondom", params: { ids: items.map((i) => i.id).join(",") } })} />
         <View style={[styles.heroBar, { top: insets.top + space.sm }]}>
           <IconButton variant="glass" icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
           <IconButton
@@ -166,9 +168,8 @@ export default function OutfitDetail() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   hero: {
-    backgroundColor: colors.surfaceAlt,
-    alignItems: "center",
-    paddingBottom: space.xxl,
+    backgroundColor: colors.pink,
+    overflow: "hidden",
     borderBottomLeftRadius: radius.hero,
     borderBottomRightRadius: radius.hero,
   },

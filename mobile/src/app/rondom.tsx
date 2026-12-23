@@ -1,0 +1,228 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useMemo, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Cutout } from "@/components/Cutout";
+import { FlatLook } from "@/components/FlatLook";
+import { Icon, type IconName } from "@/components/Icon";
+import { IconButton } from "@/components/IconButton";
+import { Stage3D } from "@/components/Stage3D";
+import { usePieces, type StageMessage } from "@/components/stage3d";
+import { errorMessage } from "@/lib/api";
+import { useUserId } from "@/lib/auth";
+import { useItems } from "@/lib/data";
+import { saveOutfit } from "@/lib/outfits";
+import { colors, fonts, PAGE, space, type } from "@/lib/theme";
+import type { ClothingItem } from "@/lib/types";
+import { useFit } from "@/lib/useFit";
+
+type Slot = "extra" | "coat" | "layer" | "top" | "bottom" | "shoes";
+type Worn = Record<Slot, string[]>;
+
+/** Van boven naar beneden, zoals je het ook aanhebt. */
+const SLOTS: { slot: Slot; label: string; icon: IconName; from: string[] }[] = [
+  { slot: "extra", label: "Muts, tas en meer", icon: "accessory", from: ["accessory"] },
+  { slot: "coat", label: "Jas", icon: "outerwear", from: ["outerwear"] },
+  { slot: "layer", label: "Laag erover", icon: "stack", from: ["top"] },
+  { slot: "top", label: "Boven", icon: "top", from: ["top", "dress"] },
+  { slot: "bottom", label: "Onder", icon: "bottom", from: ["bottom"] },
+  { slot: "shoes", label: "Schoenen", icon: "shoes", from: ["shoes"] },
+];
+const OVER = /vest|trui|hoodie|overhemd|sweater/i;
+const STRIP = 176;
+
+/** Verdeelt losse stukken over het lichaam. Bij twee bovenstukken gaat de trui of het vest eroverheen. */
+function dressUp(items: ClothingItem[]): Worn {
+  const of = (c: string) => items.filter((i) => i.category === c).map((i) => i.id);
+  const tops = items.filter((i) => i.category === "top").sort((a, b) => Number(OVER.test(a.subcategory ?? "")) - Number(OVER.test(b.subcategory ?? "")));
+  const under = [...of("dress"), ...tops.map((i) => i.id)];
+  return { extra: of("accessory").slice(0, 3), coat: of("outerwear").slice(0, 1), layer: under.slice(1, 2), top: under.slice(0, 1), bottom: of("bottom").slice(0, 1), shoes: of("shoes").slice(0, 1) };
+}
+
+/** Je outfit staat in 3D voor je. Tik op een plek op het lichaam om daar iets aan of uit te doen. */
+export default function Around() {
+  const { ids } = useLocalSearchParams<{ ids?: string }>();
+  const userId = useUserId();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const { data: all, loading } = useItems();
+  const [chosen, setChosen] = useState<Worn | null>(null);
+  const [slot, setSlot] = useState<Slot>("top");
+  const [state, setState] = useState<StageMessage>({ type: "busy", step: "photo" });
+  const [saving, setSaving] = useState(false);
+  const [sewn, setSewn] = useState(false);
+
+  const items = useMemo(() => all.filter((i) => i.cutout_path), [all]);
+  const start = useMemo(() => {
+    const wanted = ids ? ids.split(",") : [];
+    const mine = items.filter((i) => wanted.includes(i.id));
+    if (mine.length) return dressUp(mine);
+    const first = (c: string) => items.filter((i) => i.category === c).slice(0, 1);
+    return dressUp([...first("top"), ...first("bottom"), ...first("shoes")]);
+  }, [ids, items]);
+  const worn = chosen ?? start;
+  const find = (id: string) => items.find((i) => i.id === id);
+  const outfit = SLOTS.flatMap((s) => worn[s.slot].map(find)).filter((i): i is ClothingItem => Boolean(i));
+  const pieces = usePieces(outfit, worn.layer[0]);
+  const { feedback } = useFit(outfit.map((i) => i.id));
+
+  const active = SLOTS.find((s) => s.slot === slot)!;
+  const options = items.filter((i) => i.category && active.from.includes(i.category) && !(slot === "layer" && worn.top.includes(i.id)) && !(slot === "top" && worn.layer.includes(i.id)));
+  const busy = outfit.length > 0 && state.type !== "done" && state.type !== "tap" && state.type !== "fail";
+  const sewing = state.type === "busy" && state.id ? find(state.id) : undefined;
+
+  function toggle(item: ClothingItem) {
+    const now = worn[slot];
+    const on = now.includes(item.id);
+    const next = on ? now.filter((x) => x !== item.id) : slot === "extra" ? [...now.slice(-2), item.id] : [item.id];
+    // Een jurk doet het alleen; een broek erbij haalt de jurk weer uit.
+    const clear: Partial<Worn> = !on && item.category === "dress" ? { bottom: [] } : {};
+    if (!on && slot === "bottom" && find(worn.top[0])?.category === "dress") clear.top = [];
+    setState({ type: "busy", step: "photo" });
+    setChosen({ ...worn, ...clear, [slot]: next });
+  }
+
+  function onMessage(message: StageMessage) {
+    if (message.type === "tap") {
+      const id = pieces.find((p) => p.key === message.key)?.id;
+      const hit = id && SLOTS.find((s) => worn[s.slot].includes(id));
+      if (hit) setSlot(hit.slot);
+      return;
+    }
+    if (message.type === "done" && message.pieces.length) setSewn(true);
+    setState(message);
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const id = await saveOutfit(userId, outfit);
+      router.replace({ pathname: "/outfit/[id]", params: { id } });
+    } catch (err) {
+      Alert.alert("Bewaren mislukt", errorMessage(err));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <View style={styles.root}>
+      <StatusBar style="dark" />
+      {!sewn && (
+        <View style={[styles.stage, styles.flat, { top: insets.top + 56, bottom: STRIP + insets.bottom, width: width - 34 }]}>
+          <FlatLook items={outfit} width={(width - 34) * 0.8} height={(height - insets.top - insets.bottom - 56 - STRIP) * 0.97} />
+        </View>
+      )}
+      {outfit.length > 0 && (
+        <Stage3D pieces={pieces} open onMessage={onMessage} style={[styles.stage, { top: insets.top + 52, bottom: STRIP + insets.bottom, width: width - 34 }]} />
+      )}
+
+      <View style={[styles.bar, { top: insets.top + space.sm }]}>
+        <IconButton variant="glass" icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
+        {feedback && !busy && (
+          <Pressable accessibilityRole="button" accessibilityLabel={feedback.text} onPress={() => Alert.alert(feedback.verdict, feedback.text)} style={styles.score}>
+            <Text style={styles.scoreNumber}>{feedback.score}</Text>
+            <Text style={styles.scoreWord} numberOfLines={1}>
+              {feedback.verdict}
+            </Text>
+          </Pressable>
+        )}
+        {busy && (
+          <View style={styles.score}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={styles.scoreWord} numberOfLines={1}>
+              {sewing ? `naait ${(sewing.subcategory ?? sewing.name ?? "stuk").toLowerCase()}` : "legt alles klaar"}
+            </Text>
+          </View>
+        )}
+        <Pressable accessibilityRole="button" accessibilityLabel="Bewaar deze outfit" disabled={saving || outfit.length < 2} onPress={save} style={[styles.save, outfit.length < 2 && { opacity: 0.35 }]}>
+          {saving ? <ActivityIndicator size="small" color={colors.onInk} /> : <Text style={styles.saveText}>Bewaar</Text>}
+        </Pressable>
+      </View>
+
+      {state.type === "fail" && (
+        <Text style={[type.small, styles.fail]}>3D lukt niet op dit toestel. Je outfit kun je gewoon bewaren.</Text>
+      )}
+      {!loading && items.length === 0 && (
+        <Text style={[type.body, styles.fail]}>Hang eerst kleding op. Zodra een stuk is uitgeknipt, kun je het hier van alle kanten bekijken.</Text>
+      )}
+
+      {/* Elke plek op het lichaam heeft een vaste knop; wat je aanhebt zie je erin. */}
+      <View style={[styles.body, { top: insets.top + 74, bottom: STRIP + insets.bottom + space.sm }]} pointerEvents="box-none">
+        {SLOTS.map((s) => {
+          const has = worn[s.slot].map(find).filter((i): i is ClothingItem => Boolean(i));
+          const on = s.slot === slot;
+          return (
+            <Pressable
+              key={s.slot}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={has.length ? `${s.label}: ${has.map((i) => i.name).join(", ")}` : `${s.label}: niets aan`}
+              onPress={() => setSlot(s.slot)}
+              style={[styles.spot, has.length ? styles.spotFull : styles.spotEmpty, on && styles.spotOn, on && !has.length && styles.spotOnEmpty]}
+            >
+              {has.length ? <Cutout item={has[has.length - 1]} width={40} height={42} /> : <Icon name={s.icon} size={20} color={on ? colors.onInk : colors.primary} weight="regular" />}
+              {has.length > 1 && <Text style={styles.count}>{has.length}</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={[styles.sheet, { height: STRIP + insets.bottom, paddingBottom: insets.bottom }]}>
+        <View style={styles.sheetHead}>
+          <Text style={type.h3}>{active.label}</Text>
+          <Text style={type.small}>{options.length === 0 ? "" : worn[slot].length ? "tik nog eens om uit te doen" : "tik om aan te doen"}</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+          {options.map((item) => {
+            const on = worn[slot].includes(item.id);
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${item.name ?? "Kledingstuk"}${on ? ", aan" : ""}`}
+                onPress={() => toggle(item)}
+                style={({ pressed }) => [styles.option, on && styles.optionOn, pressed && { opacity: 0.7 }]}
+              >
+                <Cutout item={item} width={76} height={88} />
+              </Pressable>
+            );
+          })}
+          {options.length === 0 && !loading && (
+            <Pressable accessibilityRole="button" onPress={() => router.push("/add-item")} style={styles.none}>
+              <Icon name="add" size={18} color={colors.primary} weight="bold" />
+              <Text style={[type.bodyMedium, { color: colors.primary }]}>Hang iets op voor deze plek</Text>
+            </Pressable>
+          )}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.pink },
+  stage: { position: "absolute", left: 0 },
+  flat: { alignItems: "center", justifyContent: "center" },
+  bar: { position: "absolute", left: PAGE, right: PAGE, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
+  score: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.sm, height: 44, paddingHorizontal: space.md, borderRadius: 22, backgroundColor: colors.bg },
+  scoreNumber: { fontFamily: fonts.display, fontSize: 20, letterSpacing: -0.6, color: colors.smart },
+  scoreWord: { ...type.small, flexShrink: 1, color: colors.ink },
+  save: { height: 44, minWidth: 86, paddingHorizontal: space.lg, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary },
+  saveText: { ...type.h3, color: colors.onInk },
+  fail: { position: "absolute", top: "34%", left: PAGE * 2, right: PAGE * 3, textAlign: "center", color: colors.inkSoft },
+  body: { position: "absolute", right: space.md, justifyContent: "space-evenly" },
+  spot: { width: 54, height: 54, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 2 },
+  spotFull: { backgroundColor: colors.bg, borderColor: colors.bg },
+  spotEmpty: { borderColor: colors.primary, borderStyle: "dashed" },
+  spotOn: { borderColor: colors.primary, borderStyle: "solid" },
+  spotOnEmpty: { backgroundColor: colors.primary },
+  count: { position: "absolute", right: -4, top: -6, minWidth: 20, height: 20, borderRadius: 10, overflow: "hidden", textAlign: "center", fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 20, color: colors.onInk, backgroundColor: colors.primary },
+  sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  sheetHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: PAGE, paddingTop: space.lg, paddingBottom: space.sm },
+  strip: { paddingHorizontal: PAGE - 6, gap: space.sm, alignItems: "center" },
+  option: { padding: 8, borderRadius: 18, borderWidth: 2, borderColor: "transparent" },
+  optionOn: { borderColor: colors.primary, backgroundColor: colors.surface },
+  none: { flexDirection: "row", alignItems: "center", gap: space.sm, height: 88, paddingHorizontal: space.sm },
+});

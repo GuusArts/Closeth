@@ -63,6 +63,7 @@ function RootNavigator() {
         <Stack.Screen name="wardrobe" options={{ title: "Alles wat er hangt" }} />
         <Stack.Screen name="log" options={{ title: "Draaglogboek" }} />
         <Stack.Screen name="item/[id]" options={{ title: "" }} />
+        <Stack.Screen name="rondom" options={{ headerShown: false }} />
         <Stack.Screen name="outfit/new" options={{ title: "Zelf samenstellen" }} />
         <Stack.Screen name="outfit/generate" options={{ title: "Genereer met AI" }} />
         <Stack.Screen name="outfit/[id]" options={{ headerShown: false }} />

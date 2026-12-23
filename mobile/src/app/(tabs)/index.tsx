@@ -227,10 +227,17 @@ export default function RailScreen() {
                 <Icon name="shuffle" size={20} color={colors.onInk} weight="regular" />
                 <Text style={styles.dashedText}>Verras me</Text>
               </Pressable>
-              <Button label="Bewaar outfit" variant="secondary" onPress={save} loading={saving} disabled={!complete} style={{ flex: 1.2 }} />
+              <Button
+                label="Bekijk in 3D"
+                variant="secondary"
+                onPress={() => router.push({ pathname: "/rondom", params: { ids: chosen.map((i) => i.id).join(",") } })}
+                disabled={!chosen.some((i) => i.cutout_path)}
+                style={{ flex: 1.2 }}
+              />
             </View>
             <View style={styles.links}>
               {options.length > 0 && !adding && <TextLink label="+ laag" onPress={() => setAdding(true)} />}
+              {!adding && complete && <TextLink label={saving ? "bewaren…" : "bewaar outfit"} onPress={() => !saving && save()} />}
               {adding &&
                 options.map((o) => (
                   <TextLink
