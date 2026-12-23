@@ -195,9 +195,11 @@ export function tailor(im, m = {}, over = {}, q = net || m.L ? points(im, m) : {
                   : m.category === "accessory"
                     ? 26
                     : 70,
-    flat = m.category === "shoes" && im.width < im.height * 1.3;
-  const hat = has(m, /pet|muts|hoed|cap/),
-    p = (flat && shoes(im)) || puff(im, { cm, floor: flat, fat: m.category === "shoes" ? 0.95 : 0.8, round: hat ? 1.08 : 0 }),
+    flat = m.category === "shoes" && im.width < im.height * 1.1; // een paar recht van boven is hoger dan breed
+  // rond als een muts; een pet met klep houdt zijn eigen vorm
+  const ratio = im.width / im.height,
+    hat = has(m, /pet|muts|hoed|cap/) && (!has(m, /pet|cap/) || (ratio > 0.95 && ratio < 1.45)),
+    p = (flat && shoes(im)) || puff(im, { cm, fat: m.category === "shoes" ? 0.95 : 0.8, round: hat ? 1.08 : 0 }),
     { width: w, height: h } = im;
   return {
     puff: p,
@@ -207,7 +209,7 @@ export function tailor(im, m = {}, over = {}, q = net || m.L ? points(im, m) : {
     look: hat && !has(m, /pet|cap/) ? { weave: "brei", relief: 0.5, rough: 0.9 } : {},
     maps: {
       front,
-      back: hat
+      back: p.sides
         ? backside(
             front,
             {

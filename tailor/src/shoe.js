@@ -128,6 +128,8 @@ export function shoes(im, o = {}) {
     }
     return { q, mx, my, cx, cy, a, b, down: hi >= lo, sure: Math.abs(hi - lo) / (hi + lo) };
   });
+  // alleen recht van boven klopt dit: schuin gefotografeerd zijn de vlekken scheef of te breed, dan liever de foto bol
+  if ((info.length === 1 && w > h * 0.55) || info.some((I) => Math.abs(I.cy) < 0.86 || (I.b - I.a) ** 2 < I.q.length * 1.75)) return null;
   // de bal van de voet is breder dan de hiel; beide schoenen wijzen dezelfde kant op
   const down = info.reduce((s, i) => s + (i.down ? 1 : -1) * i.sure, 0) >= 0,
     len = Math.max(...info.map((i) => i.b - i.a)) * st;
@@ -307,7 +309,7 @@ export function shoes(im, o = {}) {
     kind: "puff",
     pair: parts.length === 2,
     stand: true,
-    sides: [[], []],
+    sides: null,
     pos: Float32Array.from(pos),
     uv: Float32Array.from(uv),
     tint: Float32Array.from(tint),

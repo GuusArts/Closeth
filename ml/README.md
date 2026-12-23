@@ -160,7 +160,7 @@ punten een kledingstuk worden, staat in `tailor/README.md`.
 - **Verzonnen kleding** (`garments.py`): 40.000 getekende shirts, truien, jassen, broeken en rokken, met echte stof uit
   vrije foto's, plooien, scheve hoeken en slordige uitsnedes. Omdat ze getekend zijn, is elk punt precies bekend.
 - **Zelfstudie op echte foto's** (`teach.py`): het netwerk bekijkt elke oefenfoto acht keer, gespiegeld, gedraaid en
-  lichter. Alleen punten waar het acht keer hetzelfde ziet, tellen als les. Zo waren @BRUIKBAAR@ van de 553 echte foto's bruikbaar,
+  lichter. Alleen punten waar het acht keer hetzelfde ziet, tellen als les. Zo waren 515 van de 553 echte foto's bruikbaar,
   zonder dat iemand ze met de hand hoefde te markeren.
 - **Twee taken tegelijk**: punten en schaduw. De schaduwkaart haalt oude kreukels uit de stof.
 
@@ -172,7 +172,7 @@ De afwijking is een deel van de grootte van het kledingstuk:
 | | Middelste afwijking | Gemiddeld | Binnen 5% |
 |---|---|---|---|
 | Alleen verzonnen kleding | 1,1% | 2,1% | 91% |
-| Met zelfstudie op echte foto's | @MED@ | @GEM@ | @BIN@ |
+| Met zelfstudie op echte foto's | 1,1% | 1,8% | 94% |
 
 Eenentwintig foto's is een kleine test, dus zie dit als richting en niet als garantie. Het gaat vooral mis bij mouwen die
 tegen het lijf aan liggen. Lukt een stuk niet, dan laat de app het als bolle vorm zien in plaats van genaaid.

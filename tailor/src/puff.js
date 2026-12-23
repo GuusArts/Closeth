@@ -177,7 +177,7 @@ export function puff(im, o = {}) {
   return {
     kind: "puff",
     pair,
-    sides: side,
+    sides: o.round ? side : null,
     pos: Float32Array.from(pos),
     uv: Float32Array.from(uv),
     front: idx,

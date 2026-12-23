@@ -564,14 +564,23 @@ export function trousers(L, inside, o = {}) {
     dn = {};
   const inseam = (len([L.cr, L.kiL, L.hiL]) + len([L.cr, L.kiR, L.hiR])) / 2,
     cut = o.inseam ? Math.min(1, o.inseam / inseam) : 1; // te lang: omzomen
-  const D = (A, C, q = 1) => {
-    const one = (G, i1, j1, i2, j2) => Math.hypot(G[i1][j1][0] - G[i2][j2][0], (G[i1][j1][1] - G[i2][j2][1]) * q);
+  // gedragen moet de zoom recht hangen: onder het kruis zijn buitennaad en binnennaad dan even lang
+  const rand = (len([L.hipL, L.koL, L.hoL]) + len([L.hipR, L.koR, L.hoR])) / 2,
+    uit = o.inseam ? Math.min(1, (inseam * cut) / rand) : 1,
+    kort = o.inseam ? (i) => uit + (cut - uit) * (i / n) : () => 1;
+  const D = (A, C, q = () => 1) => {
+    const one = (G, i1, j1, i2, j2) => {
+      const x = G[i1][j1][0] - G[i2][j2][0],
+        y = G[i1][j1][1] - G[i2][j2][1],
+        k = q((i1 + i2) / 2);
+      return i1 === i2 ? Math.hypot(x, y) * k : Math.hypot(x, y * k);
+    };
     return (i1, j1, i2, j2) => ((one(A, i1, j1, i2, j2) + one(C, i1, j1, i2, j2)) / 2) * px;
   };
   for (const f of [1, -1]) {
     const l = half(-1, f > 0 ? wF : wB),
       r = half(1, f > 0 ? wF : wB);
-    F[f] = { l, r, du: D(l[0], r[0]), dl: D(l[1], r[1], cut) };
+    F[f] = { l, r, du: D(l[0], r[0]), dl: D(l[1], r[1], kort) };
   }
   const wv = (I, d) => {
     const a = I.length - 1,
