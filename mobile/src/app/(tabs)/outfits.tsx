@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTabBarSpace } from "@/lib/layout";
@@ -17,6 +17,7 @@ export default function Outfits() {
   const { data: outfits, loading, reload } = useOutfits();
   const [loved, setLoved] = useState(false);
   const tabSpace = useTabBarSpace();
+  const card = (useWindowDimensions().width - PAGE * 2 - space.md) / 2;
 
   const visible = useMemo(() => (loved ? outfits.filter((o) => o.is_favorite) : outfits), [outfits, loved]);
 
@@ -25,11 +26,13 @@ export default function Outfits() {
       <FlatList
         data={visible}
         keyExtractor={(o) => o.id}
-        contentContainerStyle={[styles.list, { paddingBottom: tabSpace + 40 }]}
+        numColumns={2}
+        columnWrapperStyle={{ gap: space.md }}
+        contentContainerStyle={[styles.list, { paddingBottom: tabSpace }]}
         refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.ink} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            <ScreenHeader title={"Klaar om\nte dragen"} />
+            <ScreenHeader title="Outfits" sub={outfits.length ? `${outfits.length} bewaard` : undefined} />
             {outfits.some((o) => o.is_favorite) && (
               <ChipRow>
                 <Chip label="Alles" selected={!loved} onPress={() => setLoved(false)} />
@@ -38,11 +41,10 @@ export default function Outfits() {
             )}
           </View>
         }
-        renderItem={({ item, index }) => (
+        renderItem={({ item }) => (
           <OutfitCard
             outfit={item}
-            index={index}
-            stacked
+            width={card}
             onToggleFavorite={async () => {
               await setFavorite(item.id, !item.is_favorite);
               reload();
@@ -55,8 +57,8 @@ export default function Outfits() {
           ) : (
             <EmptyState
               icon="outfits"
-              title="De stapel is nog leeg"
-              text="Kies een outfit aan het rek en bewaar hem. Dan ligt hij hier klaar."
+              title="Nog geen outfits bewaard"
+              text="Kies een outfit aan het rek en bewaar hem. Dan vind je hem hier terug."
               action={<Button label="Naar het rek" icon="wardrobe" onPress={() => router.navigate("/(tabs)")} />}
             />
           )
@@ -68,6 +70,6 @@ export default function Outfits() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  list: {},
-  header: { gap: space.lg, paddingHorizontal: PAGE, paddingTop: space.sm, paddingBottom: space.xl },
+  list: { paddingHorizontal: PAGE, gap: space.xl },
+  header: { gap: space.lg },
 });

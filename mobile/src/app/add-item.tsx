@@ -7,13 +7,13 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { Hanger } from "@/components/Hanger";
-import { Icon, type IconName } from "@/components/Icon";
+import { IconButton } from "@/components/IconButton";
 import { JobTile } from "@/components/JobTile";
 import { PieceCamera } from "@/components/PieceCamera";
 import { errorMessage, MAX_PHOTOS, pickImages } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { clearDone, hangPhotos, useIntake } from "@/lib/intake";
-import { colors, PAGE, space, type } from "@/lib/theme";
+import { colors, PAGE, radius, space, type } from "@/lib/theme";
 
 /** Zoveel kies je er in een keer uit je galerij. */
 const AT_A_TIME = 20;
@@ -60,13 +60,11 @@ export default function AddItem() {
           ? "Bijna alles hangt"
           : "Alles hangt";
   return (
-    <View style={styles.plum}>
-      <StatusBar style="light" />
+    <View style={styles.root}>
+      <StatusBar style="dark" />
       <View style={[styles.head, { paddingTop: insets.top + space.md }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Sluiten" onPress={() => router.back()} style={styles.close}>
-          <Icon name="close" size={22} color={colors.ink} weight="regular" />
-        </Pressable>
-        {jobs.length > 0 && !picked && <Text style={[type.eyebrow, styles.soft, { flex: 1 }]}>{busy > 0 ? "je kunt gewoon verder, dit gaat vanzelf" : "tik op een stuk om het te bekijken"}</Text>}
+        <IconButton icon="close" accessibilityLabel="Sluiten" onPress={() => router.back()} />
+        {jobs.length > 0 && !picked && <Text style={[type.small, { flex: 1 }]}>{busy > 0 ? "Je kunt gewoon verder, dit gaat vanzelf" : "Tik op een stuk om het te bekijken"}</Text>}
       </View>
 
       {picked ? (
@@ -74,7 +72,7 @@ export default function AddItem() {
           {picked.slice(0, 5).map((uri, i, all) => (
             <Animated.View
               key={uri + i}
-              entering={ZoomIn.delay(i * 60).springify().damping(12)}
+              entering={ZoomIn.delay(i * 60).springify().damping(12).stiffness(170).mass(1)}
               style={[styles.card, { transform: [{ translateX: (i - (all.length - 1) / 2) * 44 }, { rotate: `${(i - (all.length - 1) / 2) * 7}deg` }] }]}
             >
               <Image source={{ uri }} style={styles.print} contentFit="cover" />
@@ -84,34 +82,34 @@ export default function AddItem() {
       ) : jobs.length > 0 ? (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>
           {jobs.map((job) => (
-            <JobTile key={job.id} job={job} width={cell} dark />
+            <JobTile key={job.id} job={job} width={cell} />
           ))}
         </ScrollView>
       ) : (
         <Animated.View entering={FadeIn.duration(300)} style={styles.bare}>
-          <Hanger width={250} />
+          <Hanger width={210} />
         </Animated.View>
       )}
 
       <View style={[styles.foot, { paddingBottom: insets.bottom + space.xl }]}>
-        <Text style={[jobs.length && !picked ? type.display : type.title, { color: colors.onInk }]} accessibilityRole="header">
+        <Text style={jobs.length && !picked ? type.display : type.title} accessibilityRole="header">
           {title}
         </Text>
         {picked ? (
           <Animated.View entering={FadeInDown.duration(220)} style={{ gap: space.md }}>
-            <Button label={`${picked.length} losse stukken`} icon="stack" variant="secondary" onPress={() => hang(picked.map((uri) => [uri]))} />
-            {picked.length <= MAX_PHOTOS && <Choice icon="reanalyse" label={`1 stuk, ${picked.length} keer op de foto`} onPress={() => hang([picked])} />}
+            <Button label={`${picked.length} losse stukken`} icon="stack" onPress={() => hang(picked.map((uri) => [uri]))} />
+            {picked.length <= MAX_PHOTOS && <Button variant="secondary" icon="reanalyse" label={`1 stuk, ${picked.length} keer op de foto`} onPress={() => hang([picked])} />}
             <Pressable accessibilityRole="button" onPress={() => setPicked(null)} style={styles.plain}>
-              <Text style={[type.h3, styles.link]}>Toch niet</Text>
+              <Text style={type.link}>Toch niet</Text>
             </Pressable>
           </Animated.View>
         ) : (
           <>
-            {jobs.length === 0 && <Text style={[type.body, styles.soft]}>Leg het plat neer en klik door: elke foto is een nieuw stuk. Uitknippen, strijken en herkennen gaat vanzelf.</Text>}
-            <Button label={jobs.length ? "Nog meer fotograferen" : "Camera"} icon="camera" variant="secondary" onPress={() => setCamera(true)} />
+            {jobs.length === 0 && <Text style={[type.body, { color: colors.muted }]}>Leg het plat neer en klik door: elke foto is een nieuw stuk. Uitknippen, strijken en herkennen gaat vanzelf.</Text>}
+            <Button label={jobs.length ? "Nog meer fotograferen" : "Camera"} icon="camera" onPress={() => setCamera(true)} />
             <View style={styles.row}>
-              <Choice icon="library" label="Galerij" onPress={library} />
-              <Choice icon="shop" label="Uit een winkel" onPress={() => router.dismissTo("/(tabs)/shop")} />
+              <Button variant="secondary" icon="library" label="Galerij" onPress={library} style={styles.choice} />
+              <Button variant="secondary" icon="shop" label="Winkel" onPress={() => router.dismissTo("/(tabs)/shop")} style={styles.choice} />
             </View>
           </>
         )}
@@ -120,28 +118,16 @@ export default function AddItem() {
   );
 }
 
-function Choice({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.choice, pressed && { transform: [{ scale: 0.97 }] }]}>
-      <Icon name={icon} size={20} color={colors.onInk} weight="regular" />
-      <Text style={[type.h3, { color: colors.onInk }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  plum: { flex: 1, backgroundColor: colors.smart },
+  root: { flex: 1, backgroundColor: colors.bg },
   head: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: PAGE, paddingBottom: space.md },
-  close: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
-  soft: { color: colors.smartSoft },
   bare: { flex: 1, alignItems: "center", justifyContent: "center" },
   fan: { flex: 1, alignItems: "center", justifyContent: "center" },
   card: { position: "absolute" },
-  print: { width: 170, height: 220, borderRadius: 6, borderWidth: 6, borderColor: colors.bg },
+  print: { width: 170, height: 220, borderRadius: radius.card, borderWidth: 3, borderColor: colors.bg },
   grid: { flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, rowGap: space.md, paddingHorizontal: PAGE, paddingTop: space.md, paddingBottom: space.xl },
   foot: { paddingHorizontal: PAGE, paddingTop: space.lg, gap: space.md },
   row: { flexDirection: "row", gap: space.md },
-  choice: { flexGrow: 1, minHeight: 54, paddingHorizontal: space.md, flexDirection: "row", gap: space.sm, alignItems: "center", justifyContent: "center", borderRadius: 16, borderWidth: 2, borderStyle: "dashed", borderColor: colors.pink },
+  choice: { flex: 1, paddingHorizontal: space.sm },
   plain: { minHeight: 44, alignItems: "center", justifyContent: "center" },
-  link: { color: colors.onInk, textDecorationLine: "underline" },
 });

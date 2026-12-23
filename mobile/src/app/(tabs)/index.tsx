@@ -6,12 +6,13 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSpr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AddSheet } from "@/components/AddSheet";
 import { Button } from "@/components/Button";
-import { ButtonRow } from "@/components/ButtonRow";
-import { FlyToStack } from "@/components/FlyToStack";
+import { ExtraRow } from "@/components/ExtraRow";
+import { FlyToOutfits } from "@/components/FlyToOutfits";
 import { Icon } from "@/components/Icon";
+import { IconButton } from "@/components/IconButton";
 import { RackThread } from "@/components/RackThread";
 import { Rail } from "@/components/Rail";
-import { fitWord, ScoreTag } from "@/components/ScoreTag";
+import { fitWord, SCORE_DOT, ScoreDot } from "@/components/ScoreDot";
 import { TodaySheet } from "@/components/TodaySheet";
 import { errorMessage, prepareItems, type Wish } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
@@ -19,23 +20,22 @@ import { useWardrobeChanges } from "@/lib/changes";
 import { useItems } from "@/lib/data";
 import { click, done } from "@/lib/feel";
 import { forgetIdeas, nextIdea } from "@/lib/ideas";
-import { useTabBarSpace } from "@/lib/layout";
 import { saveOutfit } from "@/lib/outfits";
-import { BUTTON_ROW, goesWith, hangUp, MAX_PIECES, rackFrames, SPOTS, type Spot } from "@/lib/rack";
+import { EXTRA_ROW, goesWith, GROUPS, hangUp, MAX_PIECES, rackGrid, SPOTS, type Spot } from "@/lib/rack";
 import { type RackRequest, takeRackRequest, useRackRequest } from "@/lib/rack-request";
-import { colors, PAGE, space, type } from "@/lib/theme";
+import { colors, PAGE, radius, space, TAB_BAR, type } from "@/lib/theme";
 import { OCCASIONS, useToday } from "@/lib/today";
 import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
 
-const HEADER = 84;
-const ACTIONS = 74;
-/** Deze twee mogen ook wegblijven: hun rek begint met een lege hanger. */
-const OPTIONAL: Partial<Record<Spot, string>> = { coat: "geen jas", acc: "zonder" };
-const KIND = { coat: "shoulders", top: "shoulders", acc: "hook", bottom: "clips", shoes: "shelf" } as const;
-const EMPTY: Record<Spot, string> = { coat: "nog geen jassen", top: "nog geen bovenstukken", acc: "nog geen accessoires", bottom: "nog geen broeken of rokken", shoes: "nog geen schoenen" };
-/** Bij een nieuw voorstel schuiven de rails een voor een, langs de draad. */
-const STAGGER = 110;
+const HEADER = 72;
+/** De balk met Verras me, de score en Bewaar. */
+const ACTIONS = 78;
+const HINT = 26;
+/** Deze twee mogen ook wegblijven: hun rail begint met een lege hanger. */
+const OPTIONAL: Spot[] = ["coat", "acc"];
+/** Bij een nieuw voorstel schuiven de rails een voor een, van boven naar beneden. */
+const STAGGER = 90;
 
 /**
  * Het rek: je kast en je outfit in een, en de enige plek waar je outfits kiest.
@@ -46,8 +46,7 @@ export default function RailScreen() {
   const { data: owned, loading, reload } = useItems();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const tabSpace = useTabBarSpace();
-  const today = useToday();
+    const today = useToday();
   const request = useRackRequest();
   /** Per rail het stuk dat in het midden hangt; null is de lege hanger. */
   const [on, setOn] = useState<Partial<Record<Spot, string | null>>>({});
@@ -91,13 +90,15 @@ export default function RailScreen() {
   useWardrobeChanges(forgetIdeas);
 
   const rails = useMemo(() => {
-    const of = (...cats: string[]) => items.filter((i) => i.category && cats.includes(i.category));
-    const withNone = (list: ClothingItem[]) => (list.length ? [null, ...list] : []);
-    return { coat: withNone(of("outerwear")), top: of("top", "dress"), acc: withNone(of("accessory")), bottom: of("bottom"), shoes: of("shoes") } as Record<Spot, (ClothingItem | null)[]>;
+    const of = (spot: Spot) => {
+      const list = items.filter((i) => GROUPS[spot].categories.includes(i.category ?? ""));
+      return OPTIONAL.includes(spot) && list.length ? [null, ...list] : list;
+    };
+    return Object.fromEntries(SPOTS.map((spot) => [spot, of(spot)])) as Record<Spot, (ClothingItem | null)[]>;
   }, [items]);
   const indexOf = (spot: Spot) => {
     const id = on[spot], at = id === undefined ? -1 : rails[spot].findIndex((i) => (i?.id ?? null) === id);
-    return at >= 0 ? at : Math.min(OPTIONAL[spot] ? 1 : 0, Math.max(0, rails[spot].length - 1));
+    return at >= 0 ? at : Math.min(OPTIONAL.includes(spot) ? 1 : 0, Math.max(0, rails[spot].length - 1));
   };
   const pick = (spot: Spot) => rails[spot][indexOf(spot)] ?? undefined;
 
@@ -107,7 +108,7 @@ export default function RailScreen() {
     return item ? [{ spot, item }] : [];
   });
   const hung = picked.map((p) => p.item);
-  // Wat al aan het rek hangt, zit niet ook nog als knoop aan de draad.
+  // Wat al aan het rek hangt, staat niet ook nog bij de extra's.
   const extras = extraIds.flatMap((id) => items.find((i) => i.id === id && !hung.includes(i)) ?? []);
   const chosen = [...hung, ...extras];
   const chosenKey = chosen.map((i) => i.id).sort().join();
@@ -117,9 +118,10 @@ export default function RailScreen() {
   const fit = feedback ?? previous;
   const keep = saved?.key === chosenKey ? saved.id : undefined;
 
-  // Het rek en de knopenrij vullen samen precies het scherm.
-  const rack = Math.max(368, height - insets.top - HEADER - ACTIONS - BUTTON_ROW - tabSpace);
-  const frames = useMemo(() => rackFrames(width, rack), [width, rack]);
+  const empty = !loading && items.length === 0;
+  // Rek, extra's en knoppen vullen samen precies het scherm.
+  const rack = Math.max(370, height - insets.top - insets.bottom - TAB_BAR.height - HEADER - EXTRA_ROW - ACTIONS - HINT);
+  const grid = useMemo(() => rackGrid(width, empty ? rack - 40 : rack), [width, rack, empty]);
   const full = chosen.length >= MAX_PIECES;
 
   // De beste aanvulling, zolang die de outfit echt vooruit helpt.
@@ -143,7 +145,7 @@ export default function RailScreen() {
     setPins((v) => (v.includes(spot) ? v.filter((s) => s !== spot) : [...v, spot]));
   };
 
-  /** Hangt een hele combinatie op: het eerste stuk van elke soort aan het rek, de rest als knoop. */
+  /** Hangt een hele combinatie op: het eerste stuk van elke groep aan het rek, de rest erbij. */
   const hang = useCallback((list: ClothingItem[]) => {
     const { spots, extras: rest } = hangUp(list);
     setOn(Object.fromEntries(SPOTS.map((spot) => [spot, spots[spot]?.id ?? null])));
@@ -226,140 +228,129 @@ export default function RailScreen() {
     done();
   }, []);
 
-  const empty = !loading && items.length === 0;
   const unlabeled = items.filter((i) => !i.category && i.ai_status === "failed").length;
-  const title = empty ? "Je kast hangt\nnog leeg" : today.title;
-  // De titel past altijd op twee regels naast de knop.
-  const room = width - PAGE * 2 - (empty ? 0 : 52 + 30 + space.md * 2);
-  const titleSize = Math.min(34, Math.floor(room / (0.53 * Math.max(...title.split("\n").map((l) => l.length)))));
+  const verdict = feedback ? fitWord(feedback.score) : rating ? "Even passen" : "Nog geen score";
+  const status =
+    cutting > 0 ? `nog ${cutting} aan het uitknippen en strijken…` : stuck ? "meer combinaties zijn er nu niet" : pins.length ? `${pins.map((p) => GROUPS[p].label).join(" en ")} vast, de rest wisselt` : undefined;
+  // De knoppen staan links en rechts van de draad.
+  const gap = SCORE_DOT / 2 + space.md;
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${title.replace("\n", " ")}. Gelegenheid of weer wijzigen`} disabled={empty} onPress={() => setSheet("today")} style={styles.titleBox}>
-          <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.04 }]} numberOfLines={2}>
-            {title}
+        <Pressable accessibilityRole="button" accessibilityLabel={`${today.title}, ${today.line}. Gelegenheid of weer wijzigen`} disabled={empty} onPress={() => setSheet("today")} style={({ pressed }) => [{ flex: 1 }, pressed && { opacity: 0.6 }]}>
+          <View style={styles.titleRow}>
+            <Text style={[type.title, styles.title]} numberOfLines={1} adjustsFontSizeToFit>
+              {empty ? "Je kast is nog leeg" : today.title}
+            </Text>
+            {!empty && <Icon name="down" size={18} color={colors.ink} weight="bold" />}
+          </View>
+          <Text style={type.small} numberOfLines={1}>
+            {empty ? "Begin met het ophangen van je kleding" : today.line}
           </Text>
-          {!empty && (
-            <View style={styles.caret}>
-              <Icon name="down" size={18} color={colors.onInk} weight="bold" />
-            </View>
-          )}
         </Pressable>
-        {!empty && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Alle ${owned.length} stukken bekijken`} onPress={() => router.push("/wardrobe")} style={styles.all}>
-            <Icon name="compose" size={24} color={colors.onInk} weight="regular" />
-          </Pressable>
-        )}
+        {!empty && <IconButton icon="compose" accessibilityLabel={`Alle ${owned.length} stukken bekijken`} onPress={() => router.push("/wardrobe")} />}
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: tabSpace }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR.height }}>
         {loading && items.length === 0 ? (
           <View style={{ height: rack, justifyContent: "center" }}>
-            <ActivityIndicator color={colors.onInk} />
+            <ActivityIndicator color={colors.ink} />
           </View>
         ) : (
-          <View style={{ height: rack + (empty ? 0 : BUTTON_ROW) }}>
-            {SPOTS.map((spot, i) => {
-              const f = frames[spot];
-              return (
-                <View key={spot} style={{ position: "absolute", left: f.x, top: f.y, width: f.width, height: f.height }}>
-                  {spot === "bottom" && dress ? (
-                    <>
-                      <View style={styles.rod} />
-                      <Text style={[type.eyebrow, styles.note]}>een jurk{"\n"}doet het alleen</Text>
-                    </>
-                  ) : (
-                    <Rail
-                      items={rails[spot]}
-                      index={indexOf(spot)}
-                      onPick={moves[spot]}
-                      onOpen={open}
-                      width={f.width}
-                      height={f.height}
-                      kind={KIND[spot]}
-                      emptyText={empty ? "" : EMPTY[spot]}
-                      noneText={OPTIONAL[spot]}
-                      pinned={pins.includes(spot)}
-                      onPin={() => pin(spot)}
-                      pinSide={f.x > 0 ? "right" : "left"}
-                      delay={i * STAGGER}
-                    />
-                  )}
+          <View>
+            <View style={[styles.lane, { left: grid.x, width: grid.col, height: grid.height }]} />
+            {SPOTS.map((spot, i) =>
+              spot === "bottom" && dress ? (
+                <View key={spot} style={[styles.free, { height: grid.rows.bottom.height }]}>
+                  <Text style={[type.small, { paddingLeft: grid.x + 18 }]}>Bij een jurk hoeft dit niet</Text>
                 </View>
-              );
-            })}
+              ) : (
+                <Rail
+                  key={spot}
+                  spot={spot}
+                  grid={grid}
+                  width={width}
+                  items={rails[spot]}
+                  index={indexOf(spot)}
+                  onPick={moves[spot]}
+                  onOpen={open}
+                  pinned={pins.includes(spot)}
+                  onPin={() => pin(spot)}
+                  onFill={empty ? undefined : () => router.push("/add-item")}
+                  delay={i * STAGGER}
+                />
+              ),
+            )}
+            <View style={styles.floor} />
 
-            {!empty && (
-              <View style={{ position: "absolute", left: 0, right: 0, top: rack }}>
-                <ButtonRow
+            {empty ? (
+              <View style={styles.begin}>
+                <Text style={[type.body, { color: colors.muted }]}>Maak van elk stuk een foto, of haal het uit een webwinkel. Closeth knipt het uit, herkent wat het is en hangt het bij de goede groep.</Text>
+                <Button label="Hang je eerste stuk op" icon="wardrobe" onPress={() => router.push("/add-item")} />
+              </View>
+            ) : (
+              <>
+                <RackThread grid={grid} width={width} pieces={picked} pinned={pins} pairs={fit?.pairs} tail={EXTRA_ROW + 12} />
+                <ExtraRow
+                  x={grid.x}
                   items={extras}
                   onPress={() => setSheet("add")}
                   onAdd={() => setSheet("add")}
                   tip={tipItem && best && { item: tipItem, score: best.score, onPress: () => toggle(tipItem) }}
                 />
-              </View>
-            )}
-
-            <RackThread frames={frames} pieces={picked} width={width} height={rack} pairs={fit?.pairs} onward={!empty} />
-
-            {chosen.length >= 2 && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={feedback ? feedback.text : "Score wordt berekend"}
-                onPress={() => feedback && Alert.alert(feedback.verdict, feedback.text)}
-                style={[styles.tag, { left: width / 2 - 43, top: frames.bottom.y - 6 }]}
-              >
-                <ScoreTag score={fit?.score} word={feedback ? fitWord(feedback.score) : rating ? "even passen" : "geen foto"} />
-              </Pressable>
-            )}
-
-            {empty && (
-              <View style={[styles.emptyBox, { top: frames.top.height * 0.52 }]}>
-                <Text style={[type.h2, { textAlign: "center" }]}>Begin met het ophangen van je kleding</Text>
-                <Text style={[type.body, { textAlign: "center", color: colors.muted }]}>
-                  Maak van elk stuk een foto, of haal het uit een webwinkel. Closeth knipt het uit, herkent wat het is en hangt het op.
-                </Text>
-                <Button label="Hang je eerste stuk op" icon="wardrobe" onPress={() => router.push("/add-item")} size="lg" />
-              </View>
+                <View style={styles.actions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ busy: thinking }}
+                    onPress={() => {
+                      click();
+                      suggest();
+                    }}
+                    disabled={thinking}
+                    style={({ pressed }) => [styles.action, { left: PAGE, width: grid.x - gap - PAGE }, pressed && { transform: [{ scale: 0.96 }] }]}
+                  >
+                    <Spin on={thinking}>
+                      <Icon name="shuffle" size={18} color={colors.ink} weight="bold" />
+                    </Spin>
+                    <Text style={type.h3}>Verras me</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={feedback ? `Score ${feedback.score}. ${feedback.text}` : verdict}
+                    onPress={() => feedback && Alert.alert(feedback.verdict, feedback.text)}
+                    style={{ position: "absolute", left: grid.x - SCORE_DOT / 2, top: 9 }}
+                  >
+                    <ScoreDot score={chosen.length >= 2 ? fit?.score : undefined} />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={keep ? "Bewaard, bekijk" : "Bewaar outfit"}
+                    accessibilityState={{ busy: saving, disabled: !complete }}
+                    onPress={save}
+                    disabled={saving || !complete}
+                    style={({ pressed }) => [styles.action, styles.main, { left: grid.x + gap, right: PAGE }, !complete && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.96 }] }]}
+                  >
+                    {saving ? <ActivityIndicator color={colors.onInk} /> : keep && <Icon name="check" size={18} color={colors.onInk} weight="bold" />}
+                    {!saving && <Text style={[type.h3, { color: colors.onInk }]}>{keep ? "Bekijk outfit" : "Bewaar"}</Text>}
+                  </Pressable>
+                </View>
+                {unlabeled > 0 && !status ? (
+                  <Pressable accessibilityRole="button" onPress={() => router.push("/wardrobe")} hitSlop={12} style={styles.hint}>
+                    <Text style={[type.small, { color: colors.ink, textDecorationLine: "underline" }]}>{unlabeled} nog niet herkend</Text>
+                  </Pressable>
+                ) : (
+                  <Text style={[type.small, styles.hint, { textAlign: "center" }]} numberOfLines={1}>
+                    {status ?? verdict}
+                  </Text>
+                )}
+              </>
             )}
           </View>
         )}
-
-        {!empty && items.length > 0 && (
-          <>
-            <View style={styles.actions}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ busy: thinking }}
-                onPress={() => {
-                  click();
-                  suggest();
-                }}
-                disabled={thinking}
-                style={({ pressed }) => [styles.dashed, pressed && { transform: [{ scale: 0.97 }] }]}
-              >
-                <Spin on={thinking}>
-                  <Icon name="shuffle" size={20} color={colors.onInk} weight="regular" />
-                </Spin>
-                <Text style={styles.dashedText}>Verras me</Text>
-              </Pressable>
-              <Button label={keep ? "Bewaard, bekijk" : "Bewaar outfit"} icon={keep ? "check" : undefined} variant="secondary" onPress={save} loading={saving} disabled={!complete} style={{ flex: 1.2, paddingHorizontal: space.sm }} />
-            </View>
-            <View style={styles.links}>
-              {cutting > 0 ? (
-                <Text style={styles.hint}>nog {cutting} aan het uitknippen en strijken…</Text>
-              ) : unlabeled > 0 ? (
-                <TextLink label={`${unlabeled} nog niet herkend`} onPress={() => router.push("/wardrobe")} />
-              ) : (
-                <Text style={styles.hint}>{stuck ? "meer combinaties zijn er nu niet" : pins.length ? `${pins.length} vastgespeld, de rest wisselt` : "speld vast wat moet blijven hangen"}</Text>
-              )}
-            </View>
-          </>
-        )}
       </ScrollView>
-      {flying && <FlyToStack items={flying} from={{ x: width / 2, y: height * 0.45 }} to={{ x: 12 + ((width - 24) / 5) * 1.5, y: height - insets.bottom - 40 }} onDone={landed} />}
-      <AddSheet open={sheet === "add"} onClose={() => setSheet(null)} items={spare} worn={hung} sewn={extras} onToggle={toggle} feedback={feedback} full={full} />
+      {flying && <FlyToOutfits items={flying} from={{ x: width / 2, y: height * 0.42 }} to={{ x: 12 + ((width - 24) / 5) * 1.5, y: height - insets.bottom - 36 }} onDone={landed} />}
+      <AddSheet open={sheet === "add"} onClose={() => setSheet(null)} items={spare} worn={hung} extras={extras} onToggle={toggle} feedback={feedback} full={full} />
       <TodaySheet
         open={sheet === "today"}
         onClose={() => setSheet(null)}
@@ -378,54 +369,23 @@ export default function RailScreen() {
 function Spin({ on, children }: { on: boolean; children: ReactNode }) {
   const turn = useSharedValue(0);
   useEffect(() => {
-    turn.value = on ? withRepeat(withTiming(turn.value + 360, { duration: 800, easing: Easing.linear }), -1) : withSpring(Math.ceil(turn.value / 360) * 360, { damping: 14 });
+    turn.value = on ? withRepeat(withTiming(turn.value + 360, { duration: 800, easing: Easing.linear }), -1) : withSpring(Math.ceil(turn.value / 360) * 360, { damping: 14, mass: 1 });
   }, [on, turn]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={12}>
-      <Text style={styles.link}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.primary },
-  header: { height: HEADER, flexDirection: "row", alignItems: "flex-start", gap: space.sm, paddingHorizontal: PAGE, paddingTop: space.sm },
-  titleBox: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 60 },
-  title: { ...type.title, flexShrink: 1, color: colors.onInk },
-  caret: { width: 30, height: 30, borderRadius: 10, backgroundColor: colors.primaryDeep, alignItems: "center", justifyContent: "center" },
-  all: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.primaryDeep, alignItems: "center", justifyContent: "center" },
-  rod: { height: 5, backgroundColor: colors.wood },
-  note: { marginTop: 64, textAlign: "center", color: colors.onPrimaryMuted },
-  tag: { position: "absolute" },
-  emptyBox: {
-    position: "absolute",
-    left: PAGE,
-    right: PAGE,
-    padding: space.xl,
-    gap: space.md,
-    backgroundColor: colors.bg,
-    transform: [{ rotate: "-1.2deg" }],
-  },
-  actions: { flexDirection: "row", gap: space.md, paddingHorizontal: PAGE, paddingTop: space.sm },
-  dashed: {
-    flex: 1,
-    height: 54,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.sm,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderStyle: "dashed",
-    borderColor: colors.onPrimaryMuted,
-  },
-  dashedText: { ...type.h3, color: colors.onInk },
-  links: { flexDirection: "row", justifyContent: "center", gap: space.xl, paddingTop: space.md },
-  link: { ...type.eyebrow, color: colors.onInk, textDecorationLine: "underline" },
-  hint: { ...type.eyebrow, color: colors.onPrimaryMuted },
+  root: { flex: 1, backgroundColor: colors.bg },
+  header: { height: HEADER, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: PAGE },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  title: { flexShrink: 1, fontSize: 28, lineHeight: 34 },
+  lane: { position: "absolute", top: 0, backgroundColor: colors.surface },
+  free: { justifyContent: "center", borderTopWidth: 1, borderColor: colors.ink },
+  floor: { height: 1, backgroundColor: colors.ink },
+  begin: { paddingHorizontal: PAGE, paddingVertical: space.lg, gap: space.lg },
+  actions: { height: ACTIONS },
+  action: { position: "absolute", top: 14, height: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: radius.card, backgroundColor: colors.surface },
+  main: { backgroundColor: colors.ink },
+  hint: { height: HINT, alignSelf: "stretch", alignItems: "center", paddingHorizontal: PAGE },
 });

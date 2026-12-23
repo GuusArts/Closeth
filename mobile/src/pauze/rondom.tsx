@@ -129,7 +129,7 @@ export default function Around() {
         )}
         {busy && (
           <View style={styles.score}>
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color={colors.ink} />
             <Text style={styles.scoreWord} numberOfLines={1}>
               {sewing ? `naait ${(sewing.subcategory ?? sewing.name ?? "stuk").toLowerCase()}` : "legt alles klaar"}
             </Text>
@@ -161,7 +161,7 @@ export default function Around() {
               onPress={() => setSlot(s.slot)}
               style={[styles.spot, has.length ? styles.spotFull : styles.spotEmpty, on && styles.spotOn, on && !has.length && styles.spotOnEmpty]}
             >
-              {has.length ? <Cutout item={has[has.length - 1]} width={40} height={42} /> : <Icon name={s.icon} size={20} color={on ? colors.onInk : colors.primary} weight="regular" />}
+              {has.length ? <Cutout item={has[has.length - 1]} width={40} height={42} /> : <Icon name={s.icon} size={20} color={on ? colors.onInk : colors.ink} weight="regular" />}
               {has.length > 1 && <Text style={styles.count}>{has.length}</Text>}
             </Pressable>
           );
@@ -191,8 +191,8 @@ export default function Around() {
           })}
           {options.length === 0 && !loading && (
             <Pressable accessibilityRole="button" onPress={() => router.push("/add-item")} style={styles.none}>
-              <Icon name="add" size={18} color={colors.primary} weight="bold" />
-              <Text style={[type.bodyMedium, { color: colors.primary }]}>Hang iets op voor deze plek</Text>
+              <Icon name="add" size={18} color={colors.ink} weight="bold" />
+              <Text style={[type.bodyMedium, { color: colors.ink }]}>Hang iets op voor deze plek</Text>
             </Pressable>
           )}
         </ScrollView>
@@ -202,27 +202,27 @@ export default function Around() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.pink },
+  root: { flex: 1, backgroundColor: colors.surfaceAlt },
   stage: { position: "absolute", left: 0 },
   flat: { alignItems: "center", justifyContent: "center" },
   bar: { position: "absolute", left: PAGE, right: PAGE, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
   score: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.sm, height: 44, paddingHorizontal: space.md, borderRadius: 22, backgroundColor: colors.bg },
-  scoreNumber: { fontFamily: fonts.display, fontSize: 20, letterSpacing: -0.6, color: colors.smart },
+  scoreNumber: { fontFamily: fonts.bodySemi, fontSize: 20, letterSpacing: -0.6, color: colors.thread },
   scoreWord: { ...type.small, flexShrink: 1, color: colors.ink },
-  save: { height: 44, minWidth: 86, paddingHorizontal: space.lg, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary },
+  save: { height: 44, minWidth: 86, paddingHorizontal: space.lg, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.ink },
   saveText: { ...type.h3, color: colors.onInk },
   fail: { position: "absolute", top: "34%", left: PAGE * 2, right: PAGE * 3, textAlign: "center", color: colors.inkSoft },
   body: { position: "absolute", right: space.md, justifyContent: "space-evenly" },
   spot: { width: 54, height: 54, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 2 },
   spotFull: { backgroundColor: colors.bg, borderColor: colors.bg },
-  spotEmpty: { borderColor: colors.primary, borderStyle: "dashed" },
-  spotOn: { borderColor: colors.primary, borderStyle: "solid" },
-  spotOnEmpty: { backgroundColor: colors.primary },
-  count: { position: "absolute", right: -4, top: -6, minWidth: 20, height: 20, borderRadius: 10, overflow: "hidden", textAlign: "center", fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 20, color: colors.onInk, backgroundColor: colors.primary },
+  spotEmpty: { borderColor: colors.ink, borderStyle: "dashed" },
+  spotOn: { borderColor: colors.ink, borderStyle: "solid" },
+  spotOnEmpty: { backgroundColor: colors.ink },
+  count: { position: "absolute", right: -4, top: -6, minWidth: 20, height: 20, borderRadius: 10, overflow: "hidden", textAlign: "center", fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 20, color: colors.onInk, backgroundColor: colors.ink },
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   sheetHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: PAGE, paddingTop: space.lg, paddingBottom: space.sm },
   strip: { paddingHorizontal: PAGE - 6, gap: space.sm, alignItems: "center" },
   option: { padding: 8, borderRadius: 18, borderWidth: 2, borderColor: "transparent" },
-  optionOn: { borderColor: colors.primary, backgroundColor: colors.surface },
+  optionOn: { borderColor: colors.ink, backgroundColor: colors.surface },
   none: { flexDirection: "row", alignItems: "center", gap: space.sm, height: 88, paddingHorizontal: space.sm },
 });

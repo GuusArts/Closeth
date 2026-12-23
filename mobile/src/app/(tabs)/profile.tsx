@@ -37,7 +37,7 @@ export default function Profile() {
 
   return (
     <Screen bottomSpace={tabSpace}>
-      <ScreenHeader eyebrow={session?.user.email ?? "Account"} title="Jij" />
+      <ScreenHeader title="Jij" sub={session?.user.email ?? undefined} />
 
       <View style={styles.stats}>
         <Stat label="Kledingstukken" value={items.length} />
@@ -66,7 +66,7 @@ export default function Profile() {
       </View>
 
       <SectionHeader title="Mijn kast" />
-      <View style={styles.card}>
+      <View style={styles.list}>
         {CATEGORIES.map((c) => (
           <View key={c} style={styles.row}>
             <Text style={type.body}>{CATEGORY_LABELS[c]}</Text>
@@ -84,7 +84,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
-      <Text style={type.label}>{label}</Text>
+      <Text style={type.small}>{label}</Text>
     </View>
   );
 }
@@ -96,29 +96,26 @@ const styles = StyleSheet.create({
     padding: space.lg,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    gap: space.xs,
+    gap: 2,
   },
-  statValue: { fontFamily: fonts.display, fontSize: 44, lineHeight: 46, color: colors.ink },
+  statValue: { fontFamily: fonts.bodySemi, fontSize: 32, lineHeight: 38, letterSpacing: -0.9, color: colors.ink },
   usage: { flexDirection: "row", alignItems: "baseline", gap: space.sm },
-  usageValue: { fontFamily: fonts.display, fontSize: 36, lineHeight: 38, color: colors.ink },
+  usageValue: { fontFamily: fonts.bodySemi, fontSize: 26, lineHeight: 31, letterSpacing: -0.6, color: colors.ink },
   card: {
     gap: space.md,
     padding: space.lg,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
   },
+  list: { borderTopWidth: 1, borderColor: colors.line },
   track: { height: 4, borderRadius: 2, backgroundColor: colors.surfaceAlt, overflow: "hidden" },
-  fill: { height: 4, borderRadius: 2, backgroundColor: colors.primary },
+  fill: { height: 4, borderRadius: 2, backgroundColor: colors.ink },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
-    minHeight: 44,
+    minHeight: 48,
     alignItems: "center",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
+    borderBottomWidth: 1,
+    borderColor: colors.line,
   },
 });

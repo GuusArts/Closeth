@@ -20,7 +20,7 @@ export function Chip({ label, selected, onPress, icon }: Props) {
       hitSlop={6}
       style={[styles.chip, selected ? styles.selected : styles.idle]}
     >
-      {icon && <Icon name={icon} size={16} color={fg} weight={selected ? "regular" : "light"} />}
+      {icon && <Icon name={icon} size={16} color={fg} weight="regular" />}
       <Text style={[styles.label, { color: fg }]}>{label}</Text>
     </Pressable>
   );
@@ -31,12 +31,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    height: 36,
+    height: 38,
     paddingHorizontal: space.lg,
-    borderRadius: radius.chip,
-    borderWidth: 1,
+    borderRadius: radius.round,
   },
-  idle: { backgroundColor: "transparent", borderColor: colors.line },
-  selected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  label: { fontFamily: fonts.bodyMedium, fontSize: 13.5 },
+  idle: { backgroundColor: colors.surface },
+  selected: { backgroundColor: colors.ink },
+  label: { fontFamily: fonts.bodyMedium, fontSize: 14 },
 });

@@ -2,15 +2,15 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { space, type } from "@/lib/theme";
 
-/** Redactionele kop: kleine kapitalen-regel boven een serif titel. */
-export function ScreenHeader({ eyebrow, title, right }: { eyebrow?: string; title: string; right?: ReactNode }) {
+/** Titel van een scherm, met eventueel een rustige regel eronder. */
+export function ScreenHeader({ sub, title, right }: { sub?: string; title: string; right?: ReactNode }) {
   return (
     <View style={styles.row}>
-      <View style={{ flex: 1, gap: space.sm }}>
-        {eyebrow ? <Text style={type.eyebrow}>{eyebrow}</Text> : null}
+      <View style={{ flex: 1, gap: 2 }}>
         <Text style={type.title} accessibilityRole="header">
           {title}
         </Text>
+        {sub ? <Text style={type.small}>{sub}</Text> : null}
       </View>
       {right}
     </View>

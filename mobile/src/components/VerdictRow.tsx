@@ -79,7 +79,7 @@ export function VerdictRow({ items, taste, onChange }: Props) {
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
   row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  pick: { gap: space.md, padding: space.lg, borderRadius: 16, borderWidth: 2, borderStyle: "dashed", borderColor: colors.accent },
+  pick: { gap: space.md, paddingVertical: space.sm },
   never: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 32 },
-  undo: { ...type.eyebrow, color: colors.ink, textDecorationLine: "underline" },
+  undo: { ...type.small, color: colors.ink, textDecorationLine: "underline" },
 });

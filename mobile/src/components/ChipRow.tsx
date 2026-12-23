@@ -1,18 +1,20 @@
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { space } from "@/lib/theme";
+import { PAGE, space } from "@/lib/theme";
 
 /** Horizontaal scrollende rij chips; met wrap=true een regel die afbreekt. */
 export function ChipRow({ children, wrap }: { children: ReactNode; wrap?: boolean }) {
   if (wrap) return <View style={styles.wrap}>{children}</View>;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.row}>
       {children}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { gap: space.sm, paddingVertical: 2 },
+  // Schuift door tot de rand van het scherm, niet tot de marge.
+  bleed: { marginHorizontal: -PAGE },
+  row: { gap: space.sm, paddingHorizontal: PAGE },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });

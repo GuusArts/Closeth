@@ -1,24 +1,19 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { FitCard } from "@/components/FitCard";
 import { IconButton } from "@/components/IconButton";
-import { Cutout } from "@/components/Cutout";
 import { OutfitRack } from "@/components/OutfitRack";
-import { SectionHeader } from "@/components/SectionHeader";
-import { ShopBadge } from "@/components/ShopBadge";
 import { VerdictRow } from "@/components/VerdictRow";
-import { errorMessage, formatPrice } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { localDay, unwear, wear } from "@/lib/daily";
 import { useOutfit, useTaste } from "@/lib/data";
 import { deleteOutfit, setFavorite } from "@/lib/outfits";
 import { hangOnRack } from "@/lib/rack-request";
-import { CATEGORY_SINGULAR } from "@/lib/taxonomy";
-import { colors, PAGE, radius, space, type } from "@/lib/theme";
+import { colors, PAGE, space, type } from "@/lib/theme";
 import { outfitItems } from "@/lib/types";
-import { Icon } from "@/components/Icon";
 
 export default function OutfitDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -64,102 +59,42 @@ export default function OutfitDetail() {
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
-      <View style={styles.hero}>
-        <OutfitRack items={items} outfitId={id} top={insets.top + 68} />
-        <View style={[styles.heroBar, { top: insets.top + space.sm }]}>
-          <IconButton variant="glass" icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
-          <IconButton
-            variant="glass"
-            icon="favorite"
-            weight={outfit.is_favorite ? "fill" : "regular"}
-            color={outfit.is_favorite ? colors.accent : colors.ink}
-            accessibilityLabel={outfit.is_favorite ? "Verwijder uit favorieten" : "Markeer als favoriet"}
-            onPress={async () => {
-              await setFavorite(id, !outfit.is_favorite);
-              reload();
-            }}
-          />
-        </View>
+      <View style={[styles.bar, { paddingTop: insets.top + space.sm }]}>
+        <IconButton icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
+        <IconButton
+          icon="favorite"
+          weight={outfit.is_favorite ? "fill" : "regular"}
+          color={outfit.is_favorite ? colors.thread : colors.ink}
+          accessibilityLabel={outfit.is_favorite ? "Verwijder uit favorieten" : "Markeer als favoriet"}
+          onPress={async () => {
+            await setFavorite(id, !outfit.is_favorite);
+            reload();
+          }}
+        />
       </View>
+      <View style={styles.titleBlock}>
+        <Text style={type.display} accessibilityRole="header">
+          {outfit.name}
+        </Text>
+        {(outfit.occasion || outfit.season) && <Text style={type.small}>{[outfit.occasion, outfit.season].filter(Boolean).join(", ")}</Text>}
+      </View>
+      <OutfitRack items={items} outfitId={id} />
 
       <View style={styles.body}>
-        <View style={styles.titleBlock}>
-          <Text style={type.display} accessibilityRole="header">
-            {outfit.name}
-          </Text>
-          {(outfit.occasion || outfit.season) && (
-            <Text style={type.eyebrow}>{[outfit.occasion, outfit.season].filter(Boolean).join(" · ")}</Text>
+        {outfit.reasoning && <Text style={type.body}>{outfit.reasoning}</Text>}
+        <FitCard items={items} outfitId={id} />
+        <VerdictRow items={items} taste={taste} onChange={reloadTaste} />
+
+        <View style={styles.actions}>
+          {wearable.length === items.length && (
+            <Button label={today ? "Vandaag aan, tik om te wissen" : "Dit draag ik vandaag"} icon={today ? "check" : "log"} variant={today ? "secondary" : "primary"} onPress={noteWear} loading={noting} />
           )}
-        </View>
-
-        {outfit.reasoning && (
-          <View style={styles.reason}>
-            <Text style={type.label}>Waarom dit werkt</Text>
-            <Text style={[type.body, { color: colors.inkSoft }]}>{outfit.reasoning}</Text>
+          <View style={styles.pair}>
+            <Button label="Aan het rek" icon="wardrobe" variant="secondary" style={styles.half} onPress={() => hangOnRack(items)} />
+            <Button label="Pas op foto" icon="tryon" variant="secondary" style={styles.half} onPress={() => router.push({ pathname: "/tryon/[outfitId]", params: { outfitId: id } })} />
           </View>
-        )}
-
-        <FitCard items={items} outfitId={id} board={false} />
-
-        <View style={{ marginTop: space.xl }}>
-          <VerdictRow items={items} taste={taste} onChange={reloadTaste} />
+          <Button label="Outfit verwijderen" variant="danger" onPress={confirmDelete} />
         </View>
-
-        {wearable.length === items.length && (
-          <Button
-            label={today ? "Vandaag aan, tik om te wissen" : "Dit draag ik vandaag"}
-            icon={today ? "check" : "log"}
-            variant={today ? "secondary" : "primary"}
-            onPress={noteWear}
-            loading={noting}
-            style={{ marginTop: space.xl }}
-          />
-        )}
-        <Button label="Hang aan het rek" icon="wardrobe" variant="secondary" style={{ marginTop: space.md }} onPress={() => hangOnRack(items)} />
-        <Button
-          label="Pas op je foto"
-          icon="tryon"
-          variant="secondary"
-          style={{ marginTop: space.md }}
-          onPress={() => router.push({ pathname: "/tryon/[outfitId]", params: { outfitId: id } })}
-        />
-
-        <SectionHeader title={`Stukken · ${items.length}`} />
-        <View style={styles.list}>
-          {items.map((item, i) => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              accessibilityLabel={item.name ?? "Kledingstuk"}
-              onPress={() =>
-                item.owned === false
-                  ? router.push({ pathname: "/shop/[id]", params: { id: item.id } })
-                  : router.push({ pathname: "/item/[id]", params: { id: item.id } })
-              }
-              style={[styles.itemRow, i < items.length - 1 && styles.itemDivider]}
-            >
-              <View style={styles.thumb}>
-                <Cutout item={item} width={48} height={60} />
-              </View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={type.bodyMedium} numberOfLines={1}>
-                  {item.name ?? "Kledingstuk"}
-                </Text>
-                {item.owned === false ? (
-                  <View style={styles.shopMeta}>
-                    <ShopBadge source={item.shop_source} />
-                    {formatPrice(item) && <Text style={type.small}>{formatPrice(item)}</Text>}
-                  </View>
-                ) : (
-                  <Text style={type.small}>{item.category ? CATEGORY_SINGULAR[item.category] : ""}</Text>
-                )}
-              </View>
-              <Icon name="forward" size={18} color={colors.muted} />
-            </Pressable>
-          ))}
-        </View>
-
-        <Button label="Outfit verwijderen" variant="danger" onPress={confirmDelete} style={{ marginTop: space.xxl }} />
       </View>
     </ScrollView>
   );
@@ -167,31 +102,10 @@ export default function OutfitDetail() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  hero: {
-    backgroundColor: colors.primary,
-    overflow: "hidden",
-    borderBottomLeftRadius: radius.hero,
-    borderBottomRightRadius: radius.hero,
-  },
-  heroBar: { position: "absolute", left: PAGE, right: PAGE, flexDirection: "row", justifyContent: "space-between" },
-  body: { paddingHorizontal: PAGE },
-  titleBlock: { gap: space.sm, marginTop: space.xl },
-  reason: {
-    gap: space.sm,
-    marginTop: space.xl,
-    padding: space.lg,
-    borderRadius: radius.card,
-    backgroundColor: colors.smartSoft,
-  },
-  list: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    paddingHorizontal: space.md,
-  },
-  itemRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
-  itemDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  thumb: { width: 56, height: 68, borderRadius: radius.sm, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" },
-  shopMeta: { flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" },
+  bar: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: PAGE },
+  titleBlock: { gap: 2, paddingHorizontal: PAGE, paddingTop: space.lg, paddingBottom: space.lg },
+  body: { paddingHorizontal: PAGE, paddingTop: space.xl, gap: space.xl },
+  actions: { gap: space.sm },
+  pair: { flexDirection: "row", gap: space.sm },
+  half: { flex: 1, paddingHorizontal: space.sm },
 });

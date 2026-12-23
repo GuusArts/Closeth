@@ -68,7 +68,7 @@ export default function Log() {
           <View style={styles.head}>
             <Text style={type.h2}>{dayLabel(day)}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={`${dayLabel(day)} wissen`} hitSlop={14} onPress={() => remove(day, list)}>
-              <Text style={styles.link}>wis</Text>
+              <Text style={styles.link}>Wis</Text>
             </Pressable>
           </View>
           <View style={styles.pieces}>{list.map(row)}</View>
@@ -103,8 +103,8 @@ export default function Log() {
 const styles = StyleSheet.create({
   day: { marginTop: space.lg, padding: space.lg, gap: space.md, borderRadius: radius.card, backgroundColor: colors.surface },
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  link: { ...type.eyebrow, color: colors.ink, textDecorationLine: "underline" },
+  link: { ...type.small, color: colors.ink, textDecorationLine: "underline" },
   pieces: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
   most: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 60 },
-  count: { fontFamily: fonts.display, fontSize: 23, color: colors.ink },
+  count: { fontFamily: fonts.bodySemi, fontSize: 17, lineHeight: 23, color: colors.ink },
 });

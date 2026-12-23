@@ -1,59 +1,86 @@
 import { useEffect } from "react";
-import Animated, { useAnimatedProps, useSharedValue, withSpring } from "react-native-reanimated";
-import Svg, { Circle, G, Path } from "react-native-svg";
+import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import { StyleSheet } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { colors } from "@/lib/theme";
 
-export interface Point {
-  x: number;
+/** Een plek waar de draad een stuk vasthoudt. */
+export interface Knot {
+  key: string;
   y: number;
+  pinned?: boolean;
 }
 
-const slackOf = (score: number, side: number) => Math.max(0, 85 - score) * 0.9 * side;
+/** Vanaf deze score hangt de draad kaarsrecht. */
+const TAUT = 78;
+const slackOf = (score: number) => Math.max(0, TAUT - score) * 0.5;
 
-function curve(ax: number, ay: number, bx: number, by: number, slack: number): string {
+function curve(x: number, ay: number, by: number, slack: number): string {
   "worklet";
-  const len = Math.hypot(bx - ax, by - ay) || 1;
-  const nx = -(by - ay) / len, ny = (bx - ax) / len;
-  const px = (t: number, s: number) => ax + (bx - ax) * t + nx * slack * s, py = (t: number, s: number) => ay + (by - ay) * t + ny * slack * s;
-  return `M${ax} ${ay} C${px(0.3, 1)} ${py(0.3, 1)} ${px(0.7, -1)} ${py(0.7, -1)} ${bx} ${by}`;
-}
-
-/** Gestikte draad tussen twee punten: recht en strak bij een hoge score, slap bij een lage. */
-export function stitch(a: Point, b: Point, score: number, side = 1): string {
-  return curve(a.x, a.y, b.x, b.y, slackOf(score, side));
+  const len = by - ay;
+  return `M${x} ${ay}C${x + slack} ${ay + len * 0.3} ${x - slack} ${ay + len * 0.7} ${x} ${by}`;
 }
 
 const MovingPath = Animated.createAnimatedComponent(Path);
 
 /** Een stuk draad dat zich strak trekt of laat vieren als de score verandert. */
-function Segment({ a, b, score, side, color }: { a: Point; b: Point; score: number; side: number; color: string }) {
-  const { x: ax, y: ay } = a, { x: bx, y: by } = b;
-  const slack = useSharedValue(slackOf(score, side));
+function Segment({ x, a, b, score }: { x: number; a: number; b: number; score: number }) {
+  const slack = useSharedValue(slackOf(score));
   useEffect(() => {
-    slack.value = withSpring(slackOf(score, side), { damping: 6, stiffness: 110, mass: 0.7 });
-  }, [score, side, slack]);
-  const moving = useAnimatedProps(() => ({ d: curve(ax, ay, bx, by, slack.value) }));
-  const still = curve(ax, ay, bx, by, slackOf(score, side));
+    slack.set(withSpring(slackOf(score), { damping: 6, stiffness: 120, mass: 0.7 }));
+  }, [score, slack]);
+  const moving = useAnimatedProps(() => ({ d: curve(x, a, b, slack.value) }));
+  return <MovingPath d={curve(x, a, b, slackOf(score))} animatedProps={moving} fill="none" stroke={colors.thread} strokeWidth={2.5} strokeLinecap="round" />;
+}
+
+/** De stip op de draad; wordt groter als het stuk vastzit. */
+function Dot({ x, y, pinned }: { x: number; y: number; pinned: boolean }) {
+  const size = useSharedValue(pinned ? 1 : 0);
+  useEffect(() => {
+    size.set(withSpring(pinned ? 1 : 0, { damping: 9, stiffness: 240, mass: 0.6 }));
+  }, [pinned, size]);
+  const outer = useAnimatedStyle(() => ({ transform: [{ scale: 0.5 + 0.5 * size.value }] }));
+  const core = useAnimatedStyle(() => ({ transform: [{ scale: size.value }] }));
   return (
-    <G>
-      {/* Lichte rand, zodat de draad ook op rode of bruine kleding te zien is. */}
-      <MovingPath d={still} animatedProps={moving} fill="none" stroke={colors.bg} strokeWidth={7} strokeDasharray="9 7" strokeLinecap="round" opacity={0.75} />
-      <MovingPath d={still} animatedProps={moving} fill="none" stroke={color} strokeWidth={3.5} strokeDasharray="9 7" strokeLinecap="round" />
-    </G>
+    <Animated.View style={[styles.dot, { left: x - 11, top: y - 11 }, outer]}>
+      <Animated.View style={[styles.core, core]} />
+    </Animated.View>
   );
 }
 
-/** Tekent de draad langs een rij punten; raakt niets aan, dus tikken gaat er doorheen. */
-export function Thread({ points, scores, width, height, color = colors.accent }: { points: Point[]; /** Per stuk draad hoe goed die twee passen. */ scores: number[]; width: number; height: number; color?: string }) {
-  if (points.length < 2) return null;
+interface Props {
+  /** De draad loopt recht naar beneden op deze plek. */
+  x: number;
+  knots: Knot[];
+  /** Per stuk draad hoe goed die twee passen. */
+  scores: number[];
+  /** Tot hier loopt hij door, naar de score. */
+  end?: number;
+  width: number;
+  height: number;
+}
+
+/** De rode draad langs je outfit: strak waar twee stukken bij elkaar passen, slap waar het los zit. Raakt niets aan, tikken gaat erdoorheen. */
+export function Thread({ x, knots, scores, end, width, height }: Props) {
+  const last = knots[knots.length - 1];
+  if (!last) return null;
   return (
-    <Svg width={width} height={height} style={{ position: "absolute", left: 0, top: 0 }} pointerEvents="none" accessible={false}>
-      {points.slice(1).map((p, i) => (
-        <Segment key={i} a={points[i]} b={p} score={scores[i] ?? 50} side={i % 2 ? -1 : 1} color={color} />
+    <>
+      <Svg width={width} height={height} style={styles.over} pointerEvents="none" accessible={false}>
+        {knots.slice(1).map((k, i) => (
+          <Segment key={i} x={x} a={knots[i].y} b={k.y} score={scores[i] ?? 50} />
+        ))}
+        {end !== undefined && <Path d={`M${x} ${last.y}V${end}`} stroke={colors.thread} strokeWidth={2.5} />}
+      </Svg>
+      {knots.map((k) => (
+        <Dot key={k.key} x={x} y={k.y} pinned={Boolean(k.pinned)} />
       ))}
-      {points.map((p, i) => (
-        <Circle key={i} cx={p.x} cy={p.y} r={5} fill={color} stroke={colors.bg} strokeWidth={2} />
-      ))}
-    </Svg>
+    </>
   );
 }
+
+const styles = StyleSheet.create({
+  over: { position: "absolute", left: 0, top: 0 },
+  dot: { position: "absolute", width: 22, height: 22, borderRadius: 11, borderWidth: 3, borderColor: colors.bg, backgroundColor: colors.thread, alignItems: "center", justifyContent: "center", pointerEvents: "none" },
+  core: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.bg },
+});

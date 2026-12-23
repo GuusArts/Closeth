@@ -1,52 +1,55 @@
-import type { Point } from "@/components/Thread";
 import type { ClothingItem } from "./types";
 
-/** De vijf vaste plekken aan het rek, in de volgorde waarin de draad ze aan elkaar rijgt. */
-export const SPOTS = ["coat", "top", "acc", "bottom", "shoes"] as const;
+/** De vijf kledinggroepen, elk met een eigen rail, van boven naar beneden. */
+export const SPOTS = ["coat", "top", "bottom", "shoes", "acc"] as const;
 export type Spot = (typeof SPOTS)[number];
+
+export const GROUPS: Record<Spot, { label: string; categories: readonly string[]; hang: "shoulders" | "clips" | "shelf" | "hook"; /** Deel van de hoogte. */ share: number; empty: string }> = {
+  coat: { label: "Jassen", categories: ["outerwear"], hang: "shoulders", share: 1.2, empty: "Hang een jas op" },
+  top: { label: "Boven", categories: ["top", "dress"], hang: "shoulders", share: 1.2, empty: "Hang een trui of shirt op" },
+  bottom: { label: "Onder", categories: ["bottom"], hang: "clips", share: 1.34, empty: "Hang een broek of rok op" },
+  shoes: { label: "Schoenen", categories: ["shoes"], hang: "shelf", share: 0.76, empty: "Zet schoenen neer" },
+  acc: { label: "Accessoires", categories: ["accessory"], hang: "hook", share: 0.74, empty: "Hang een muts of tas op" },
+};
 
 /** Meer dan dit wordt niet samen beoordeeld. */
 export const MAX_PIECES = 12;
-/** Hoogte van de knopenrij onder het rek. */
-export const BUTTON_ROW = 76;
+/** Hoogte van de rij met extra stukken onder het rek. */
+export const EXTRA_ROW = 54;
+/** Breedte van de kolom met groepsnamen. */
+export const LABELS = 94;
 
-export interface Frame {
+export interface RackGrid {
+  /** Linkerrand en breedte van de baan met je outfit. De draad loopt langs die rand. */
   x: number;
-  y: number;
-  width: number;
+  col: number;
+  rows: Record<Spot, { y: number; height: number }>;
   height: number;
 }
 
-/** Hoe het rek is opgehangen: links bovenstuk, accessoire en schoenen, rechts jas en broek. */
-export function rackFrames(width: number, height: number): Record<Spot, Frame> {
-  const w = width / 2, a = Math.round(height * 0.41), b = Math.round(height * 0.32);
-  return {
-    coat: { x: w, y: 0, width: w, height: a },
-    top: { x: 0, y: 0, width: w, height: a },
-    acc: { x: 0, y: a, width: w, height: b },
-    bottom: { x: w, y: a, width: w, height: height - a },
-    shoes: { x: 0, y: a + b, width: w, height: height - a - b },
-  };
+/** Het vaste raster: links de naam van de groep, in het midden wat je aanhebt. */
+export function rackGrid(width: number, height: number): RackGrid {
+  const col = Math.round((width - LABELS) * 0.38), total = SPOTS.reduce((sum, spot) => sum + GROUPS[spot].share, 0);
+  const rows = {} as RackGrid["rows"];
+  let y = 0;
+  for (const spot of SPOTS) {
+    const h = Math.round((height * GROUPS[spot].share) / total);
+    rows[spot] = { y, height: h };
+    y += h;
+  }
+  return { x: LABELS + Math.round((width - LABELS - col) / 2), col, rows, height: y };
 }
 
-/** Waar de draad door een stuk gaat. */
-export function stitchPoint(spot: Spot, f: Frame): Point {
-  const [x, y] = { coat: [0.42, 0.5], top: [0.56, 0.62], acc: [0.5, 0.56], bottom: [0.5, 0.4], shoes: [0.5, 0.72] }[spot];
-  return { x: f.x + f.width * x, y: f.y + f.height * y };
-}
-
-/** Hangt een bewaarde outfit op: het eerste stuk van elke soort aan het rek, de rest als knoop aan de draad. */
+/** Hangt een bewaarde outfit op: het eerste stuk van elke groep aan het rek, de rest erbij. */
 export function hangUp(items: ClothingItem[]): { spots: Partial<Record<Spot, ClothingItem>>; extras: ClothingItem[] } {
   const spots: Partial<Record<Spot, ClothingItem>> = {}, extras: ClothingItem[] = [];
-  const home: Record<string, Spot> = { outerwear: "coat", top: "top", dress: "top", accessory: "acc", bottom: "bottom", shoes: "shoes" };
   for (const item of items) {
-    const spot = home[item.category ?? ""];
+    const spot = SPOTS.find((s) => GROUPS[s].categories.includes(item.category ?? ""));
     if (spot && !spots[spot]) spots[spot] = item;
     else extras.push(item);
   }
   return { spots, extras };
 }
-
 /** Hoe strak twee stukken aan elkaar zitten; zonder oordeel ertussenin. */
 export function tension(pairs: { a_id: string; b_id: string; score: number }[] | undefined, a: string, b: string): number {
   return pairs?.find((p) => (p.a_id === a && p.b_id === b) || (p.b_id === a && p.a_id === b))?.score ?? 50;

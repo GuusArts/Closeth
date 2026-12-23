@@ -33,8 +33,8 @@ export function ItemStage({ item, width }: { item: ClothingItem; width: number }
         <View style={{ alignItems: "center" }} accessible accessibilityRole="image" accessibilityLabel={name}>
           {kind && (
             <>
-              <View style={[styles.rod, { top: rod - 4 }]} />
-              <View style={{ position: "absolute", top: rod - 3 }}>
+              <View style={[styles.rod, { top: rod }]} />
+              <View style={{ position: "absolute", top: rod }}>
                 <Hanger kind={kind} width={hanger} />
               </View>
             </>
@@ -54,11 +54,11 @@ export function ItemStage({ item, width }: { item: ClothingItem; width: number }
 }
 
 const styles = StyleSheet.create({
-  photo: { borderRadius: radius.hero, marginTop: space.sm },
-  stage: { marginTop: space.sm, borderRadius: radius.hero, overflow: "hidden", backgroundColor: colors.primary },
-  rod: { position: "absolute", left: 0, right: 0, height: 5, backgroundColor: colors.wood },
-  switch: { position: "absolute", left: space.md, bottom: space.md, flexDirection: "row", padding: 4, borderRadius: 24, backgroundColor: colors.bg },
-  tab: { height: 40, minWidth: 56, paddingHorizontal: space.md, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  tabOn: { backgroundColor: colors.primary },
+  photo: { borderRadius: radius.card, marginTop: space.sm },
+  stage: { marginTop: space.sm, borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.surface },
+  rod: { position: "absolute", left: 0, right: 0, height: 1, backgroundColor: colors.ink },
+  switch: { position: "absolute", left: space.md, bottom: space.md, flexDirection: "row", padding: 3, borderRadius: radius.card, backgroundColor: colors.bg },
+  tab: { height: 38, minWidth: 56, paddingHorizontal: space.md, borderRadius: radius.card - 3, alignItems: "center", justifyContent: "center" },
+  tabOn: { backgroundColor: colors.ink },
   tabText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink },
 });

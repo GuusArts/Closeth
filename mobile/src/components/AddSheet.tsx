@@ -17,8 +17,8 @@ interface Props {
   items: ClothingItem[];
   /** Wat er aan het rek hangt. */
   worn: ClothingItem[];
-  /** Wat er al aan de draad zit. */
-  sewn: ClothingItem[];
+  /** Wat je er al bij doet. */
+  extras: ClothingItem[];
   onToggle: (item: ClothingItem) => void;
   feedback?: FitFeedback;
   /** Er kan niets meer bij. */
@@ -33,19 +33,19 @@ const GROUPS = [
 const COLS = 3;
 
 /** Lade met alles wat er nog bij kan. Bij elk stuk staat wat de score van je outfit ermee wordt; de beste ligt vooraan. */
-export function AddSheet({ open, onClose, items, worn, sewn, onToggle, feedback, full }: Props) {
+export function AddSheet({ open, onClose, items, worn, extras, onToggle, feedback, full }: Props) {
   const { width, height } = useWindowDimensions();
   const [group, setGroup] = useState<(typeof GROUPS)[number]["key"]>("all");
   const score = useMemo(() => new Map(feedback?.adds?.map((a) => [a.id, a.score])), [feedback]);
   const from = GROUPS.find((g) => g.key === group)!.from as readonly string[] | null;
   const list = useMemo(() => {
-    const on = new Set(sewn.map((i) => i.id));
+    const on = new Set(extras.map((i) => i.id));
     // Eerst wat je er echt bij aan zou doen, dan pas een tweede jas of T-shirt.
-    const rank = new Map(items.map((i) => [i.id, (goesWith(i, [...worn, ...sewn]) ? 200 : 0) + (score.get(i.id) ?? -1)]));
+    const rank = new Map(items.map((i) => [i.id, (goesWith(i, [...worn, ...extras]) ? 200 : 0) + (score.get(i.id) ?? -1)]));
     const rest = items.filter((i) => !on.has(i.id)).sort((a, b) => rank.get(b.id)! - rank.get(a.id)!);
-    return [...sewn, ...rest].filter((i) => !from || from.includes(i.category ?? ""));
-  }, [items, worn, sewn, score, from]);
-  const both = GROUPS.slice(1).every((g) => [...items, ...sewn].some((i) => (g.from as readonly string[]).includes(i.category ?? "")));
+    return [...extras, ...rest].filter((i) => !from || from.includes(i.category ?? ""));
+  }, [items, worn, extras, score, from]);
+  const both = GROUPS.slice(1).every((g) => [...items, ...extras].some((i) => (g.from as readonly string[]).includes(i.category ?? "")));
   const cell = (width - PAGE * 2 - space.sm * (COLS - 1)) / COLS;
 
   return (
@@ -53,14 +53,14 @@ export function AddSheet({ open, onClose, items, worn, sewn, onToggle, feedback,
         <View style={styles.head}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={type.display} accessibilityRole="header">
-              Naai er iets bij
+              Nog iets erbij
             </Text>
             <Text style={type.small}>{full ? "Je outfit zit vol. Haal eerst iets weg." : "Het cijfer is je score met dit stuk erbij."}</Text>
           </View>
           {feedback && (
-            <Text style={styles.now} accessibilityLabel={`Score nu ${feedback.score}`}>
-              nu {feedback.score}
-            </Text>
+            <View style={styles.now} accessible accessibilityLabel={`Score nu ${feedback.score}`}>
+              <Text style={[styles.badgeText, { color: colors.onInk }]}>{feedback.score}</Text>
+            </View>
           )}
         </View>
         {both && (
@@ -79,7 +79,7 @@ export function AddSheet({ open, onClose, items, worn, sewn, onToggle, feedback,
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={<Text style={[type.body, styles.none]}>Er hangt verder niets wat erbij kan. Voeg een sjaal, tas of vest toe aan je kast.</Text>}
           renderItem={({ item }) => {
-            const on = sewn.some((i) => i.id === item.id), s = on ? undefined : score.get(item.id), better = s !== undefined && feedback ? s - feedback.score : 0;
+            const on = extras.some((i) => i.id === item.id), s = on ? undefined : score.get(item.id), better = s !== undefined && feedback ? s - feedback.score : 0;
             return (
               <Pressable
                 accessibilityRole="button"
@@ -92,11 +92,11 @@ export function AddSheet({ open, onClose, items, worn, sewn, onToggle, feedback,
                 <View style={[styles.card, { height: cell * 1.08 }, on && styles.cardOn]}>
                   <Cutout item={item} width={cell - 28} height={cell * 1.08 - 28} />
                   {on ? (
-                    <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+                    <View style={[styles.badge, { backgroundColor: colors.ink }]}>
                       <Icon name="check" size={16} color={colors.onInk} weight="bold" />
                     </View>
                   ) : s !== undefined ? (
-                    <View style={[styles.badge, better > 0 ? { backgroundColor: colors.primary } : styles.badgeQuiet]}>
+                    <View style={[styles.badge, better > 0 ? { backgroundColor: colors.thread } : styles.badgeQuiet]}>
                       <Text style={[styles.badgeText, better > 0 && { color: colors.onInk }]}>{s}</Text>
                     </View>
                   ) : null}
@@ -115,12 +115,12 @@ export function AddSheet({ open, onClose, items, worn, sewn, onToggle, feedback,
 
 const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
-  now: { fontFamily: fonts.mono, fontSize: 14, lineHeight: 32, color: colors.ink },
+  now: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.thread, alignItems: "center", justifyContent: "center" },
   chips: { flexDirection: "row", gap: space.sm },
   none: { color: colors.muted, paddingVertical: space.xl },
-  card: { borderRadius: radius.input, backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.surface, alignItems: "center", justifyContent: "center" },
-  cardOn: { borderColor: colors.primary },
-  badge: { position: "absolute", right: 6, bottom: 6, minWidth: 34, height: 28, paddingHorizontal: 7, borderRadius: 9, alignItems: "center", justifyContent: "center" },
-  badgeQuiet: { backgroundColor: colors.surfaceAlt },
-  badgeText: { fontFamily: fonts.monoMedium, fontSize: 15, color: colors.ink },
+  card: { borderRadius: radius.card, backgroundColor: colors.surface, borderWidth: 2, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
+  cardOn: { borderColor: colors.ink },
+  badge: { position: "absolute", right: 6, bottom: 6, minWidth: 30, height: 30, paddingHorizontal: 6, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  badgeQuiet: { backgroundColor: colors.bg },
+  badgeText: { fontFamily: fonts.bodySemi, fontSize: 14, lineHeight: 19, color: colors.ink },
 });

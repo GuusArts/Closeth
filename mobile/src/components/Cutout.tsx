@@ -1,7 +1,6 @@
 import { Image } from "expo-image";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSignedUrl } from "@/lib/storage";
-import { colors } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { ItemImage } from "./ItemImage";
 
@@ -14,7 +13,7 @@ interface Props {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Je eigen kledingstuk, uitgeknipt. Lukte dat niet, dan een foto met een rand, als een afdruk. */
+/** Je eigen kledingstuk, uitgeknipt. Lukte dat niet, dan de foto zelf met ronde hoeken. */
 export function Cutout({ item, width, height, align = "center", style }: Props) {
   const url = useSignedUrl("wardrobe", item.cutout_path);
   const justify = align === "top" ? "flex-start" : align === "bottom" ? "flex-end" : "center";
@@ -41,5 +40,5 @@ export function Cutout({ item, width, height, align = "center", style }: Props) 
 }
 
 const styles = StyleSheet.create({
-  print: { borderRadius: 6, borderWidth: 5, borderColor: colors.surface },
+  print: { borderRadius: 6 },
 });

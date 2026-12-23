@@ -30,7 +30,7 @@ export function WeatherField({ forecast: f }: { forecast: ReturnType<typeof useW
               <Text style={styles.link}>{f.place.name}, wijzig</Text>
             </Pressable>
           </View>
-          <Icon name={f.weather.wet ? "rain" : "weather"} size={30} color={colors.primary} weight="regular" />
+          <Icon name={f.weather.wet ? "rain" : "weather"} size={30} color={colors.ink} weight="regular" />
         </View>
       )}
       {f.loading && <ActivityIndicator color={colors.ink} style={{ alignSelf: "flex-start" }} />}
@@ -56,15 +56,13 @@ export function WeatherField({ forecast: f }: { forecast: ReturnType<typeof useW
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.primarySoft },
-  temp: { fontFamily: fonts.display, fontSize: 44, lineHeight: 48, letterSpacing: -2, color: colors.primary },
-  link: { ...type.eyebrow, color: colors.primary, textDecorationLine: "underline" },
+  card: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface },
+  temp: { fontFamily: fonts.bodySemi, fontSize: 36, lineHeight: 42, letterSpacing: -1.2, color: colors.ink },
+  link: { ...type.small, color: colors.ink, textDecorationLine: "underline" },
   search: { flexDirection: "row", gap: space.sm },
   input: {
-    minHeight: 50,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.line,
+    minHeight: 52,
+    borderRadius: radius.card,
     backgroundColor: colors.surface,
     paddingHorizontal: space.lg,
     fontFamily: fonts.body,

@@ -44,9 +44,15 @@ export default function TryOnTab() {
       <Text style={[type.small, { marginTop: space.sm }]}>Kies een outfit en zie hoe het jou staat.</Text>
 
       <View style={styles.photoCard}>
-        <ItemImage path={profile?.default_photo_path} bucket="photos" style={styles.photo} accessibilityLabel="Je pasfoto" />
+        {profile?.default_photo_path ? (
+          <ItemImage path={profile.default_photo_path} bucket="photos" style={styles.photo} accessibilityLabel="Je pasfoto" />
+        ) : (
+          <View style={[styles.photo, styles.noPhoto]}>
+            <Icon name="tryon" size={32} color={colors.muted} weight="regular" />
+          </View>
+        )}
         <View style={{ flex: 1, gap: space.sm }}>
-          <Text style={type.label}>Je pasfoto</Text>
+          <Text style={type.h2}>Je pasfoto</Text>
           <Text style={type.small}>
             {profile?.default_photo_path ? "Deze foto gebruiken we voor virtueel passen." : "Nog geen foto. Voeg er een toe om te kunnen passen."}
           </Text>
@@ -64,13 +70,13 @@ export default function TryOnTab() {
       <View style={styles.tips}>
         {TIPS.map((t) => (
           <View key={t.text} style={styles.tip}>
-            <Icon name={t.icon} size={18} color={colors.primary} />
+            <Icon name={t.icon} size={18} color={colors.ink} weight="regular" />
             <Text style={[type.small, { flex: 1, color: colors.ink }]}>{t.text}</Text>
           </View>
         ))}
       </View>
 
-      <Button label="Kies een outfit om te passen" icon="outfits" size="lg" onPress={() => router.dismissTo("/(tabs)/outfits")} style={{ marginTop: space.xxl }} />
+      <Button label="Kies een outfit om te passen" icon="outfits" onPress={() => router.dismissTo("/(tabs)/outfits")} style={{ marginTop: space.xxl }} />
 
       <SectionHeader title="Eerder gepast" />
       {results.length === 0 ? (
@@ -108,16 +114,15 @@ const styles = StyleSheet.create({
     padding: space.md,
     backgroundColor: colors.surface,
     borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
   },
   photo: { width: 120, height: 160, borderRadius: radius.sm },
+  noPhoto: { alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceAlt },
   tips: {
     gap: space.md,
     marginTop: space.lg,
     padding: space.lg,
     borderRadius: radius.card,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
   },
   tip: { flexDirection: "row", alignItems: "center", gap: space.md },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },

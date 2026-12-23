@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "rea
 import { Button } from "@/components/Button";
 import { Glass } from "@/components/Glass";
 import { ItemImage } from "@/components/ItemImage";
-import { OutfitCollage } from "@/components/OutfitCollage";
+import { MiniLook } from "@/components/MiniLook";
 import { Screen } from "@/components/Screen";
 import { errorMessage, replaceBodyPhoto, tryOn, type PickSource } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
@@ -61,13 +61,13 @@ export default function TryOnOutfit() {
       <Screen edges={["bottom"]}>
         <View style={styles.noPhoto}>
           <View style={styles.icon}>
-            <Icon name="tryon" size={32} color={colors.primary} />
+            <Icon name="tryon" size={32} color={colors.ink} />
           </View>
           <Text style={[type.display, styles.center]}>Eerst een foto van jezelf</Text>
           <Text style={[type.small, styles.center]}>
             Gebruik een foto van top tot teen, recht van voren, tegen een rustige achtergrond. Je foto blijft privé.
           </Text>
-          <Button label="Maak een foto" icon="camera" size="lg" onPress={() => upload("camera")} loading={uploading} style={styles.stretch} />
+          <Button label="Maak een foto" icon="camera" onPress={() => upload("camera")} loading={uploading} style={styles.stretch} />
           <Button label="Kies uit galerij" icon="library" variant="secondary" onPress={() => upload("library")} disabled={uploading} style={styles.stretch} />
         </View>
       </Screen>
@@ -108,7 +108,7 @@ export default function TryOnOutfit() {
 
       {outfit && (
         <View style={styles.outfitRow}>
-          <OutfitCollage items={items} size={56} />
+          <MiniLook items={items} width={56} height={70} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={type.h2} numberOfLines={1}>
               {outfit.name}
@@ -121,7 +121,7 @@ export default function TryOnOutfit() {
       <Button
         label={state.kind === "done" ? "Opnieuw passen" : "Start passen"}
         icon="tryon"
-        size="lg"
+       
         onPress={start}
         loading={state.kind === "running"}
         style={{ marginTop: space.lg }}
@@ -149,8 +149,8 @@ const styles = StyleSheet.create({
   icon: {
     width: 80,
     height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.primarySoft,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   stage: {
     width: "100%",
     aspectRatio: 3 / 4,
-    borderRadius: radius.hero,
+    borderRadius: radius.card,
     overflow: "hidden",
     marginTop: space.sm,
     backgroundColor: colors.surfaceAlt,
@@ -173,11 +173,11 @@ const styles = StyleSheet.create({
     padding: space.xl,
   },
   overlayTitle: { ...type.h2, color: colors.onInk },
-  overlayText: { ...type.small, color: "#E8E4DE", textAlign: "center" },
+  overlayText: { ...type.small, color: colors.onInk, textAlign: "center" },
   toggle: { position: "absolute", top: space.md, left: space.md, padding: 4 },
   toggleRow: { flexDirection: "row", gap: 2 },
   segment: { height: 34, paddingHorizontal: space.lg, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  segmentOn: { backgroundColor: colors.primary },
+  segmentOn: { backgroundColor: colors.ink },
   segmentText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink },
   note: { marginTop: space.sm, textAlign: "center" },
   error: { color: colors.danger, marginTop: space.md, textAlign: "center" },
@@ -189,7 +189,5 @@ const styles = StyleSheet.create({
     padding: space.sm,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
   },
 });

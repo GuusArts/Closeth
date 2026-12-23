@@ -29,7 +29,7 @@ export function TodaySheet({ open, onClose, today, onChoose }: { open: boolean; 
               }}
               style={({ pressed }) => [styles.cell, { width: cell }, on && styles.on, pressed && { transform: [{ scale: 0.96 }] }]}
             >
-              <Icon name={o.icon} size={28} color={on ? colors.onInk : colors.ink} weight="regular" />
+              <Icon name={o.icon} size={24} color={on ? colors.onInk : colors.ink} weight="regular" />
               <Text style={[type.h3, on && { color: colors.onInk }]}>{o.label}</Text>
             </Pressable>
           );
@@ -42,6 +42,6 @@ export function TodaySheet({ open, onClose, today, onChoose }: { open: boolean; 
 
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  cell: { height: 92, borderRadius: radius.input, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", gap: 6 },
-  on: { backgroundColor: colors.primary },
+  cell: { height: 84, borderRadius: radius.card, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", gap: 6 },
+  on: { backgroundColor: colors.ink },
 });

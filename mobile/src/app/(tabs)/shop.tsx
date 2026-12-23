@@ -9,6 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { JobTile } from "@/components/JobTile";
 import { ProductBar } from "@/components/ProductBar";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { Sheet } from "@/components/Sheet";
 import { ShopCard } from "@/components/ShopCard";
 import { errorMessage, formatPrice } from "@/lib/api";
@@ -103,9 +104,7 @@ export default function Shop() {
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: PAGE, paddingBottom: tabSpace, gap: space.lg }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Text style={[type.title, { paddingTop: space.lg }]} accessibilityRole="header">
-          {"Probeer het\nvoor je koopt"}
-        </Text>
+        <ScreenHeader title="Winkel" sub="Probeer het bij je eigen kleren voor je koopt" />
         <View style={styles.field}>
           <Icon name="search" size={20} color={colors.muted} weight="regular" />
           <TextInput
@@ -133,7 +132,7 @@ export default function Shop() {
 
         {found.kind === "busy" && (
           <View style={styles.busy}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.ink} />
             <Text style={type.body}>{found.text}</Text>
           </View>
         )}
@@ -142,7 +141,7 @@ export default function Shop() {
             <Text style={type.body}>{found.text}</Text>
             {found.url && (
               <Pressable accessibilityRole="link" onPress={() => visit(found.url!)} style={styles.noteLink}>
-                <Text style={[type.h3, { textDecorationLine: "underline" }]}>Open de winkel</Text>
+                <Text style={type.link}>Open de winkel</Text>
               </Pressable>
             )}
           </View>
@@ -150,13 +149,13 @@ export default function Shop() {
         {found.kind === "list" && (
           <View style={styles.grid}>
             {found.products.map((p, i) => (
-              <Animated.View key={p.url + i} entering={FadeInDown.delay(Math.min(i, 8) * 45).springify().damping(17)}>
+              <Animated.View key={p.url + i} entering={FadeInDown.delay(Math.min(i, 8) * 45).springify().damping(17).stiffness(170).mass(1)}>
                 <Pressable accessibilityRole="button" accessibilityLabel={p.title} onPress={() => (p.images.length ? show(p) : visit(p.url))} style={({ pressed }) => [{ width: half }, pressed && { transform: [{ scale: 0.98 }] }]}>
                   <Image source={{ uri: p.images[0] }} style={[styles.image, { height: half * 1.2 }]} contentFit="contain" transition={150} />
                   <Text style={[type.bodyMedium, { marginTop: space.sm }]} numberOfLines={2}>
                     {p.title}
                   </Text>
-                  <Text style={type.eyebrow} numberOfLines={1}>
+                  <Text style={type.small} numberOfLines={1}>
                     {[formatPrice({ price: p.price ?? null, currency: p.currency ?? null }), p.source].filter(Boolean).join(" bij ")}
                   </Text>
                 </Pressable>
@@ -193,7 +192,7 @@ export default function Shop() {
             {(ideas || thinking || error) && <Text style={styles.heading}>Dit mist nog in je kast</Text>}
             {thinking && !ideas && (
               <View style={styles.busy}>
-                <ActivityIndicator color={colors.primary} />
+                <ActivityIndicator color={colors.ink} />
                 <Text style={type.body}>Je kast doorkijken…</Text>
               </View>
             )}
@@ -203,10 +202,10 @@ export default function Shop() {
               </Pressable>
             )}
             {ideas?.map((idea, i) => (
-              <Animated.View key={idea.name} entering={FadeInDown.delay(i * 60).springify().damping(18)}>
+              <Animated.View key={idea.name} entering={FadeInDown.delay(i * 60).springify().damping(18).stiffness(170).mass(1)}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Zoek ${idea.name}`} onPress={() => go(idea.query)} style={({ pressed }) => [styles.idea, pressed && { transform: [{ scale: 0.985 }] }]}>
                   <View style={styles.ideaIcon}>
-                    <Icon name={CATEGORY_ICONS[idea.category] ?? "shop"} size={26} color={colors.smart} weight="regular" />
+                    <Icon name={CATEGORY_ICONS[idea.category] ?? "shop"} size={24} color={colors.ink} weight="regular" />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={type.h3}>{idea.name}</Text>
@@ -228,7 +227,7 @@ export default function Shop() {
           <>
             <ProductBar product={product} onHang={hang} hung={hung} />
             <Pressable accessibilityRole="link" onPress={() => { setProduct(null); visit(product.url); }} style={styles.more}>
-              <Text style={[type.h3, { textDecorationLine: "underline" }]}>Bekijk in de winkel</Text>
+              <Text style={type.link}>Bekijk in de winkel</Text>
             </Pressable>
           </>
         )}
@@ -246,21 +245,21 @@ const Hanging = ({ jobs, width }: { jobs: Job[]; width: number }) => (
 );
 
 const styles = StyleSheet.create({
-  heading: { ...type.h2, marginTop: space.md },
+  heading: { ...type.h2, marginTop: space.md, marginBottom: -space.xs },
   root: { flex: 1, backgroundColor: colors.bg },
-  field: { height: 58, flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: space.lg, paddingRight: 6, borderRadius: radius.input, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  field: { height: 54, flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: space.lg, paddingRight: 5, borderRadius: radius.card, backgroundColor: colors.surface },
   input: { flex: 1, minWidth: 0, height: "100%", fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.ink },
-  inField: { minWidth: 46, height: 46, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  paste: { paddingHorizontal: space.lg, backgroundColor: colors.primary },
+  inField: { minWidth: 44, height: 44, borderRadius: radius.card - 4, alignItems: "center", justifyContent: "center" },
+  paste: { paddingHorizontal: space.lg, backgroundColor: colors.ink },
   busy: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 56 },
-  note: { padding: space.lg, borderRadius: radius.input, backgroundColor: colors.accentSoft, gap: space.xs },
+  note: { padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, gap: space.xs },
   noteLink: { minHeight: 44, justifyContent: "center" },
   bleed: { marginHorizontal: -PAGE, flexGrow: 0 },
   shops: { paddingHorizontal: PAGE, gap: space.sm },
-  shop: { minHeight: 48, justifyContent: "center", paddingHorizontal: space.lg, borderRadius: radius.button, backgroundColor: colors.surfaceAlt },
+  shop: { minHeight: 44, justifyContent: "center", paddingHorizontal: space.lg, borderRadius: radius.round, backgroundColor: colors.surface },
   grid: { flexDirection: "row", flexWrap: "wrap", columnGap: space.md, rowGap: space.xl },
   image: { width: "100%", borderRadius: radius.card, backgroundColor: colors.surface },
-  idea: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.card, backgroundColor: colors.surface },
-  ideaIcon: { width: 54, height: 54, borderRadius: 16, backgroundColor: colors.smartSoft, alignItems: "center", justifyContent: "center" },
+  idea: { flexDirection: "row", alignItems: "center", gap: space.md, paddingBottom: space.lg, borderBottomWidth: 1, borderColor: colors.line },
+  ideaIcon: { width: 52, height: 52, borderRadius: radius.card, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   more: { minHeight: 44, alignItems: "center", justifyContent: "center" },
 });

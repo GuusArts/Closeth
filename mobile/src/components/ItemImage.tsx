@@ -19,9 +19,7 @@ export function ItemImage({ path, bucket = "wardrobe", style, contentFit = "cove
   if (!path) {
     return (
       <View style={[styles.placeholder, style as object]}>
-        <View style={[styles.swatch, { backgroundColor: fabric(color) }]}>
-          <View style={styles.stitch} />
-        </View>
+        <View style={[styles.swatch, { backgroundColor: fabric(color) }]} />
       </View>
     );
   }
@@ -43,12 +41,11 @@ const FABRIC: [RegExp, string][] = [
   [/groen/, "#5F8268"], [/bordeaux/, "#7A2F3C"], [/rood/, "#B8423C"], [/roze/, "#DFA3B2"], [/paars|lila/, "#80608F"],
   [/oranje/, "#D27F45"], [/geel|oker/, "#DDB24E"], [/goud/, "#C9A65A"], [/zilver|grijs/, "#A3A4A6"],
 ];
-const fabric = (name?: string | null) => FABRIC.find(([re]) => re.test((name ?? "").toLowerCase()))?.[1] ?? colors.pink;
+const fabric = (name?: string | null) => FABRIC.find(([re]) => re.test((name ?? "").toLowerCase()))?.[1] ?? colors.muted;
 
 const styles = StyleSheet.create({
   image: { backgroundColor: colors.surfaceAlt },
   placeholder: { backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" },
   // Stoflapje: laat de kleur zien zonder te doen alsof het een kledingstuk is.
-  swatch: { width: "56%", aspectRatio: 1, maxHeight: "70%", transform: [{ rotate: "-4deg" }], padding: 7 },
-  stitch: { flex: 1, borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.6)" },
+  swatch: { width: "56%", aspectRatio: 1, maxHeight: "70%", borderRadius: 8 },
 });

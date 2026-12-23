@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { colors } from "@/lib/theme";
+import { colors, radius } from "@/lib/theme";
 import { Glass } from "./Glass";
 import { Icon, type IconName } from "./Icon";
 import type { IconWeight } from "phosphor-react-native";
@@ -15,7 +15,7 @@ interface Props {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Ronde 44px icoonknop. */
+/** Icoonknop van 44px. */
 export function IconButton({ icon, weight = "regular", accessibilityLabel, onPress, variant = "surface", color = colors.ink, style }: Props) {
   const content = <Icon name={icon} size={20} color={color} weight={weight} />;
   return (
@@ -27,7 +27,7 @@ export function IconButton({ icon, weight = "regular", accessibilityLabel, onPre
       style={({ pressed }) => [pressed && { opacity: 0.8 }, style]}
     >
       {variant === "glass" ? (
-        <Glass style={styles.base}>
+        <Glass style={styles.base} radius={radius.card}>
           {/* View om het icoon: op web valt een kale svg achter de glaslagen. */}
           <View>{content}</View>
         </Glass>
@@ -40,5 +40,5 @@ export function IconButton({ icon, weight = "regular", accessibilityLabel, onPre
 
 const styles = StyleSheet.create({
   base: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  surface: { borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  surface: { borderRadius: radius.card, backgroundColor: colors.surface },
 });

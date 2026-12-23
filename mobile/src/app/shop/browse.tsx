@@ -62,7 +62,7 @@ export default function Browse() {
         <ShopWindow url={start} onPage={onPage} onLoading={setLoading} onBackable={onBackable} />
         {loading && (
           <View pointerEvents="none" style={styles.loading}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.ink} />
           </View>
         )}
       </View>
@@ -72,7 +72,7 @@ export default function Browse() {
             <ProductBar key={product.url} product={product} onHang={hang} hung={hung?.url === product.url ? hung.owned : null} />
           ) : (
             <Animated.View entering={FadeIn} style={styles.hint}>
-              <Icon name="wardrobe" size={22} color={colors.primary} weight="regular" />
+              <Icon name="wardrobe" size={22} color={colors.ink} weight="regular" />
               <Text style={[type.body, { flex: 1 }]}>Open een kledingstuk. Dan kun je het hier ophangen.</Text>
             </Animated.View>
           )}
@@ -85,8 +85,8 @@ export default function Browse() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   bar: { height: 60, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md },
-  square: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
-  loading: { position: "absolute", top: space.lg, alignSelf: "center", padding: space.sm, borderRadius: 999, backgroundColor: colors.surface },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.hero, borderTopRightRadius: radius.hero, marginTop: -space.lg, paddingHorizontal: PAGE, paddingTop: space.lg },
+  square: { width: 48, height: 48, borderRadius: radius.card, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  loading: { position: "absolute", top: space.lg, alignSelf: "center", padding: space.sm, borderRadius: radius.round, backgroundColor: colors.bg },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, marginTop: -space.lg, paddingHorizontal: PAGE, paddingTop: space.lg },
   hint: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md },
 });

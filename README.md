@@ -2,8 +2,9 @@
 
 Slimme kledingkast voor iOS en Android, met drie dingen die hij goed doet:
 
-- **Outfits kiezen aan het rek.** Er hangt meteen een voorstel voor het weer en waar je heen gaat. Speld vast wat
-  moet blijven, schuif zelf, of tik op Verras me. De score en de rode draad laten zien hoe goed het past.
+- **Outfits kiezen aan het rek.** Elke kledinggroep heeft zijn eigen rail: jassen, boven, onder, schoenen en
+  accessoires. Er hangt meteen een voorstel voor het weer en waar je heen gaat. Zet vast wat moet blijven, schuif
+  zelf, of tik op Verras me. De rode draad en de score laten zien hoe goed het past.
 - **Kleding ophangen.** Klik door met de camera, of kies een stapel foto's: elke foto is een nieuw stuk. Uitknippen,
   strijken en herkennen gaat op de achtergrond, met een eigen neuraal netwerk.
 - **Kleding van buiten.** Blader in de app door een webwinkel, plak een link of zoek op naam. Wat je mooi vindt hangt

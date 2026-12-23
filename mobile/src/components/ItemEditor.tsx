@@ -151,7 +151,7 @@ export function ItemEditor({ value, onChange }: Props) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <View style={styles.field}>
-      <Text style={type.label}>{label}</Text>
+      <Text style={type.bodyMedium}>{label}</Text>
       {children}
     </View>
   );
@@ -224,9 +224,7 @@ const styles = StyleSheet.create({
   field: { gap: space.sm },
   input: {
     minHeight: 50,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.line,
+    borderRadius: radius.card,
     backgroundColor: colors.surface,
     paddingHorizontal: space.md,
     fontFamily: fonts.body,
@@ -237,14 +235,12 @@ const styles = StyleSheet.create({
   addBtn: {
     width: 50,
     height: 50,
-    borderRadius: 25,
-    borderWidth: 1,
-    borderColor: colors.line,
+    borderRadius: radius.card,
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
   dots: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 28 },
   dot: { width: 28, height: 6, borderRadius: 3, backgroundColor: colors.line },
-  dotOn: { backgroundColor: colors.primary },
+  dotOn: { backgroundColor: colors.ink },
 });

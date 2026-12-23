@@ -147,19 +147,19 @@ export default function ItemDetail() {
       {editing && fields ? (
         <View style={{ marginTop: space.xl }}>
           <ItemEditor value={fields} onChange={setFields} />
-          <Button label="Opslaan" onPress={save} loading={busy === "save"} size="lg" style={{ marginTop: space.xl }} />
+          <Button label="Opslaan" onPress={save} loading={busy === "save"} style={{ marginTop: space.xl }} />
         </View>
       ) : (
         <>
-          {item.category && <Button label="Kies hier een outfit bij" icon="wardrobe" size="lg" onPress={() => hangOnRack([item], true)} style={{ marginTop: space.lg }} />}
-          <View style={{ marginTop: space.lg, gap: space.sm }}>
+          {item.category && <Button label="Kies hier een outfit bij" icon="wardrobe" onPress={() => hangOnRack([item], true)} style={{ marginTop: space.lg }} />}
+          <View style={{ marginTop: space.xl, marginBottom: item.ai_status === "done" ? 0 : space.md, gap: space.sm }}>
             <StatusBadge status={item.ai_status} />
             {item.ai_status === "failed" && item.ai_error && <Text style={[type.small, { color: colors.danger }]}>{item.ai_error}</Text>}
           </View>
           <WashLabel item={item} unsure={unsure?.split(",")} onEdit={edit} onSeasons={setSeasons} />
           <View style={styles.facts}>
-            {item.formality && <Text style={type.eyebrow}>{FORMALITY_LABELS[item.formality].toLowerCase()}</Text>}
-            <Text style={type.eyebrow}>{item.last_worn ? `${item.times_worn}× gedragen, laatst ${dayLabel(item.last_worn)}` : "nog niet gedragen"}</Text>
+            {item.formality && <Text style={type.small}>{FORMALITY_LABELS[item.formality]}</Text>}
+            <Text style={type.small}>{item.last_worn ? `${item.times_worn}× gedragen, laatst ${dayLabel(item.last_worn)}` : "Nog niet gedragen"}</Text>
           </View>
 
           <View style={styles.actions}>

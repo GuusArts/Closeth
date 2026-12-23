@@ -28,7 +28,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: colors.dangerSoft,
+    backgroundColor: colors.surface,
   },
-  failedText: { fontFamily: fonts.bodySemi, fontSize: 11, color: colors.danger },
+  failedText: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.danger },
 });

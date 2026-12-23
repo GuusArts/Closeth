@@ -45,7 +45,7 @@ Ga je de app ooit aanbieden aan anderen, schakel dan over op `TRYON_PROVIDER=fal
 
 ## Outfits kiezen
 
-`rate-outfit` heeft een stand `suggest`: die stelt outfits samen rond de stukken die je hebt vastgespeld.
+`rate-outfit` heeft een stand `suggest`: die stelt outfits samen rond de stukken die je hebt vastgezet.
 
 1. Elk stuk krijgt punten voor vandaag: gelegenheid, gevoelstemperatuur, regen, seizoen en of je het net droeg.
 2. Daarna worden bovenstukken met onderstukken gecombineerd, en de beste daarvan met schoenen en een jas. Het pasmodel geeft elke combinatie een score.

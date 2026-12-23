@@ -4,7 +4,6 @@ import type { StyleProp, ViewStyle } from "react-native";
 
 // Diepe imports: alleen de gebruikte iconen komen in de bundle.
 import { ArrowSquareOutIcon } from "phosphor-react-native/src/icons/ArrowSquareOut";
-import { NeedleIcon } from "phosphor-react-native/src/icons/Needle";
 import { CalendarCheckIcon } from "phosphor-react-native/src/icons/CalendarCheck";
 import { CloudRainIcon } from "phosphor-react-native/src/icons/CloudRain";
 import { ShuffleIcon } from "phosphor-react-native/src/icons/Shuffle";
@@ -40,6 +39,7 @@ import { MagnifyingGlassIcon } from "phosphor-react-native/src/icons/MagnifyingG
 import { MinusIcon } from "phosphor-react-native/src/icons/Minus";
 import { PantsIcon } from "phosphor-react-native/src/icons/Pants";
 import { PencilSimpleIcon } from "phosphor-react-native/src/icons/PencilSimple";
+import { PushPinIcon } from "phosphor-react-native/src/icons/PushPin";
 import { PlusIcon } from "phosphor-react-native/src/icons/Plus";
 import { SignOutIcon } from "phosphor-react-native/src/icons/SignOut";
 import { SlidersHorizontalIcon } from "phosphor-react-native/src/icons/SlidersHorizontal";
@@ -115,7 +115,7 @@ const ICONS = {
   reanalyse: ArrowsClockwiseIcon,
   shuffle: ShuffleIcon,
   stack: StackIcon,
-  needle: NeedleIcon,
+  pin: PushPinIcon,
   share: ExportIcon,
   signOut: SignOutIcon,
   check: CheckIcon,

@@ -15,5 +15,5 @@ export function Sheet({ open, onClose, children, style }: { open: boolean; onClo
 }
 
 const styles = StyleSheet.create({
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.hero, borderTopRightRadius: radius.hero, paddingHorizontal: PAGE, paddingTop: space.xl, gap: space.md },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: PAGE, paddingTop: space.xl, gap: space.lg, boxShadow: "0 -12px 48px rgba(17,17,17,0.16)" },
 });

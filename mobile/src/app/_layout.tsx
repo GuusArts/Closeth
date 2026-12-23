@@ -1,6 +1,4 @@
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
-import { BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
-import { DMMono_400Regular, DMMono_500Medium } from "@expo-google-fonts/dm-mono";
+import { HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold } from "@expo-google-fonts/hanken-grotesk";
 import { useFonts } from "expo-font";
 import { Stack, router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -19,12 +17,9 @@ const headerInset = Platform.OS === "web" ? { marginLeft: 16 } : undefined;
 function RootNavigator() {
   const { session, loading } = useAuth();
   const [fontsLoaded] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    BricolageGrotesque_800ExtraBold,
-    DMMono_400Regular,
-    DMMono_500Medium,
+    HankenGrotesk_400Regular,
+    HankenGrotesk_500Medium,
+    HankenGrotesk_600SemiBold,
   });
 
   const ready = fontsLoaded && !loading;
@@ -41,7 +36,7 @@ function RootNavigator() {
         headerStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
         headerTintColor: colors.ink,
-        headerTitleStyle: { fontFamily: fonts.display, fontSize: 20 },
+        headerTitleStyle: { fontFamily: fonts.bodySemi, fontSize: 17 },
         headerBackButtonDisplayMode: "minimal",
         headerTitleAlign: "center",
         headerLeft: ({ canGoBack }) =>
@@ -61,7 +56,7 @@ function RootNavigator() {
             animation: "slide_from_bottom",
           }}
         />
-        <Stack.Screen name="wardrobe" options={{ title: "Alles wat er hangt" }} />
+        <Stack.Screen name="wardrobe" options={{ title: "Alle kleding" }} />
         <Stack.Screen name="log" options={{ title: "Draaglogboek" }} />
         <Stack.Screen name="item/[id]" options={{ title: "" }} />
         <Stack.Screen name="outfit/[id]" options={{ headerShown: false }} />

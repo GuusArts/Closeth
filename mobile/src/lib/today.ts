@@ -45,9 +45,8 @@ export function useToday() {
     () => ({ occasion: occasion === "gewoon" ? undefined : occasion, season: currentSeason(), temperature: w?.feels, wet: w?.wet }),
     [occasion, w?.feels, w?.wet],
   );
-  const place = OCCASIONS.find((o) => o.key === occasion)!.title;
-  // Kort genoeg voor twee regels: "Vandaag," en "8° en regen".
+  const title = OCCASIONS.find((o) => o.key === occasion)!.title;
   const sky = w && w.wet && !/regen|bui|sneeuw|onweer/.test(w.sky) ? "wat regen" : w?.sky;
-  const title = w ? `${place},\n${w.feels}° en ${sky}` : occasion === "gewoon" ? "Wat trek je\nvandaag aan?" : `${place},\nwat trek je aan?`;
-  return { occasion, choose, forecast, wish, title, ready: ready && !forecast.loading };
+  const line = w ? `${w.feels}° en ${sky}` : "Kies waar je heen gaat";
+  return { occasion, choose, forecast, wish, title, line, ready: ready && !forecast.loading };
 }

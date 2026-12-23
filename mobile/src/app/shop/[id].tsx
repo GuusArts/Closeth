@@ -56,10 +56,8 @@ export default function ShopItem() {
   const visit = () => (Platform.OS === "web" ? Linking.openURL(item.shop_url!) : router.push({ pathname: "/shop/browse", params: { url: item.shop_url! } }));
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ paddingHorizontal: PAGE, paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.xxxl, gap: space.md }}>
-      <View>
-        <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={width - PAGE * 2} />
-        <IconButton icon="back" accessibilityLabel="Terug" onPress={() => router.back()} style={{ position: "absolute", left: space.md, top: space.xl + space.sm }} />
-      </View>
+      <IconButton icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
+      <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={width - PAGE * 2} />
       <View style={styles.title}>
         <Text style={[type.display, { flex: 1 }]} accessibilityRole="header">
           {item.name ?? "Kledingstuk"}

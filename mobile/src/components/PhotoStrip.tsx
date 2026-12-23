@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { MAX_PHOTOS } from "@/lib/api";
-import { colors, space } from "@/lib/theme";
+import { colors, radius, space } from "@/lib/theme";
 import type { ClothingItem, ItemPhoto } from "@/lib/types";
 import { Cutout } from "./Cutout";
 import { Icon } from "./Icon";
@@ -15,13 +15,11 @@ interface Props {
   item: ClothingItem;
   onChoose: (photo: ItemPhoto) => void;
   onAdd: () => void;
-  /** Op een donkere achtergrond. */
-  dark?: boolean;
   disabled?: boolean;
 }
 
 /** Rijtje foto's van een kledingstuk: tik om een andere definitief te maken, of voeg er een toe. */
-export function PhotoStrip({ item, onChoose, onAdd, dark, disabled }: Props) {
+export function PhotoStrip({ item, onChoose, onAdd, disabled }: Props) {
   const photos = photosOf(item);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} style={{ flexGrow: 0 }}>
@@ -35,16 +33,16 @@ export function PhotoStrip({ item, onChoose, onAdd, dark, disabled }: Props) {
             accessibilityLabel={`Foto ${i + 1}${on ? ", gekozen" : ""}`}
             disabled={disabled}
             onPress={() => onChoose(p)}
-            style={[styles.tile, { backgroundColor: dark ? "rgba(255,255,255,0.12)" : colors.primarySoft, borderColor: on ? colors.accent : "transparent" }]}
+            style={[styles.tile, { backgroundColor: colors.surface, borderColor: on ? colors.ink : "transparent" }]}
           >
             <Cutout item={{ ...item, image_path: p.path, cutout_path: p.cutout_path }} width={58} height={58} />
           </Pressable>
         );
       })}
       {photos.length < MAX_PHOTOS && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Foto toevoegen" disabled={disabled} onPress={onAdd} style={[styles.tile, styles.add, { borderColor: dark ? colors.pink : colors.muted }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Foto toevoegen" disabled={disabled} onPress={onAdd} style={[styles.tile, styles.add]}>
           <View>
-            <Icon name="camera" size={24} color={dark ? colors.onInk : colors.ink} weight="regular" />
+            <Icon name="camera" size={24} color={colors.ink} weight="regular" />
           </View>
         </Pressable>
       )}
@@ -54,6 +52,6 @@ export function PhotoStrip({ item, onChoose, onAdd, dark, disabled }: Props) {
 
 const styles = StyleSheet.create({
   row: { gap: space.sm },
-  tile: { width: 72, height: 72, borderRadius: 14, borderWidth: 2.5, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  add: { borderStyle: "dashed", borderWidth: 2 },
+  tile: { width: 72, height: 72, borderRadius: radius.card, borderWidth: 2, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  add: { backgroundColor: colors.surface, borderColor: "transparent" },
 });

@@ -6,16 +6,16 @@ import { Icon } from "./Icon";
 
 interface Props {
   label?: string;
-  /** Pulserende gouden stip i.p.v. sterretje (bezig met analyseren). */
+  /** Pulserende stip in plaats van een sterretje: er wordt nog gekeken. */
   pulsing?: boolean;
-  /** Ligt op een foto: matglas i.p.v. zacht goud. */
+  /** Ligt op een foto: matglas in plaats van een vlak. */
   onImage?: boolean;
 }
 
 export function AiBadge({ label = "Door AI", pulsing, onImage }: Props) {
   const inner = (
     <View style={styles.row}>
-      {pulsing ? <PulseDot /> : <Icon name="ai" size={12} color={colors.smart} weight="fill" />}
+      {pulsing ? <PulseDot /> : <Icon name="ai" size={12} color={colors.thread} weight="fill" />}
       <Text style={styles.text}>{label}</Text>
     </View>
   );
@@ -40,8 +40,8 @@ function PulseDot() {
 
 const styles = StyleSheet.create({
   pad: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 5 },
-  soft: { backgroundColor: colors.smartSoft, borderRadius: 999 },
+  soft: { backgroundColor: colors.surface, borderRadius: 999 },
   row: { flexDirection: "row", alignItems: "center", gap: 5 },
-  text: { fontFamily: fonts.bodySemi, fontSize: 11, color: colors.ink },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.smart },
+  text: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.ink },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.thread },
 });

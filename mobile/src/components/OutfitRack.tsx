@@ -1,77 +1,92 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { BUTTON_ROW, hangUp, type Frame, rackFrames, type Spot, SPOTS } from "@/lib/rack";
-import { colors, space } from "@/lib/theme";
+import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { formatPrice } from "@/lib/api";
+import { EXTRA_ROW, GROUPS, hangUp, LABELS, rackGrid, SPOTS } from "@/lib/rack";
+import { colors, fonts, PAGE, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
-import { ButtonRow } from "./ButtonRow";
 import { Cutout } from "./Cutout";
+import { ExtraRow } from "./ExtraRow";
 import { Hanger } from "./Hanger";
+import { Icon } from "./Icon";
 import { RackThread } from "./RackThread";
-import { fitWord, ScoreTag } from "./ScoreTag";
+import { BODY_TOP, HANGER } from "./Rail";
+import { fitWord, SCORE_DOT, ScoreDot } from "./ScoreDot";
 
-const KIND = { coat: "shoulders", top: "shoulders", acc: "hook", bottom: "clips" } as const;
-const BODY: Record<Spot, number> = { coat: 24, top: 24, acc: 32, bottom: 30, shoes: 0 };
-
-/** Een bewaarde outfit aan het rek: dezelfde plekken, draad en score als op het beginscherm, maar dan stil. */
-export function OutfitRack({ items, outfitId, top }: { items: ClothingItem[]; outfitId: string; top: number }) {
-  const { width, height: screen } = useWindowDimensions();
+/** Een bewaarde outfit aan het rek: dezelfde groepen, draad en score als op het beginscherm, met ernaast wat het is. */
+export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitId: string }) {
+  const { width } = useWindowDimensions();
   const { feedback, loading } = useFit(items.map((i) => i.id), outfitId);
   const { spots, extras } = hangUp(items);
-  const height = Math.min(480, Math.max(384, screen * 0.52));
-  const frames = rackFrames(width, height);
-  const pieces = SPOTS.flatMap((spot) => (spots[spot] ? [{ spot, item: spots[spot] }] : []));
-  // Zonder jas hangt het bovenstuk in het midden, zonder broek (jurk) blijft rechts leeg.
-  if (!spots.coat) frames.top = { ...frames.top, x: 0, width: width * 0.62 };
+  const full = rackGrid(width, 520), worn = SPOTS.filter((spot) => spots[spot]);
+  // Alleen de groepen die meedoen krijgen een rij; de baan schuift naar links zodat de namen passen.
+  let y = 0;
+  const rows = { ...full.rows };
+  for (const spot of worn) {
+    rows[spot] = { y, height: full.rows[spot].height };
+    y += full.rows[spot].height;
+  }
+  const grid = { ...full, x: LABELS + 18, rows, height: y };
+  const pieces = worn.map((spot) => ({ spot, item: spots[spot]! }));
   const open = (item: ClothingItem) =>
     router.push(item.owned === false ? { pathname: "/shop/[id]", params: { id: item.id } } : { pathname: "/item/[id]", params: { id: item.id } });
+  const under = extras.length ? EXTRA_ROW : 0;
 
   return (
-    <View style={{ paddingTop: top }}>
-      <View style={{ height: height + (extras.length ? BUTTON_ROW : 0), marginBottom: space.lg }}>
-        <View style={styles.rod} />
-        <View style={[styles.rod, { top: frames.bottom.y }]} />
-        {spots.shoes && <View style={[styles.shelf, { top: height - 9, width: width / 2 }]} />}
-        {pieces.map(({ spot, item }) => (
-          <Hung key={spot} spot={spot} item={item} frame={frames[spot]} onPress={() => open(item)} />
-        ))}
-        {extras.length > 0 && (
-          <View style={{ position: "absolute", left: 0, right: 0, top: height }}>
-            <ButtonRow items={extras} onPress={open} />
-          </View>
-        )}
-        <RackThread frames={frames} pieces={pieces} width={width} height={height} pairs={feedback?.pairs} onward={extras.length > 0} />
-        {items.length >= 2 && (
-          <View style={{ position: "absolute", left: width / 2 - 43, top: frames.bottom.y - 6 }}>
-            <ScoreTag score={feedback?.score} word={feedback ? fitWord(feedback.score) : loading ? "even passen" : "geen foto"} />
-          </View>
-        )}
-      </View>
+    <View>
+      <View style={[styles.lane, { left: grid.x, width: grid.col, height: grid.height }]} />
+      {pieces.map(({ spot, item }) => {
+        const { label, hang } = GROUPS[spot], { height } = grid.rows[spot];
+        return (
+          <Pressable key={spot} accessibilityRole="button" accessibilityLabel={`${label}: ${item.name ?? "kledingstuk"}`} onPress={() => open(item)} style={({ pressed }) => [styles.row, { height }, pressed && { opacity: 0.7 }]}>
+            <Text style={styles.label} maxFontSizeMultiplier={1.1}>
+              {label}
+            </Text>
+            <View style={{ position: "absolute", left: grid.x, top: 0, width: grid.col, height, alignItems: "center" }}>
+              {hang !== "shelf" && (
+                <View style={{ position: "absolute", top: 0 }}>
+                  <Hanger kind={hang} width={grid.col * HANGER[hang]} />
+                </View>
+              )}
+              <Cutout item={item} width={grid.col * 0.94} height={height - BODY_TOP[hang] - (hang === "shelf" ? 1 : 8)} align={hang === "shelf" ? "bottom" : "top"} style={{ marginTop: BODY_TOP[hang] }} />
+            </View>
+            <View style={[styles.what, { left: grid.x + grid.col + space.md }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.bodyMedium, { fontSize: 14, lineHeight: 19 }]} numberOfLines={2}>
+                  {item.name ?? "Kledingstuk"}
+                </Text>
+                {item.owned === false && (
+                  <Text style={type.small} numberOfLines={1}>
+                    {[item.shop_source ?? "uit de winkel", formatPrice(item)].filter(Boolean).join(", ")}
+                  </Text>
+                )}
+              </View>
+              <Icon name="forward" size={14} color={colors.muted} weight="bold" />
+            </View>
+          </Pressable>
+        );
+      })}
+      <View style={styles.floor} />
+      <RackThread grid={grid} width={width} pieces={pieces} pairs={feedback?.pairs} tail={under + 14} />
+      {extras.length > 0 && <ExtraRow x={grid.x} items={extras} onPress={open} />}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={feedback ? `Score ${feedback.score}. ${feedback.text}` : "Score"}
+        onPress={() => feedback && Alert.alert(feedback.verdict, feedback.text)}
+        style={[styles.score, { paddingLeft: grid.x - SCORE_DOT / 2 }]}
+      >
+        <ScoreDot score={feedback?.score} />
+        <Text style={[type.h2, { flex: 1 }]}>{feedback ? fitWord(feedback.score) : loading ? "Even passen" : "Nog geen score"}</Text>
+      </Pressable>
     </View>
   );
 }
 
-function Hung({ spot, item, frame, onPress }: { spot: Spot; item: ClothingItem; frame: Frame; onPress: () => void }) {
-  const w = frame.width * 0.84;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={item.name ?? "Kledingstuk"}
-      onPress={onPress}
-      style={{ position: "absolute", left: frame.x, top: frame.y, width: frame.width, height: frame.height, alignItems: "center" }}
-    >
-      {spot !== "shoes" && (
-        <View style={styles.hanger}>
-          <Hanger kind={KIND[spot]} width={w * 0.66} />
-        </View>
-      )}
-      <Cutout item={item} width={spot === "acc" ? w * 0.8 : w} height={frame.height - BODY[spot] - 10} align={spot === "shoes" ? "bottom" : "top"} style={{ marginTop: BODY[spot] }} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  rod: { position: "absolute", left: 0, right: 0, top: 0, height: 5, backgroundColor: colors.wood },
-  shelf: { position: "absolute", left: 0, height: 10, backgroundColor: colors.primaryDeep },
-  hanger: { position: "absolute", top: 1, left: 0, right: 0, alignItems: "center" },
+  lane: { position: "absolute", top: 0, backgroundColor: colors.surface },
+  row: { borderTopWidth: 1, borderColor: colors.ink },
+  label: { position: "absolute", left: PAGE, top: 10, fontFamily: fonts.bodySemi, fontSize: 14, lineHeight: 19, color: colors.ink },
+  what: { position: "absolute", right: PAGE, top: 0, bottom: 0, flexDirection: "row", alignItems: "center", gap: 4 },
+  floor: { height: 1, backgroundColor: colors.ink },
+  score: { flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: 13, paddingRight: PAGE },
 });

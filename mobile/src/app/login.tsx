@@ -30,20 +30,17 @@ export default function Login() {
     <SafeAreaView style={styles.root}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.inner}>
         <View style={styles.brand}>
-          <Text style={type.eyebrow}>Persoonlijke kledingkast</Text>
           <Text style={styles.logo} accessibilityRole="header">
             Closeth
           </Text>
-          <Text style={styles.tagline}>Je kast, slimmer.</Text>
-          <View style={styles.rule} />
           <Text style={[type.body, { color: colors.muted }]}>
-            Al je kleding op één plek. Stel outfits samen, laat ze voorstellen en pas ze digitaal.
+            Al je kleren aan één rek, en elke dag een outfit die klopt.
           </Text>
         </View>
 
         <View style={styles.form}>
           <View style={styles.field}>
-            <Text style={type.label} nativeID="email-label">
+            <Text style={type.bodyMedium} nativeID="email-label">
               E-mailadres
             </Text>
             <TextInput
@@ -59,7 +56,7 @@ export default function Login() {
             />
           </View>
           <View style={styles.field}>
-            <Text style={type.label} nativeID="password-label">
+            <Text style={type.bodyMedium} nativeID="password-label">
               Wachtwoord
             </Text>
             <TextInput
@@ -75,7 +72,7 @@ export default function Login() {
           </View>
 
           {message && (
-            <Text style={[type.small, { color: message.error ? colors.danger : colors.success }]}>{message.text}</Text>
+            <Text style={[type.small, { color: message.error ? colors.danger : colors.ink }]}>{message.text}</Text>
           )}
 
           <Button
@@ -83,7 +80,6 @@ export default function Login() {
             onPress={submit}
             loading={loading}
             disabled={!email || password.length < 6}
-            size="lg"
           />
           <Button
             variant="ghost"
@@ -103,18 +99,14 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   inner: { flex: 1, paddingHorizontal: space.xl, paddingVertical: space.xxl, justifyContent: "center", gap: space.xxxl },
   brand: { gap: space.sm },
-  logo: { fontFamily: fonts.display, fontSize: 68, lineHeight: 70, letterSpacing: -3, color: colors.ink, marginTop: space.sm },
-  tagline: { fontFamily: fonts.monoMedium, fontSize: 16, lineHeight: 22, color: colors.inkSoft },
-  rule: { width: 32, height: 1, backgroundColor: colors.primary, marginVertical: space.md },
+  logo: { fontFamily: fonts.bodySemi, fontSize: 48, lineHeight: 54, letterSpacing: -1.8, color: colors.ink },
   form: { gap: space.lg },
   field: { gap: space.sm },
   input: {
     height: 54,
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: colors.line,
+    borderRadius: radius.card,
     backgroundColor: colors.surface,
-    paddingHorizontal: space.xl,
+    paddingHorizontal: space.lg,
     fontFamily: fonts.body,
     fontSize: 16,
     color: colors.ink,
