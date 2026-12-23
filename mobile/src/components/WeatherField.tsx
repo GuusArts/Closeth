@@ -5,15 +5,8 @@ import type { useWeather } from "@/lib/weather";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 
-interface Props {
-  forecast: ReturnType<typeof useWeather>;
-  /** Zelf ingevuld weer; gaat voor op de voorspelling. */
-  value: string;
-  onChange: (text: string) => void;
-}
-
-/** Het weer van vandaag in jouw plaats, of zelf invullen. */
-export function WeatherField({ forecast: f, value, onChange }: Props) {
+/** Het weer van vandaag in jouw plaats. */
+export function WeatherField({ forecast: f }: { forecast: ReturnType<typeof useWeather> }) {
   const [changing, setChanging] = useState(false);
   const [name, setName] = useState("");
   const asking = changing || (!f.place && !f.loading);
@@ -57,14 +50,6 @@ export function WeatherField({ forecast: f, value, onChange }: Props) {
         </View>
       )}
       {f.error && <Text style={[type.small, { color: colors.danger }]}>{f.error}</Text>}
-      <TextInput
-        style={styles.input}
-        value={value}
-        onChangeText={onChange}
-        placeholder={f.weather ? "Of voor een ander moment, bijv. 25 graden en zon" : "Of vul zelf in, bijv. 12 graden en regen"}
-        placeholderTextColor={colors.muted}
-        accessibilityLabel="Weer"
-      />
       {f.weather && <Text style={type.small}>Weergegevens: Open-Meteo.com (CC BY 4.0)</Text>}
     </View>
   );

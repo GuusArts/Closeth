@@ -33,6 +33,14 @@
           "cameraPermission": "Closeth gebruikt de camera om kledingstukken en je pasfoto te fotograferen."
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Closeth gebruikt de camera om kledingstukken en je pasfoto te fotograferen.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-font",
       "expo-splash-screen"
     ],

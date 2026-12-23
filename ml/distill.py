@@ -1,7 +1,11 @@
 """Leert het uitknippen van een veel groter model, op hogere scherpte.
 
     python teacher_masks.py <birefnet_lite.onnx> <map van clothing-dataset> <maskers>
-    python distill.py <maskers> <datamap> <map met model.pt en cutout.pt> [minuten] [threads]
+    python worn_masks.py <map> <gedragen>          # kleding aan een model, zoals bij webwinkels
+    python distill.py <maskers>[,<gedragen>] <datamap> <map met model.pt en cutout.pt> [minuten] [threads] [verder]
+
+Met "verder" begint het bij <map>/scissors.pt in plaats van bij de herkenner.
+Meer mappen tellen even zwaar mee, hoeveel foto's er ook in zitten, en worden apart getoetst.
 
 Begint met de lagen van de herkenner en het eerste uitknipdeel, maar kijkt op 320 in
 plaats van 192 en stelt alle lagen bij. De herkenner zelf verandert niet: dit wordt een
@@ -86,15 +90,18 @@ def export(net, out):
 
 
 if __name__ == "__main__":
-    masks, root, run = sys.argv[1:4]
+    more = "verder" in sys.argv
+    sys.argv = [a for a in sys.argv if a != "verder"]
+    masks, root, run = sys.argv[1].split(","), *sys.argv[2:4]
     minutes = float(sys.argv[4]) if len(sys.argv) > 4 else 40
     torch.set_num_threads(int(sys.argv[5]) if len(sys.argv) > 5 else 4)
     torch.manual_seed(4); np.random.seed(4); g = torch.Generator().manual_seed(4)
-    _, real = photos(f"{masks}/train"); _, test = photos(f"{masks}/test")
+    sets = [photos(f"{m}/train")[1] for m in masks]; tests = [photos(f"{m}/test")[1] for m in masks]
+    real = sets[0]  # de ondergronden komen van de echte foto's, niet uit de studio
     data = T.Data(root); m = data.meta
     loose = np.where((m["split"] == 0) & (m["source"] == 0))[0]  # stukken met een exact masker, voor de variatie
     net = Scissors(run).to(memory_format=torch.channels_last)
-    old = Scissors(run).eval()
+    if more: net.load_state_dict(torch.load(f"{run}/scissors.pt"))
 
     def garments(n):
         """Losse stukken op de ondergrond van echte foto's, op plekken waar geen kleding ligt."""
@@ -118,22 +125,27 @@ if __name__ == "__main__":
 
     @torch.no_grad()
     def score(model):
-        model.eval(); iou = []
-        for i in range(0, len(test), 10):
-            b = F.interpolate(test[i:i + 10].float() / 255, size=(INPUT, INPUT), mode="area")
-            iou += measure(model(b[:, :3]), F.avg_pool2d(b[:, 3:], 2))
-        return f"overlap {np.mean(iou):.1%}, slechtste tiende {np.sort(iou)[:max(1, len(iou) // 10)].mean():.1%}, onder 90%: {np.mean(np.array(iou) < .9):.0%}"
+        model.eval(); told = []
+        for test in tests:
+            iou = []
+            for i in range(0, len(test), 10):
+                b = F.interpolate(test[i:i + 10].float() / 255, size=(INPUT, INPUT), mode="area")
+                iou += measure(model(b[:, :3]), F.avg_pool2d(b[:, 3:], 2))
+            told.append(f"overlap {np.mean(iou):.1%}, slechtste tiende {np.sort(iou)[:max(1, len(iou) // 10)].mean():.1%}, onder 90%: {np.mean(np.array(iou) < .9):.0%}")
+        return " | ".join(told)
 
-    print(len(real), "oefenfoto's,", len(test), "testfoto's. Vooraf:", score(old), flush=True)
+    print([len(s) for s in sets], "oefenfoto's,", [len(t) for t in tests], "testfoto's. Vooraf:", score(net), flush=True)
     freeze = lambda: [b.eval() for b in net.features.modules() if isinstance(b, torch.nn.BatchNorm2d)]
-    groups = [{"params": net.features.parameters(), "top": 6e-4}, {"params": net.cut.parameters(), "top": 3e-3}]
+    calm = .4 if more else 1  # wie al kan knippen, hoeft alleen bij te leren
+    groups = [{"params": net.features.parameters(), "top": 6e-4 * calm}, {"params": net.cut.parameters(), "top": 3e-3 * calm}]
     opt = torch.optim.AdamW(groups, 1e-3, weight_decay=1e-4)
     t0, n, total, tell, run_loss = time.time(), 0, minutes * 60, 0, []
     while (used := time.time() - t0) < total:
         for p in opt.param_groups: p["lr"] = p["top"] * min(1, (n + 1) / 60) * (.5 + .5 * np.cos(np.pi * used / total)) + 1e-6
-        b = real[torch.randint(len(real), (7,), generator=g)].float() / 255
+        pick = [sets[(n + k) % len(sets)] for k in range(8 if len(sets) > 1 else 7)]
+        b = torch.stack([s[torch.randint(len(s), (1,), generator=g)[0]] for s in pick]).float() / 255
         if n % 3 == 0: b = swap(b, g)
-        x, a = shake(torch.cat([b, garments(3)]), g)
+        x, a = shake(torch.cat([b, garments(2 if len(sets) > 1 else 3)]), g)
         net.train(); freeze()
         z, y = net(x.to(memory_format=torch.channels_last)), F.avg_pool2d(a, 2)
         rim = (F.max_pool2d(y, 7, 1, 3) - -F.max_pool2d(-y, 7, 1, 3)).clamp(0, 1)  # de rand telt zwaarder
@@ -143,8 +155,9 @@ if __name__ == "__main__":
         if used - tell > 240:
             tell = used; print(f"stap {n}, {used / 60:.0f} min, verlies {np.mean(run_loss):.3f}, {score(net)}", flush=True); run_loss = []
             torch.save(net.state_dict(), f"{run}/scissors.pt")
-            if len(list(pathlib.Path(f"{masks}/train").glob("*.png"))) > len(real) + 50:  # teacher_masks.py mag intussen doorlopen
-                _, real = photos(f"{masks}/train"); print("nu", len(real), "oefenfoto's", flush=True)
+            for k, m in enumerate(masks):  # de leermeesters mogen intussen doorlopen
+                if len(list(pathlib.Path(f"{m}/train").glob("*.jpg"))) > len(sets[k]) + 50:
+                    sets[k] = photos(f"{m}/train")[1]; print(m, "nu", len(sets[k]), "oefenfoto's", flush=True)
     print("KLAAR:", score(net), flush=True)
     torch.save(net.state_dict(), f"{run}/scissors.pt")
     export(net, pathlib.Path(__file__).parent.parent / "supabase/functions/_shared/cnn/scissors_weights.ts")

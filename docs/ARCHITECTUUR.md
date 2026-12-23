@@ -12,8 +12,9 @@ gebruikers) en **zonder herbouw doorschaalt** naar tienduizenden gebruikers.
 │                          │        │                                      │
 │  - foto's verkleinen op  │        │  Edge Functions (Deno)               │
 │    het toestel (≤1080px) │──────▶ │   classify-item   (eigen CNN)        │
-│  - uploaden naar Storage │        │   generate-outfits ─▶ Claude         │
-│                          │        │   try-on          ──▶ fal.ai FASHN   │
+│  - uploaden naar Storage │        │   rate-outfit     (eigen pasmodel)   │
+│  - winkelpagina's lezen  │        │   find-product, shop-suggestions     │
+│                          │        │   try-on          ──▶ FASHN          │
 └──────────────────────────┘        └──────────────────────────────────────┘
 ```
 
@@ -24,9 +25,8 @@ dus een gebruiker kan nooit bij andermans kleding of foto's.
 
 ## Gratis modus (huidige standaard)
 
-Voor persoonlijk gebruik kost Closeth niets. Zonder `ANTHROPIC_API_KEY` vul je
-de kenmerken van een stuk zelf in en genereert een regelgebaseerde generator
-(`supabase/functions/_shared/rules.ts`) de outfits. Virtueel passen gebruikt
+Voor persoonlijk gebruik kost Closeth niets, en er is geen enkele sleutel nodig: herkennen,
+uitknippen, outfits bedenken en beoordelen doen eigen modellen. Virtueel passen gebruikt
 standaard de publieke FASHN VTON 1.5 Space op Hugging Face (`TRYON_PROVIDER=hf`).
 
 - Die Space past bovenstukken, jassen, broeken, rokken en jurken (Apache 2.0).
@@ -41,7 +41,24 @@ Ga je de app ooit aanbieden aan anderen, schakel dan over op `TRYON_PROVIDER=fal
 - **Draaglogboek** (`wears`): een regel per stuk per dag. Een trigger houdt `times_worn` en `last_worn` op het kledingstuk bij.
 - **Smaak** (`taste`): mooi, niet mooi of nooit samen, per combinatie. `_shared/taste.ts` maakt er punten per paar van; favoriete outfits tellen als mooi.
 - **Weer**: de telefoon haalt de gevoelstemperatuur op bij Open-Meteo en stuurt alleen graden en een omschrijving mee.
-- `_shared/rules.ts` telt dit op bij het oordeel van het pasmodel. "Nooit samen" sluit een combinatie altijd uit, ook als een AI hem bedenkt.
+- `_shared/fit/suggest.ts` telt dit op bij het oordeel van het pasmodel. "Nooit samen" sluit een combinatie altijd uit.
+
+## Outfits kiezen
+
+`rate-outfit` heeft een stand `suggest`: die stelt outfits samen rond de stukken die je hebt vastgespeld.
+
+1. Elk stuk krijgt punten voor vandaag: gelegenheid, gevoelstemperatuur, regen, seizoen en of je het net droeg.
+2. Daarna worden bovenstukken met onderstukken gecombineerd, en de beste daarvan met schoenen en een jas. Het pasmodel geeft elke combinatie een score.
+3. Een accessoire komt er alleen bij als de outfit er beter van wordt.
+
+De app vraagt er vijf tegelijk en bewaart er niets van; pas bij Bewaar outfit komt er een regel in de database.
+Zo ligt het volgende voorstel altijd klaar.
+
+## Kleding ophangen
+
+`mobile/src/lib/intake.ts` is een rij die los van de schermen doorloopt, met twee stukken tegelijk. Per stuk: foto's
+verkleinen en uploaden, regel aanmaken, `classify-item` aanroepen. Sluit je de app halverwege, dan staat het stuk nog op
+`pending` en gaat het de volgende keer verder.
 
 ## AI-providers en terugval
 
@@ -50,30 +67,33 @@ PNG met doorzichtige achtergrond (`cutout_path`) en een korte getallenrij voor h
 (`fit_vector`). `rate-outfit` vult dat aan voor oudere stukken en beoordeelt outfits.
 
 Kleding herkennen doet een eigen neuraal netwerk in `classify-item`, zonder externe
-dienst (zie `ml/README.md`). Outfits en winkelideeën lopen via één laag (`supabase/functions/_shared/ai.ts`). De
-providers worden op volgorde geprobeerd; faalt er één, bijvoorbeeld omdat het
-quotum op is, dan volgt de volgende:
+dienst (zie `ml/README.md`). Alleen de tips voor wat er in je kast mist kunnen een taalmodel gebruiken
+(`supabase/functions/_shared/ai.ts`). De providers worden op volgorde geprobeerd; faalt er één, bijvoorbeeld omdat
+het quotum op is, dan volgt de volgende:
 
 1. **Google Gemini (gratis tier).** Closeth kiest automatisch het nieuwste Flash-Lite-model, omdat dat het ruimste gratis quotum heeft. Via `responseJsonSchema` komt het antwoord gegarandeerd in de juiste structuur terug.
 2. **OpenRouter (gratis modellen).** `openrouter/free` kiest zelf een beschikbaar gratis model.
 3. **Claude (betaald).** Structured outputs voor de hoogste kwaliteit.
-4. **Geen AI.** Je vult de kenmerken zelf in en de regelgenerator maakt de outfits.
+4. **Geen AI.** Rekenregels kijken welke basisstukken je nog niet hebt en met hoeveel van je eigen kleren ze samengaan.
 
 Gratis modellen schrijven waarden soms net anders ("Lente" in plaats van
 "spring"). Een normalisatiestap zet dat om voordat het antwoord wordt gecontroleerd.
 
-## Online winkelsuggesties
+## Kleding van buiten de app
 
-`shop-suggestions` werkt in drie stappen:
+Drie wegen, die allemaal uitkomen bij dezelfde ophangrij:
 
-1. De AI (of een simpele regel) bedenkt welke stukken je kast het meest aanvullen.
-2. SerpApi Google Shopping zoekt per idee een echt product, met foto, prijs, winkel en link.
-3. Elk product wordt opgeslagen als kledingstuk met `owned = false`, inclusief foto.
+1. **Bladeren in de winkel** (`shop/browse`). De app opent de echte webwinkel. Een klein script leest alleen de titel, de kenmerken en de productgegevens (schema.org) van de pagina die je bekijkt; `lib/product.ts` haalt daar naam, merk, kleur, prijs en foto's uit.
+2. **Een link plakken.** De telefoon leest de pagina zelf. Laat de winkel dat niet toe, dan opent de app hem gewoon als bij 1.
+3. **Zoeken op naam.** Met `SERPAPI_KEY` komen de resultaten in de app; anders opent Google Shopping in de app.
 
-Daardoor werken outfits maken (`generate-outfits` met `anchor_item_id`) en
-virtueel passen zonder extra code. Oude suggesties die in geen enkele outfit
-zitten, worden bij elke nieuwe zoekopdracht opgeruimd. Zonder `SERPAPI_KEY` krijg
-je een zoeklink naar Google Shopping, maar geen foto, en dus ook geen passen.
+Waarom vanaf de telefoon? Van twaalf geteste winkels weigerden de meeste verzoeken van een server (403 of 429). We omzeilen
+dat niet; een gewone browser op je eigen telefoon mag er wel in. `find-product` is er voor de webversie, voor zoeken en als
+reserve voor productfoto's. Die functie opent alleen openbare https-adressen en volgt doorverwijzingen stap voor stap.
+
+Een stuk op proef is een gewoon kledingstuk met `owned = false`. Daardoor werken uitknippen, het rek, de score en
+virtueel passen zonder extra code. De naam van het product helpt bij het herkennen (`_shared/title.ts`): staat er "merino
+coltrui", dan hoeft het netwerk de stof niet te raden.
 
 ## Keuzes en waarom
 
@@ -82,7 +102,7 @@ je een zoeklink naar Google Shopping, maar geen foto, en dus ook geen passen.
 | Frontend | **React Native + Expo (SDK 58), Expo Router** | Eén TypeScript-codebase voor iOS en Android (en web). Builds in de cloud via EAS, dus geen Mac nodig voor iOS-builds. Updates zonder nieuwe store-review via `eas update`. | Flutter (andere taal), native Swift/Kotlin (twee codebases) |
 | Backend | **Supabase** (Postgres, Auth, Storage, Edge Functions) | Geen kosten per lees/schrijf-actie, zoals bij Firebase. Gratis tier om te starten, Pro $25/mnd inclusief 100k MAU. Gewone Postgres: geen lock-in, later zelf te hosten. | Firebase (wordt duur bij veel reads), Convex, eigen server op Fly/Render |
 | Kleding herkennen | **Eigen CNN (MobileNetV3)** in de serverfunctie | Geen kosten per foto, geen quotum, privé. Ziet minder dan een groot model: geen merk of stijl, en materiaal alleen als het duidelijk is. | Gemini of Claude vision (meer details, wel een sleutel en externe verwerking) |
-| Outfits | **Gemini/OpenRouter (gratis) of Claude**, optioneel | Structured outputs geven gegarandeerd geldige JSON. Outfitgeneratie redeneert over seizoen, formaliteit en kleurharmonie. | Alleen de regelgenerator |
+| Outfits | **Eigen pasmodel** plus rekenregels | Geen kosten, geen quotum, antwoord in een tiende seconde, en het kan uitleggen welk paar wringt. | Een taalmodel (trager, ziet de kleren zelf niet) |
 | Virtueel passen | **Gratis: FASHN VTON 1.5 Space (Hugging Face), met IDM-VTON als reserve**. Betaald: **FASHN v1.6 via fal.ai** | Gratis variant voor persoonlijk gebruik. FASHN is commercieel bruikbaar, past ook onderstukken en jurken, en heeft geen eigen GPU nodig. | Replicate IDM-VTON (~$0,02), Google Virtual Try-On op fal, Kling Kolors (~$0,07) |
 
 ## Kosten per gebruiker (indicatie)
@@ -93,7 +113,7 @@ beeld-tokens). Kast van 100 stukken. Prijzen november 2026.
 | Actie | Claude Opus 5.5 (instelbaar) | Claude Haiku 5.5 (standaard) |
 |---|---|---|
 | Kledingstuk herkennen | $0 (eigen CNN) | $0 (eigen CNN) |
-| 3 outfits genereren | ≈ $0,05–0,08 | ≈ $0,002 |
+| Outfits bedenken en beoordelen | $0 (eigen model) | $0 (eigen model) |
 | Virtueel passen (per kledingstuk-laag) | gratis (HF Space) of $0,075 (fal FASHN) | idem |
 
 **Bij de betaalde fal-provider is virtueel passen verreweg de grootste kostenpost.** Een outfit met
@@ -122,8 +142,8 @@ gebruiker. 100 GB is genoeg voor ±4.000 gebruikers met een volle kast.
 
 - **Database:** indexes op `(user_id, created_at)`, `category` en GIN op `seasons`. RLS-policies filteren op `user_id`. Supabase-compute is op te schalen zonder codewijziging.
 - **Edge Functions:** stateless en horizontaal geschaald door Supabase. Lange try-on-calls (20–60 s) blijven binnen de limiet van 150 s (Free) of 400 s (Pro).
-- **AI-kosten onder controle:** rate limits per gebruiker via `ai_usage` (alleen insert/select voor de gebruiker, dus niet te omzeilen). De kast staat als prompt-cache-blok in het verzoek, zodat herhaalde generaties goedkoper zijn.
-- **Later uit te breiden:** try-on asynchroon maken met de fal-queue en een webhook (de gebruiker hoeft niet te wachten), embeddings voor "vergelijkbare stukken", weer-API voor automatische outfitsuggesties, en een betaald abonnement met hogere try-on-limieten (bijv. RevenueCat).
+- **AI-kosten onder controle:** rate limits per gebruiker via `ai_usage` (alleen insert/select voor de gebruiker, dus niet te omzeilen). Alleen tips en zoeken bij winkels tellen mee; de eigen modellen kosten niets.
+- **Later uit te breiden:** try-on asynchroon maken met de fal-queue en een webhook (de gebruiker hoeft niet te wachten), embeddings voor "vergelijkbare stukken" en een betaald abonnement met hogere try-on-limieten (bijv. RevenueCat).
 
 ## Bronnen
 

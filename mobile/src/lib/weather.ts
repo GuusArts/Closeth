@@ -13,8 +13,6 @@ export interface Weather {
   /** Leesbaar, bv. "regen" of "half bewolkt". */
   sky: string;
   wet: boolean;
-  /** Zoals de stylist het krijgt. */
-  text: string;
 }
 
 const PLACE_KEY = "weer.plaats";
@@ -76,7 +74,6 @@ async function fetchWeather(p: Place): Promise<Weather> {
     high: Math.round(daily.temperature_2m_max[0]),
     sky,
     wet,
-    text: `voelt als ${feels} graden, ${wet && !/regen|bui|sneeuw|onweer/.test(sky) ? `${sky} met regen` : sky}`,
   };
 }
 
@@ -96,7 +93,7 @@ export function useWeather() {
       setState({ place, weather, loading: false });
       await AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ key, at: Date.now(), weather }));
     } catch {
-      setState({ place, loading: false, error: "Het weer ophalen lukt nu niet. Vul het hieronder zelf in." });
+      setState({ place, loading: false, error: "Het weer ophalen lukt nu niet. Closeth gaat uit van het seizoen." });
     }
   }, []);
 
@@ -115,7 +112,7 @@ export function useWeather() {
         await AsyncStorage.setItem(PLACE_KEY, JSON.stringify(place));
         await load(place);
       } catch {
-        setState((s) => ({ ...s, loading: false, error: "Zoeken lukt nu niet. Vul het weer hieronder zelf in." }));
+        setState((s) => ({ ...s, loading: false, error: "Zoeken lukt nu niet. Probeer het straks nog eens." }));
       }
     },
     [load],

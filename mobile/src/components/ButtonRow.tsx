@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn, FadeOut, LinearTransition, ZoomIn, ZoomOut } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { BUTTON_ROW } from "@/lib/rack";
 import { colors, PAGE, type } from "@/lib/theme";
@@ -33,10 +34,12 @@ export function ButtonRow({ items, onPress, onAdd, tip }: Props) {
         </Svg>
       )}
       {items.map((item) => (
-        <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${item.name ?? "Kledingstuk"}, zit aan de draad`} onPress={() => onPress(item)} style={({ pressed }) => [styles.button, pressed && { transform: [{ scale: 0.95 }] }]}>
+        <Animated.View key={item.id} entering={ZoomIn.springify().damping(11)} exiting={ZoomOut.duration(160)} layout={LinearTransition.springify().damping(16)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${item.name ?? "Kledingstuk"}, zit aan de draad`} onPress={() => onPress(item)} style={({ pressed }) => [styles.button, pressed && { transform: [{ scale: 0.95 }] }]}>
           <View style={styles.rim} />
           <Cutout item={item} width={SIZE - 20} height={SIZE - 20} />
         </Pressable>
+        </Animated.View>
       ))}
       {onAdd && (
         <Pressable accessibilityRole="button" accessibilityLabel="Naai er nog een stuk bij" onPress={onAdd} style={({ pressed }) => [styles.empty, pressed && { opacity: 0.7 }]}>
@@ -44,6 +47,7 @@ export function ButtonRow({ items, onPress, onAdd, tip }: Props) {
         </Pressable>
       )}
       {onAdd && tip && (
+        <Animated.View key={tip.item.id} entering={FadeIn.duration(260)} exiting={FadeOut.duration(120)}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${tip.item.name ?? "Dit stuk"} erbij, dan wordt de score ${tip.score}`} onPress={tip.onPress} style={({ pressed }) => [styles.tip, pressed && { opacity: 0.7 }]}>
           <Cutout item={tip.item} width={36} height={40} />
           <View>
@@ -53,6 +57,7 @@ export function ButtonRow({ items, onPress, onAdd, tip }: Props) {
             <Text style={styles.tipScore}>erbij? dan {tip.score}</Text>
           </View>
         </Pressable>
+        </Animated.View>
       )}
       {onAdd && !tip && items.length === 0 && (
         <Pressable accessible={false} onPress={onAdd} style={styles.tip}>

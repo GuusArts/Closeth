@@ -2,16 +2,24 @@
 // Draait volledig hier: geen sleutel en geen externe dienst.
 // POST { outfit_id: string }, { item_ids: string[] } of { prepare: true } (alleen foto's bekijken en uitknippen)
 // Antwoord: { pending: n } zolang er nog foto's bekeken moeten worden (vraag het opnieuw), anders { feedback }.
+//
+// POST { suggest: true, pins?, occasion?, season?, temperature?, wet?, today?, seen?, count? }
+// Antwoord: { outfits: [{ item_ids, feedback }] }, beste eerst. Er wordt niets bewaard.
 import { additions, feedback, type FeedbackItem } from "../_shared/fit/feedback.ts";
 import { canRate, FIT_VERSION } from "../_shared/fit/score.ts";
 import { ensureVectors, PER_REQUEST } from "../_shared/fit/vectors.ts";
+import { type Piece, suggest } from "../_shared/fit/suggest.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { userClient } from "../_shared/supabase.ts";
+import { loadTaste } from "../_shared/taste.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FIELDS =
   "id, name, category, subcategory, primary_color, pattern, seasons, formality, owned, image_path, fit_vector, fit_version";
 type Row = FeedbackItem & { image_path: string | null };
+const SEASONS = ["spring", "summer", "autumn", "winter"];
+const uuids = (list: unknown, max: number): string[] =>
+  Array.isArray(list) ? [...new Set(list)].filter((i): i is string => typeof i === "string" && UUID.test(i)).slice(0, max) : [];
 
 serve(async (req) => {
   const body = await req.json().catch(() => ({}));
@@ -26,6 +34,35 @@ serve(async (req) => {
     return { pending: await ensureVectors(supabase, items), done: Math.min(items.length, PER_REQUEST) };
   }
 
+  if (body.suggest === true) {
+    const pins = uuids(body.pins, 12);
+    const [{ data, error }, liking] = await Promise.all([
+      supabase.from("clothing_items").select(`${FIELDS}, warmth, last_worn`).not("category", "is", null)
+        // Alleen eigen kleding, plus een winkelstuk dat je aan het rek proeft.
+        .or(pins.length ? `owned.eq.true,id.in.(${pins.join(",")})` : "owned.eq.true").limit(400),
+      loadTaste(supabase),
+    ]);
+    if (error) throw error;
+    const wardrobe = (data ?? []) as unknown as Piece[];
+    const found = suggest(wardrobe, {
+      pins,
+      occasion: typeof body.occasion === "string" ? body.occasion.slice(0, 80) : undefined,
+      season: SEASONS.includes(body.season) ? body.season : undefined,
+      temperature: typeof body.temperature === "number" && Math.abs(body.temperature) < 60 ? body.temperature : undefined,
+      wet: body.wet === true,
+      today: typeof body.today === "string" && /^\d{4}-\d\d-\d\d$/.test(body.today) ? body.today : undefined,
+      seen: Array.isArray(body.seen) ? body.seen.filter((x: unknown) => typeof x === "string").slice(-80) : [],
+      count: Math.min(8, Math.max(1, Number(body.count) || 5)),
+    }, (ids) => (liking.forbidden(ids) ? undefined : liking.score(ids)));
+    const mine = wardrobe.filter((i) => i.owned !== false);
+    return {
+      outfits: found.map(({ items }) => {
+        const rated = items.filter(canRate);
+        return { item_ids: items.map((i) => i.id), feedback: rated.length >= 2 ? { ...feedback(rated, mine), adds: additions(rated, mine) } : null };
+      }),
+    };
+  }
+
   let ids: string[] = Array.isArray(body.item_ids) ? body.item_ids : [];
   const outfitId = typeof body.outfit_id === "string" && UUID.test(body.outfit_id) ? body.outfit_id : undefined;
   if (outfitId) {
@@ -33,7 +70,7 @@ serve(async (req) => {
     if (error) throw error;
     ids = (data ?? []).map((r) => r.item_id);
   }
-  ids = [...new Set(ids)].filter((i) => typeof i === "string" && UUID.test(i)).slice(0, 12);
+  ids = uuids(ids, 12);
   if (ids.length < 2) throw new HttpError(400, "Kies minstens twee stukken om te beoordelen");
 
   const { data, error } = await supabase.from("clothing_items").select(FIELDS).in("id", ids);

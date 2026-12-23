@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AiBadge } from "@/components/AiBadge";
 import { Button } from "@/components/Button";
 import { FitCard } from "@/components/FitCard";
 import { IconButton } from "@/components/IconButton";
@@ -15,6 +14,7 @@ import { errorMessage, formatPrice } from "@/lib/api";
 import { localDay, unwear, wear } from "@/lib/daily";
 import { useOutfit, useTaste } from "@/lib/data";
 import { deleteOutfit, setFavorite } from "@/lib/outfits";
+import { hangOnRack } from "@/lib/rack-request";
 import { CATEGORY_SINGULAR } from "@/lib/taxonomy";
 import { colors, PAGE, radius, space, type } from "@/lib/theme";
 import { outfitItems } from "@/lib/types";
@@ -84,7 +84,6 @@ export default function OutfitDetail() {
 
       <View style={styles.body}>
         <View style={styles.titleBlock}>
-          {outfit.source === "ai" && <AiBadge label="Door AI samengesteld" />}
           <Text style={type.display} accessibilityRole="header">
             {outfit.name}
           </Text>
@@ -116,8 +115,9 @@ export default function OutfitDetail() {
             style={{ marginTop: space.xl }}
           />
         )}
+        <Button label="Hang aan het rek" icon="wardrobe" variant="secondary" style={{ marginTop: space.md }} onPress={() => hangOnRack(items)} />
         <Button
-          label="Pas deze outfit"
+          label="Pas op je foto"
           icon="tryon"
           variant="secondary"
           style={{ marginTop: space.md }}

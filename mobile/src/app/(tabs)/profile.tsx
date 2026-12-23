@@ -37,14 +37,17 @@ export default function Profile() {
 
   return (
     <Screen bottomSpace={tabSpace}>
-      <ScreenHeader eyebrow={session?.user.email ?? "Account"} title="Profiel" />
+      <ScreenHeader eyebrow={session?.user.email ?? "Account"} title="Jij" />
 
       <View style={styles.stats}>
         <Stat label="Kledingstukken" value={items.length} />
         <Stat label="Outfits" value={outfits.length} />
       </View>
 
-      <Button label="Draaglogboek" icon="log" variant="secondary" onPress={() => router.push("/log")} style={{ marginTop: space.md }} />
+      <View style={{ gap: space.md, marginTop: space.md }}>
+        <Button label="Wat je droeg" icon="log" variant="secondary" onPress={() => router.push("/log")} />
+        <Button label="Passen op je foto" icon="tryon" variant="secondary" onPress={() => router.push("/tryon")} />
+      </View>
 
       <SectionHeader title="Virtueel passen vandaag" />
       <View style={styles.card}>
@@ -70,12 +73,6 @@ export default function Profile() {
             <Text style={type.bodyMedium}>{counts[c] ?? 0}</Text>
           </View>
         ))}
-      </View>
-
-      <SectionHeader title="Proefkamer" />
-      <View style={styles.card}>
-        <Text style={type.body}>Je kleren in 3D op een gebreid maatje. Nog in ontwikkeling, dus het staat hier apart.</Text>
-        <Button label="Probeer 3D" variant="secondary" onPress={() => router.push("/rondom")} />
       </View>
 
       <Button label="Uitloggen" icon="signOut" variant="danger" onPress={() => supabase.auth.signOut()} style={{ marginTop: space.xxl }} />

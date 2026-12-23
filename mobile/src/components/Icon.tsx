@@ -13,6 +13,9 @@ import { ArrowsClockwiseIcon } from "phosphor-react-native/src/icons/ArrowsClock
 import { BarbellIcon } from "phosphor-react-native/src/icons/Barbell";
 import { BriefcaseIcon } from "phosphor-react-native/src/icons/Briefcase";
 import { CameraIcon } from "phosphor-react-native/src/icons/Camera";
+import { CaretDownIcon } from "phosphor-react-native/src/icons/CaretDown";
+import { ClipboardTextIcon } from "phosphor-react-native/src/icons/ClipboardText";
+import { LightbulbIcon } from "phosphor-react-native/src/icons/Lightbulb";
 import { CaretLeftIcon } from "phosphor-react-native/src/icons/CaretLeft";
 import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
 import { ChampagneIcon } from "phosphor-react-native/src/icons/Champagne";
@@ -68,6 +71,7 @@ const ICONS = {
   profile: UserCircleIcon,
   back: CaretLeftIcon,
   forward: CaretRightIcon,
+  down: CaretDownIcon,
   close: XIcon,
 
   // Kledingcategorieën
@@ -128,6 +132,8 @@ const ICONS = {
   // Winkel
   shop: StorefrontIcon,
   external: ArrowSquareOutIcon,
+  paste: ClipboardTextIcon,
+  idea: LightbulbIcon,
   price: TagIcon,
 } satisfies Record<string, ComponentType<IconProps>>;
 

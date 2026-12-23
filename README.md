@@ -1,14 +1,18 @@
 # Closeth
 
-Slimme kledingkast voor iOS en Android. Voeg kledingstukken toe met een foto:
-een eigen neuraal netwerk herkent type, kleur, patroon en vaak het materiaal, en
-stelt seizoen, formaliteit en warmte voor. Stel zelf outfits samen of laat ze
-genereren, en pas ze virtueel op een foto van jezelf.
+Slimme kledingkast voor iOS en Android, met drie dingen die hij goed doet:
+
+- **Outfits kiezen aan het rek.** Er hangt meteen een voorstel voor het weer en waar je heen gaat. Speld vast wat
+  moet blijven, schuif zelf, of tik op Verras me. De score en de rode draad laten zien hoe goed het past.
+- **Kleding ophangen.** Klik door met de camera, of kies een stapel foto's: elke foto is een nieuw stuk. Uitknippen,
+  strijken en herkennen gaat op de achtergrond, met een eigen neuraal netwerk.
+- **Kleding van buiten.** Blader in de app door een webwinkel, plak een link of zoek op naam. Wat je mooi vindt hangt
+  met een tik op proef, tussen je eigen kleren.
 
 - `mobile/`: Expo (React Native) app
 - `supabase/`: databaseschema (met RLS), storage-buckets en edge functions
-- `ml/`: training van de eigen modellen (herkennen, uitknippen, passen, naden vinden)
-- `tailor/`: de kleermaker, die van een foto een kledingstuk in 3D maakt
+- `ml/`: training van de eigen modellen (herkennen, uitknippen, passen)
+- `tailor/`: de kleermaker, die van een foto een kledingstuk in 3D maakt. **Op pauze:** hij zit niet in de app.
 - `docs/ARCHITECTUUR.md`: technologiekeuze, kosten en schaalbaarheid
 
 ## Snelste manier (Windows): één bestand
@@ -40,19 +44,19 @@ Closeth draait voor eigen gebruik volledig gratis:
 | App op je telefoon | Expo Go (App Store / Play Store) | Geen Apple-ontwikkelaarsaccount nodig. |
 | Kleding herkennen | **Eigen neuraal netwerk (CNN)** in de serverfunctie | Geen sleutel of quotum, en je foto's gaan nergens anders heen. Zie `ml/README.md`. |
 | Kleding uitknippen en strijken | **Eigen model** in de serverfunctie | Je kleding hangt los aan de rail, zonder kreukels. De gewone foto blijft bewaard. |
-| Kleding in 3D | **Eigen model** en three.js, op je telefoon | Elke foto wordt een kledingstuk dat je kunt draaien en over elkaar kunt dragen. Er gaat niets naar een server. |
 | Outfits beoordelen | **Eigen pasmodel** in de serverfunctie | Score, uitleg en een ruiltip uit je eigen kast. Zie `ml/README.md`. |
-| Outfits genereren | Gemini of OpenRouter; anders de ingebouwde regelgenerator | De regelgenerator kijkt naar seizoen, formaliteit, warmte en kleurcombinaties, en springt ook in als de AI faalt. |
-| Online aanvullen | SerpApi Google Shopping (gratis: 250 zoekopdrachten per maand) | Vindt echte producten die je kast aanvullen, met outfits erbij om te passen. Zonder sleutel krijg je zoeklinks. |
+| Outfits bedenken | **Eigen pasmodel**, op dezelfde plek | Kijkt naar weer, gelegenheid, seizoen, wat je net droeg en je smaak. Een voorstel duurt een tiende seconde. |
+| Winkels en links | Je telefoon opent de winkel zelf | De app leest alleen naam, merk, prijs en foto's van de productpagina die je bekijkt. |
+| Zoeken op naam | SerpApi (gratis: 250 zoekopdrachten per maand) | Zonder sleutel opent zoeken Google Shopping in de app; ook daar kun je kleding ophangen. |
+| Tips voor wat er mist | Rekenregels op je eigen kast, of Gemini | |
 | Virtueel passen | Publieke FASHN VTON 1.5 Space op Hugging Face, met IDM-VTON als reserve | Bovenstukken, jassen, broeken, rokken en jurken. Maak een gratis `HF_TOKEN` aan, want zonder is het tegoed vrijwel meteen op. De reserve kan alleen bovenstukken en jassen, en is alleen voor niet-commercieel gebruik. |
 | Weer van vandaag | Open-Meteo, rechtstreeks vanaf je telefoon | Geen sleutel en geen toegang tot je locatie; je vult een woonplaats in. |
-| Draaglogboek en smaak | Je eigen database | Noteer wat je draagt, en vind combinaties mooi, niet mooi of nooit samen. De regelgenerator houdt er rekening mee. |
+| Draaglogboek en smaak | Je eigen database | Noteer wat je draagt, en vind combinaties mooi, niet mooi of nooit samen. De voorstellen houden er rekening mee. |
 
 **De gratis sleutels** vraagt `setup.cmd` je stap voor stap; je kunt ze ook overslaan.
 
 - **Hugging Face (`HF_TOKEN`):** maak een token van het type Read op [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens).
 - **Gemini:** maak je aan op [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Let op: Google kan gegevens uit de gratis tier gebruiken om zijn producten te verbeteren.
-- **OpenRouter:** maak je aan op [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys).
 - **SerpApi:** maak je aan op [serpapi.com](https://serpapi.com/manage-api-key).
 
 Wil je de hoogste kwaliteit, dan kun je ook een betaalde `ANTHROPIC_API_KEY` (Claude) instellen.
@@ -86,7 +90,7 @@ npx supabase db push --remote
 Serverfuncties uploaden (zonder Docker):
 
 ```bash
-npx supabase functions deploy classify-item generate-outfits try-on shop-suggestions rate-outfit --use-api
+npx supabase functions deploy classify-item rate-outfit find-product shop-suggestions try-on --use-api
 ```
 
 Alleen als je optionele sleutels wilt gebruiken:
@@ -123,13 +127,14 @@ Alle opties staan met uitleg in `supabase/functions/.env.example`. De belangrijk
 
 | Secret | Standaard | Doel |
 |---|---|---|
-| `GEMINI_API_KEY` | leeg | Gratis AI voor outfits en winkelideeën |
+| `GEMINI_API_KEY` | leeg | Gratis AI voor tips over wat er mist |
 | `OPENROUTER_API_KEY` | leeg | Gratis reserve als het Gemini-quotum op is |
 | `ANTHROPIC_API_KEY` | leeg | Betaald (Claude), hoogste kwaliteit |
 | `AI_PROVIDERS` | `gemini,openrouter,claude` | Volgorde waarin de AI-providers geprobeerd worden |
 | `SERPAPI_KEY` | leeg | Echte producten zoeken (gratis: 250 per maand) |
 | `TRYON_PROVIDER` | `hf` (gratis) | `fal` voor betaald FASHN v1.6, zonder wachtrij of quotum |
 | `HF_TOKEN` | leeg | Gratis Hugging Face-token; nodig om meer dan een enkele keer te passen |
-| `DAILY_SHOP_LIMIT` | `10` | Max. keer winkelsuggesties ophalen per 24 uur |
+| `DAILY_SHOP_LIMIT` | `10` | Max. keer nieuwe tips per 24 uur |
+| `DAILY_FIND_LIMIT` | `30` | Max. keer zoeken bij winkels per 24 uur |
 
 Het aantal keer passen per dag staat per gebruiker in `profiles.daily_tryon_limit` (standaard 5).

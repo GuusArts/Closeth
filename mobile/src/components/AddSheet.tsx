@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { FitFeedback } from "@/lib/api";
 import { goesWith } from "@/lib/rack";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
@@ -9,6 +8,7 @@ import { Button } from "./Button";
 import { Chip } from "./Chip";
 import { Cutout } from "./Cutout";
 import { Icon } from "./Icon";
+import { Sheet } from "./Sheet";
 
 interface Props {
   open: boolean;
@@ -35,7 +35,6 @@ const COLS = 3;
 /** Lade met alles wat er nog bij kan. Bij elk stuk staat wat de score van je outfit ermee wordt; de beste ligt vooraan. */
 export function AddSheet({ open, onClose, items, worn, sewn, onToggle, feedback, full }: Props) {
   const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const [group, setGroup] = useState<(typeof GROUPS)[number]["key"]>("all");
   const score = useMemo(() => new Map(feedback?.adds?.map((a) => [a.id, a.score])), [feedback]);
   const from = GROUPS.find((g) => g.key === group)!.from as readonly string[] | null;
@@ -50,9 +49,7 @@ export function AddSheet({ open, onClose, items, worn, sewn, onToggle, feedback,
   const cell = (width - PAGE * 2 - space.sm * (COLS - 1)) / COLS;
 
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable accessibilityRole="button" accessibilityLabel="Lade dicht" style={{ flex: 1 }} onPress={onClose} />
-      <View style={[styles.sheet, { height: height * 0.66, paddingBottom: insets.bottom + space.md }]}>
+    <Sheet open={open} onClose={onClose} style={{ height: height * 0.66 }}>
         <View style={styles.head}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={type.display} accessibilityRole="header">
@@ -112,13 +109,11 @@ export function AddSheet({ open, onClose, items, worn, sewn, onToggle, feedback,
           }}
         />
         <Button label="Klaar" onPress={onClose} />
-      </View>
-    </Modal>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.hero, borderTopRightRadius: radius.hero, paddingHorizontal: PAGE, paddingTop: space.xl, gap: space.md },
   head: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
   now: { fontFamily: fonts.mono, fontSize: 14, lineHeight: 32, color: colors.ink },
   chips: { flexDirection: "row", gap: space.sm },

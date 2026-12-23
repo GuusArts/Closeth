@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, Platform, Pressable, type ScrollView, StyleSheet, Text, View } from "react-native";
+import { click, tick } from "@/lib/feel";
 import { colors, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Cutout } from "./Cutout";
 import { Hanger, type HangerKind } from "./Hanger";
+import { SafetyPin } from "./SafetyPin";
 
 interface Props {
   /** null is een lege hanger: dat stuk doet even niet mee. */
   items: (ClothingItem | null)[];
   /** Welk stuk in het midden hangt. */
   index: number;
-  onIndex: (index: number) => void;
+  /** Een ander stuk kwam in het midden te hangen. */
+  onPick: (item: ClothingItem | null) => void;
   onOpen: (item: ClothingItem) => void;
   width: number;
   height: number;
@@ -19,16 +22,24 @@ interface Props {
   emptyText: string;
   /** Tekst bij de lege hanger. */
   noneText?: string;
+  /** Vastgespeld: dit stuk blijft hangen als de rest wisselt. */
+  pinned?: boolean;
+  onPin?: () => void;
+  /** Aan welke kant de speld zit. */
+  pinSide?: "left" | "right";
+  /** Bij "Verras me" schuiven de rails kort na elkaar, in milliseconden. */
+  delay?: number;
 }
 
 /** Een kledingrail: schuif opzij om een ander stuk te kiezen. Zonder kleding hangen er lege hangers. */
-export function Rail({ items, index, onIndex, onOpen, width, height, kind, emptyText, noneText }: Props) {
+export function Rail({ items, index, onPick, onOpen, width, height, kind, emptyText, noneText, pinned, onPin, pinSide = "left", delay = 0 }: Props) {
   const step = Math.round(width * 0.86);
   const side = (width - step) / 2;
   const [x] = useState(() => new Animated.Value(index * step));
   const [onScroll] = useState(() => Animated.event([{ nativeEvent: { contentOffset: { x } } }], { useNativeDriver: Platform.OS !== "web" }));
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const seen = useRef(index);
+  const count = useRef(items.length);
 
   // Op het web telt contentOffset niet mee; daar meteen naar het gekozen stuk.
   const start = useRef(index * step);
@@ -36,12 +47,20 @@ export function Rail({ items, index, onIndex, onOpen, width, height, kind, empty
     if (Platform.OS === "web") scroller.current?.scrollTo({ x: start.current, animated: false });
   }, []);
 
-  // Van buitenaf verschoven ("Verras me"): mee schuiven.
+  // Van buitenaf verschoven ("Verras me"): meeschuiven. Kwam er een stuk bij, dan schuift alles
+  // een plek op en moet hetzelfde stuk gewoon in het midden blijven hangen.
   useEffect(() => {
+    const grown = count.current !== items.length;
+    count.current = items.length;
     if (seen.current === index) return;
     seen.current = index;
-    scroller.current?.scrollTo({ x: index * step, animated: true });
-  }, [index, step]);
+    if (grown) return scroller.current?.scrollTo({ x: index * step, animated: false });
+    const timer = setTimeout(() => {
+      scroller.current?.scrollTo({ x: index * step, animated: true });
+      tick();
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [index, step, items.length, delay]);
 
   // Zodra de rail stilhangt, telt het stuk in het midden.
   useEffect(() => {
@@ -52,14 +71,15 @@ export function Rail({ items, index, onIndex, onOpen, width, height, kind, empty
         const next = Math.max(0, Math.min(items.length - 1, Math.round(value / step)));
         if (next === seen.current) return;
         seen.current = next;
-        onIndex(next);
+        tick();
+        onPick(items[next]);
       }, 110);
     });
     return () => {
       clearTimeout(timer);
       x.removeListener(id);
     };
-  }, [x, items.length, step, onIndex]);
+  }, [x, items, step, onPick]);
 
   const bar = kind === "shelf" ? <View style={[styles.shelf, { top: height - 8 }]} /> : <View style={styles.rod} />;
 
@@ -95,6 +115,7 @@ export function Rail({ items, index, onIndex, onOpen, width, height, kind, empty
         contentOffset={{ x: index * step, y: 0 }}
         contentContainerStyle={{ paddingHorizontal: side }}
         scrollEventThrottle={16}
+        scrollEnabled={!pinned}
         onScroll={onScroll}
       >
         {items.map((item, i) => {
@@ -109,6 +130,7 @@ export function Rail({ items, index, onIndex, onOpen, width, height, kind, empty
               accessibilityState={{ selected: i === index }}
               accessibilityLabel={!item ? noneText : i === index ? `${item.name ?? "Kledingstuk"}, gekozen. Tik om te bekijken` : `Kies ${item.name ?? "kledingstuk"}`}
               onPress={() => {
+                if (i !== index && pinned) return;
                 if (i !== index) scroller.current?.scrollTo({ x: i * step, animated: true });
                 else if (item) onOpen(item);
               }}
@@ -145,6 +167,20 @@ export function Rail({ items, index, onIndex, onOpen, width, height, kind, empty
           );
         })}
       </Animated.ScrollView>
+      {onPin && items[index] && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: pinned }}
+          accessibilityLabel={pinned ? "Speld losmaken" : `${items[index]?.name ?? "Dit stuk"} vastspelden, dan wisselt alleen de rest`}
+          onPress={() => {
+            click();
+            onPin();
+          }}
+          style={({ pressed }) => [styles.pin, pinSide === "left" ? { left: 0 } : { right: 0 }, kind === "shelf" && { top: undefined, bottom: 14 }, pressed && { transform: [{ scale: 0.88 }] }]}
+        >
+          <SafetyPin closed={Boolean(pinned)} />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -153,6 +189,7 @@ const styles = StyleSheet.create({
   rod: { position: "absolute", left: 0, right: 0, top: 0, height: 5, backgroundColor: colors.wood },
   shelf: { position: "absolute", left: 0, right: 0, height: 10, backgroundColor: colors.primaryDeep },
   hanger: { position: "absolute", top: 1, left: 0, right: 0, alignItems: "center" },
+  pin: { position: "absolute", top: 8, width: 46, height: 46, alignItems: "center", justifyContent: "center" },
   bare: { position: "absolute", top: 1, left: 0, right: 0, flexDirection: "row", justifyContent: "space-evenly" },
   none: { marginTop: 66, color: colors.onPrimaryMuted },
   emptyText: { position: "absolute", left: 16, right: 16, textAlign: "center", color: colors.onPrimaryMuted },

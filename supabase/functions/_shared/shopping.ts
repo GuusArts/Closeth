@@ -2,7 +2,7 @@
 //
 // Met SERPAPI_KEY (gratis plan: 250 zoekopdrachten per maand) via Google
 // Shopping: titel, prijs, winkel, productfoto en link. Zonder sleutel krijg je
-// alleen een zoeklink naar Google Shopping (geen foto, dus ook niet te passen).
+// alleen een zoeklink; de app opent die dan in zijn eigen winkelscherm.
 
 const SERPAPI_KEY = Deno.env.get("SERPAPI_KEY");
 const COUNTRY = (Deno.env.get("SHOP_COUNTRY") ?? "nl").toLowerCase();
@@ -31,21 +31,21 @@ function currencyOf(price?: string): string | undefined {
   return undefined;
 }
 
-/** Zoekt het best passende product; geeft undefined als er niets bruikbaars is. */
-export async function searchProduct(query: string): Promise<Product | undefined> {
-  if (!SERPAPI_KEY) return undefined;
+/** Zoekt producten met een foto, in de volgorde van de winkelzoeker. Leeg als er geen sleutel is of niets gevonden wordt. */
+export async function searchProducts(query: string, max = 10): Promise<Product[]> {
+  if (!SERPAPI_KEY) return [];
   const params = new URLSearchParams({
     engine: "google_shopping",
     q: query,
     gl: COUNTRY,
     hl: LANGUAGE,
-    num: "10",
+    num: String(max),
     api_key: SERPAPI_KEY,
   });
   const res = await fetch(`https://serpapi.com/search.json?${params}`);
   if (!res.ok) {
     console.error("serpapi", res.status, (await res.text()).slice(0, 200));
-    return undefined;
+    return [];
   }
   const out = await res.json() as {
     shopping_results?: {
@@ -53,14 +53,15 @@ export async function searchProduct(query: string): Promise<Product | undefined>
       link?: string; product_link?: string; thumbnail?: string; serpapi_thumbnail?: string;
     }[];
   };
-  const hit = (out.shopping_results ?? []).find((r) => r.title && (r.thumbnail || r.serpapi_thumbnail));
-  if (!hit) return undefined;
-  return {
-    title: hit.title!,
-    price: hit.extracted_price,
-    currency: currencyOf(hit.price),
-    source: hit.source,
-    url: hit.link ?? hit.product_link ?? shoppingSearchUrl(query),
-    imageUrl: hit.serpapi_thumbnail ?? hit.thumbnail,
-  };
+  return (out.shopping_results ?? [])
+    .filter((r) => r.title && (r.thumbnail || r.serpapi_thumbnail))
+    .slice(0, max)
+    .map((r) => ({
+      title: r.title!,
+      price: r.extracted_price,
+      currency: currencyOf(r.price),
+      source: r.source,
+      url: r.link ?? r.product_link ?? shoppingSearchUrl(query),
+      imageUrl: r.serpapi_thumbnail ?? r.thumbnail,
+    }));
 }

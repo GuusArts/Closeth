@@ -129,7 +129,7 @@ export default function Wardrobe() {
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Kledingstuk toevoegen"
+        accessibilityLabel="Kleding ophangen"
         onPress={() => router.push("/add-item")}
         style={({ pressed }) => [styles.fab, { bottom: insets.bottom + space.xl }, pressed && { opacity: 0.9 }]}
       >

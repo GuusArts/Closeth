@@ -4,27 +4,23 @@ import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, useWin
 import { ItemStage } from "@/components/ItemStage";
 import { dayLabel } from "@/lib/daily";
 import { Button } from "@/components/Button";
-import { Chip } from "@/components/Chip";
-import { ChipRow } from "@/components/ChipRow";
-import { ItemEditor, WarmthPicker, fieldsFrom, type ItemFields } from "@/components/ItemEditor";
+import { ItemEditor, fieldsFrom, type ItemFields } from "@/components/ItemEditor";
 import { Screen } from "@/components/Screen";
 import { StatusBadge } from "@/components/StatusBadge";
+import { WashLabel } from "@/components/WashLabel";
 import { addPhotos, choosePhoto, classifyItem, errorMessage, MAX_PHOTOS, pickImages, type PickSource } from "@/lib/api";
 import { PhotoStrip, photosOf } from "@/components/PhotoStrip";
 import { useUserId } from "@/lib/auth";
+import { wardrobeChanged } from "@/lib/changes";
 import { useItem } from "@/lib/data";
+import { hangOnRack } from "@/lib/rack-request";
 import { forgetSignedUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
-import {
-  CATEGORY_SINGULAR,
-  FORMALITY_LABELS,
-  PATTERN_LABELS,
-  SEASON_LABELS,
-} from "@/lib/taxonomy";
-import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
+import { FORMALITY_LABELS, type Season } from "@/lib/taxonomy";
+import { colors, fonts, PAGE, space, type } from "@/lib/theme";
 
 export default function ItemDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, unsure } = useLocalSearchParams<{ id: string; unsure?: string }>();
   const userId = useUserId();
   const { data: item, loading, reload } = useItem(id);
   const [editing, setEditing] = useState(false);
@@ -36,13 +32,27 @@ export default function ItemDetail() {
   if (!item) return <Text style={[type.body, { padding: space.xl }]}>Kledingstuk niet gevonden.</Text>;
 
   async function save() {
-    setBusy("save");
     if (!fields) return;
-    const { error } = await supabase.from("clothing_items").update(fields).eq("id", id);
+    setBusy("save");
+    // Zelf ingevuld is ook herkend.
+    const { error } = await supabase.from("clothing_items").update({ ...fields, ...(fields.category && { ai_status: "done", ai_error: null }) }).eq("id", id);
     setBusy(null);
     if (error) return Alert.alert("Opslaan mislukt", error.message);
     setEditing(false);
-    reload();
+    router.setParams({ unsure: undefined });
+    wardrobeChanged();
+  }
+
+  async function setSeasons(seasons: Season[]) {
+    const { error } = await supabase.from("clothing_items").update({ seasons }).eq("id", id);
+    if (error) Alert.alert("Opslaan mislukt", error.message);
+    wardrobeChanged();
+  }
+
+  function edit() {
+    if (!item) return;
+    setFields(fieldsFrom(item));
+    setEditing(true);
   }
 
   async function reclassify() {
@@ -50,7 +60,7 @@ export default function ItemDetail() {
     try {
       await classifyItem(id);
     } catch (err) {
-      Alert.alert("Analyseren mislukt", errorMessage(err));
+      Alert.alert("Herkennen mislukt", errorMessage(err));
     }
     setBusy(null);
     reload();
@@ -110,13 +120,7 @@ export default function ItemDetail() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable accessibilityRole="button" onPress={() => {
-                if (editing) save();
-                else {
-                  setFields(fieldsFrom(item));
-                  setEditing(true);
-                }
-              }} hitSlop={10}>
+            <Pressable accessibilityRole="button" onPress={editing ? save : edit} hitSlop={10}>
               <Text style={styles.headerAction}>{editing ? "Gereed" : "Bewerk"}</Text>
             </Pressable>
           ),
@@ -147,43 +151,20 @@ export default function ItemDetail() {
         </View>
       ) : (
         <>
-          <View style={styles.titleBlock}>
-            <Text style={[type.display, { flexShrink: 1 }]}>{item.name ?? "Kledingstuk"}</Text>
+          {item.category && <Button label="Kies hier een outfit bij" icon="wardrobe" size="lg" onPress={() => hangOnRack([item], true)} style={{ marginTop: space.lg }} />}
+          <View style={{ marginTop: space.lg, gap: space.sm }}>
             <StatusBadge status={item.ai_status} />
+            {item.ai_status === "failed" && item.ai_error && <Text style={[type.small, { color: colors.danger }]}>{item.ai_error}</Text>}
           </View>
-          {item.ai_status === "failed" && item.ai_error && (
-            <Text style={[type.small, { color: colors.danger }]}>{item.ai_error}</Text>
-          )}
-
-          <View style={styles.card}>
-            <Row label="Categorie" value={item.category ? CATEGORY_SINGULAR[item.category] : undefined} />
-            <Row label="Type" value={item.subcategory ?? undefined} />
-            <Row label="Formaliteit" value={item.formality ? FORMALITY_LABELS[item.formality] : undefined} />
-            <Row label="Patroon" value={item.pattern ? PATTERN_LABELS[item.pattern] ?? item.pattern : undefined} />
-            <Row label="Merk" value={item.brand ?? undefined} />
-            {item.owned !== false && (
-              <Row label="Gedragen" value={item.last_worn ? `${item.times_worn}×, laatst ${dayLabel(item.last_worn)}` : "nog niet genoteerd"} />
-            )}
-            <View style={styles.row}>
-              <Text style={type.small}>Warmte</Text>
-              <WarmthPicker value={item.warmth} />
-            </View>
+          <WashLabel item={item} unsure={unsure?.split(",")} onEdit={edit} onSeasons={setSeasons} />
+          <View style={styles.facts}>
+            {item.formality && <Text style={type.eyebrow}>{FORMALITY_LABELS[item.formality].toLowerCase()}</Text>}
+            <Text style={type.eyebrow}>{item.last_worn ? `${item.times_worn}× gedragen, laatst ${dayLabel(item.last_worn)}` : "nog niet gedragen"}</Text>
           </View>
-
-          <TagBlock title="Seizoen" values={item.seasons.map((s) => SEASON_LABELS[s])} />
-          <TagBlock title="Materiaal" values={item.materials} />
-          <TagBlock title="Kleuren" values={item.colors} />
-          {item.style_tags.length > 0 && <TagBlock title="Stijl" values={item.style_tags} />}
 
           <View style={styles.actions}>
             <Button
-              label="Genereer outfits met dit stuk"
-              icon="generate"
-              size="lg"
-              onPress={() => router.push({ pathname: "/outfit/generate", params: { anchor: id } })}
-            />
-            <Button
-              label="Opnieuw analyseren"
+              label="Opnieuw herkennen"
               icon="reanalyse"
               variant="secondary"
               onPress={reclassify}
@@ -197,50 +178,8 @@ export default function ItemDetail() {
   );
 }
 
-function Row({ label, value }: { label: string; value?: string }) {
-  return (
-    <View style={styles.row}>
-      <Text style={type.small}>{label}</Text>
-      <Text style={type.bodyMedium}>{value ?? "—"}</Text>
-    </View>
-  );
-}
-
-function TagBlock({ title, values }: { title: string; values: string[] }) {
-  return (
-    <View style={{ gap: space.sm, marginTop: space.lg }}>
-      <Text style={type.label}>{title}</Text>
-      {values.length ? (
-        <ChipRow wrap>
-          {values.map((v) => (
-            <Chip key={v} label={v} />
-          ))}
-        </ChipRow>
-      ) : (
-        <Text style={type.small}>—</Text>
-      )}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  titleBlock: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", marginTop: space.xl, marginBottom: space.sm },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    paddingHorizontal: space.lg,
-    marginTop: space.lg,
-  },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    minHeight: 48,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-  },
+  facts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: space.sm, paddingTop: space.md },
   actions: { gap: space.md, marginTop: space.xxl },
   headerAction: { marginRight: Platform.OS === "web" ? 16 : 0, fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink, textDecorationLine: "underline" },
 });

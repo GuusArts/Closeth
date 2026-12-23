@@ -36,7 +36,7 @@ export async function usageLast24h(supabase: SupabaseClient, kind: string): Prom
 export async function logUsage(
   supabase: SupabaseClient,
   userId: string,
-  kind: "classify" | "generate" | "tryon" | "shop",
+  kind: "classify" | "tryon" | "shop" | "find",
   usage?: { input_tokens?: number; output_tokens?: number },
 ) {
   await supabase.from("ai_usage").insert({

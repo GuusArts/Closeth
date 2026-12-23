@@ -7,6 +7,7 @@ import type { CATEGORIES, Classification } from "../taxonomy.ts";
 import { decode, type Pixels, toInput } from "./image.ts";
 import { type Mask, run, type Scores, spec } from "./net.ts";
 import { outline } from "./scissors.ts";
+import type { Hint } from "../title.ts";
 
 type Category = (typeof CATEGORIES)[number];
 interface TypeInfo {
@@ -102,8 +103,10 @@ function chroma(photo: Pixels, mask: Mask): number {
   return Math.hypot(mid(as), mid(bs));
 }
 
-export function interpret(s: Scores & { chroma?: number }): Recognition {
-  const p = softmax(s.types);
+/** hint: wat al vaststaat, bijvoorbeeld omdat een winkel het erbij schrijft. */
+export function interpret(s: Scores & { chroma?: number }, hint: Hint = {}): Recognition {
+  const told = hint.type ? spec.types.indexOf(hint.type) : -1;
+  const p = told < 0 ? softmax(s.types) : spec.types.map((_, i) => (i === told ? 1 : 0));
   const none = p[spec.types.indexOf("geen_kleding")];
   const byCategory = new Map<Category, number>();
   spec.types.forEach((t, i) => {
@@ -132,6 +135,12 @@ export function interpret(s: Scores & { chroma?: number }): Recognition {
     const k = order.findIndex((i) => !NEUTRAL.includes(spec.colors[i]));
     order.unshift(...order.splice(k, 1));
   }
+  const named = hint.color ? spec.colors.indexOf(hint.color) : -1;
+  if (named >= 0) {
+    order.splice(order.indexOf(named), 1);
+    order.unshift(named);
+    colorP[named] = 1;
+  }
   const color = spec.colors[order[0]];
   const colors = [color, ...order.slice(1, 3).filter((i) => colorP[i] >= LIMITS.secondColor).map((i) => spec.colors[i])];
 
@@ -139,7 +148,9 @@ export function interpret(s: Scores & { chroma?: number }): Recognition {
   const patternP = softmax(s.patterns), other = spec.patterns.indexOf("other");
   const pi = patternP[other] >= LIMITS.otherPattern ? other : best(patternP.map((v, i) => (i === other ? 0 : v)));
   const materialP = softmax(s.materials), mi = best(materialP);
-  const material = info.material && sureType
+  const material = hint.material
+    ? hint.material
+    : info.material && sureType
     ? info.material
     : category !== "shoes" && category !== "accessory" && materialP[mi] >= LIMITS.material && spec.materials[mi] !== "denim"
     ? spec.materials[mi]

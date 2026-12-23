@@ -4,7 +4,7 @@ import { colors, fonts } from "@/lib/theme";
 import { AiBadge } from "./AiBadge";
 
 const LABELS: Record<AiStatus, string> = {
-  pending: "Wacht op AI",
+  pending: "In de rij",
   processing: "Herkennen",
   done: "Klaar",
   failed: "Mislukt",

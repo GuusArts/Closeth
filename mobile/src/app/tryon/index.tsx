@@ -5,8 +5,6 @@ import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ItemImage } from "@/components/ItemImage";
 import { Screen } from "@/components/Screen";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { useTabBarSpace } from "@/lib/layout";
 import { SectionHeader } from "@/components/SectionHeader";
 import { StatusBadge } from "@/components/StatusBadge";
 import { errorMessage, replaceBodyPhoto, type PickSource } from "@/lib/api";
@@ -28,7 +26,6 @@ export default function TryOnTab() {
   const [uploading, setUploading] = useState(false);
   const { width } = useWindowDimensions();
   const tile = (width - PAGE * 2 - space.md * 2) / 3;
-  const tabSpace = useTabBarSpace();
 
   async function upload(source: PickSource) {
     setUploading(true);
@@ -43,8 +40,7 @@ export default function TryOnTab() {
   }
 
   return (
-    <Screen bottomSpace={tabSpace}>
-      <ScreenHeader eyebrow="Virtueel passen" title="Passen" />
+    <Screen edges={["bottom"]}>
       <Text style={[type.small, { marginTop: space.sm }]}>Kies een outfit en zie hoe het jou staat.</Text>
 
       <View style={styles.photoCard}>
@@ -74,7 +70,7 @@ export default function TryOnTab() {
         ))}
       </View>
 
-      <Button label="Kies een outfit om te passen" icon="outfits" size="lg" onPress={() => router.push("/(tabs)/outfits")} style={{ marginTop: space.xxl }} />
+      <Button label="Kies een outfit om te passen" icon="outfits" size="lg" onPress={() => router.dismissTo("/(tabs)/outfits")} style={{ marginTop: space.xxl }} />
 
       <SectionHeader title="Eerder gepast" />
       {results.length === 0 ? (

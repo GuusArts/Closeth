@@ -26,11 +26,14 @@ enable_confirmations = false
 [functions.classify-item]
 verify_jwt = true
 
-[functions.generate-outfits]
+[functions.rate-outfit]
 verify_jwt = true
 
 [functions.try-on]
 verify_jwt = true
 
 [functions.shop-suggestions]
+verify_jwt = true
+
+[functions.find-product]
 verify_jwt = true

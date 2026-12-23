@@ -1,6 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OUTFIT_SELECT } from "./api";
+import { useWardrobeChanges } from "./changes";
 import { supabase } from "./supabase";
 import type { ClothingItem, Outfit, Profile, Taste, TryOnResult, Wear } from "./types";
 
@@ -43,9 +44,16 @@ function useFocusQuery<T>(initial: T, fetcher: () => Promise<T>, key = ""): Quer
   return { data, loading, error, reload };
 }
 
+/** Als useFocusQuery, maar ververst ook als er op de achtergrond iets klaar is. */
+function useWardrobeQuery<T>(initial: T, fetcher: () => Promise<T>, key = ""): QueryState<T> {
+  const query = useFocusQuery(initial, fetcher, key);
+  useWardrobeChanges(query.reload);
+  return query;
+}
+
 /** Kledingstukken die je bezit (zonder winkelsuggesties). */
 export function useItems() {
-  return useFocusQuery<ClothingItem[]>([], async () => {
+  return useWardrobeQuery<ClothingItem[]>([], async () => {
     const { data, error } = await supabase
       .from("clothing_items")
       .select("*")
@@ -58,7 +66,7 @@ export function useItems() {
 
 /** Online winkelsuggesties (owned = false). */
 export function useShopItems() {
-  return useFocusQuery<ClothingItem[]>([], async () => {
+  return useWardrobeQuery<ClothingItem[]>([], async () => {
     const { data, error } = await supabase
       .from("clothing_items")
       .select("*")
@@ -70,7 +78,7 @@ export function useShopItems() {
 }
 
 export function useItem(id: string) {
-  return useFocusQuery<ClothingItem | null>(
+  return useWardrobeQuery<ClothingItem | null>(
     null,
     async () => {
       if (!id) return null;

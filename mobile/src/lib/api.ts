@@ -5,7 +5,8 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import type { Bucket } from "./storage";
 import { supabase } from "./supabase";
-import type { ClothingItem, Outfit, TryOnResult, ItemPhoto } from "./types";
+import type { Category, Season } from "./taxonomy";
+import type { ClothingItem, ItemPhoto, TryOnResult } from "./types";
 
 /** Fout met een Nederlandse, toonbare melding en optioneel HTTP-status. */
 export class AppError extends Error {
@@ -53,7 +54,9 @@ export async function uploadImage(opts: {
   folder: string; // bv. `${uid}` of `${uid}/body`
   maxWidth: number;
 }): Promise<string> {
-  const ref = await ImageManipulator.manipulate(opts.uri).resize({ width: opts.maxWidth }).renderAsync();
+  let ref = await ImageManipulator.manipulate(opts.uri).renderAsync();
+  // Alleen verkleinen: een kleine foto opblazen maakt hem niet scherper.
+  if (ref.width > opts.maxWidth) ref = await ImageManipulator.manipulate(ref).resize({ width: opts.maxWidth }).renderAsync();
   const saved = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.8, base64: true });
   if (!saved.base64) throw new AppError("Kon de foto niet verwerken");
 
@@ -147,28 +150,34 @@ export async function choosePhoto(itemId: string, photo: ItemPhoto) {
   if (error) throw new AppError(`Opslaan mislukt: ${error.message}`);
 }
 
-export function generateOutfits(params: {
+export interface Wish {
   occasion?: string;
-  season?: string;
-  weather?: string;
+  season?: Season;
   /** Gevoelstemperatuur in graden. */
   temperature?: number;
-  /** Vandaag (jjjj-mm-dd), in je eigen tijdzone. */
-  today?: string;
-  count?: number;
-  anchor_item_id?: string;
-}) {
-  return invoke<{ outfits: (Outfit & { item_ids: string[] })[]; source?: "ai" | "rules" }>(
-    "generate-outfits",
-    params,
-  );
+  wet?: boolean;
+}
+export interface Suggested {
+  item_ids: string[];
+  feedback: FitFeedback | null;
 }
 
-export type ShopSource = "serpapi" | "links";
+/** Bedenkt outfits voor aan het rek, rond de stukken die vast hangen. Er wordt niets bewaard. */
+export function suggestOutfits(wish: Wish & { pins?: string[]; today?: string; seen?: string[]; count?: number }) {
+  return invoke<{ outfits: Suggested[] }>("rate-outfit", { suggest: true, ...wish });
+}
 
-/** Zoekt online naar stukken die je kast aanvullen (slaat ze op als owned = false). */
-export function shopSuggestions(params: { occasion?: string; season?: string; count?: number }) {
-  return invoke<{ items: ClothingItem[]; idea_source: string; shopping: ShopSource }>("shop-suggestions", params);
+export interface ShopIdea {
+  name: string;
+  category: Category;
+  /** Waar je op zoekt bij winkels. */
+  query: string;
+  reasoning: string;
+}
+
+/** Wat je kast het beste aanvult. */
+export function shopIdeas(params: { season?: string; count?: number }) {
+  return invoke<{ ideas: ShopIdea[] }>("shop-suggestions", params);
 }
 
 /** Gekocht: winkelsuggestie wordt een gewoon kledingstuk in je kast. */

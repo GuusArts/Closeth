@@ -34,7 +34,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 $GitHubRepo   = 'GuusArts/Closeth'
 $GitHubBranch = 'claude/focused-allen-d7w19i'
 $Migration    = '20261120000000'
-$Functions    = @('classify-item', 'generate-outfits', 'try-on', 'shop-suggestions', 'rate-outfit')
+$Functions    = @('classify-item', 'find-product', 'try-on', 'shop-suggestions', 'rate-outfit')
 
 # ---------------------------------------------------------------------------
 # Hulpfuncties
@@ -425,11 +425,9 @@ $optionalKeys = @(
   @{ Name = 'HF_TOKEN'; Title = 'Hugging Face (gratis, voor virtueel passen)'; Url = 'https://huggingface.co/settings/tokens/new?tokenType=read';
      Why = 'Aanrader: zonder deze sleutel is het gratis tegoed om kleding te passen na een of twee keer op. Kies het type Read, geef hem een naam en druk op Create token.' },
   @{ Name = 'GEMINI_API_KEY'; Title = 'Google Gemini (gratis)'; Url = 'https://aistudio.google.com/apikey';
-     Why = 'Stelt slimmere outfits samen en bedenkt betere winkelsuggesties. Kleding herkennen werkt ook zonder. Gratis met een dagquotum; Google kan gratis-tier-gegevens gebruiken om producten te verbeteren.' },
-  @{ Name = 'OPENROUTER_API_KEY'; Title = 'OpenRouter (gratis reserve)'; Url = 'https://openrouter.ai/settings/keys';
-     Why = 'Reserve als je Gemini-quotum op is: gratis modellen die outfits kunnen samenstellen.' },
+     Why = 'Bedenkt persoonlijkere tips voor wat er nog in je kast mist. Al het andere werkt ook zonder. Gratis met een dagquotum; Google kan gratis-tier-gegevens gebruiken om producten te verbeteren.' },
   @{ Name = 'SERPAPI_KEY'; Title = 'SerpApi Google Shopping (gratis, 250 zoekopdrachten/maand)'; Url = 'https://serpapi.com/manage-api-key';
-     Why = 'Vindt echte producten online (foto, prijs, winkel) die je kast aanvullen, zodat je ze ook virtueel kunt passen.' }
+     Why = 'Laat zoekresultaten van alle winkels in de app zelf zien. Zonder sleutel opent Zoeken gewoon Google Shopping in de app, en ook daar kun je kleding ophangen.' }
 )
 
 $newSkips = @($skipped)

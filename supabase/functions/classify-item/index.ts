@@ -7,11 +7,13 @@
 // zolang er foto's over zijn is het antwoord { ok, pending } en roept de app opnieuw aan.
 // Daarna tellen alle foto's samen mee en wordt de mooiste uitsnede de definitieve foto.
 // keep_fields: alleen foto's bijwerken, ingevulde kenmerken met rust laten.
+// Komt het stuk uit een winkel (shop_title), dan gaat de naam van de winkel voor op wat het netwerk denkt.
 import { interpret, look } from "../_shared/cnn/recognize.ts";
 import { merge, type Seen, toSeen } from "../_shared/cnn/merge.ts";
 import { cutPhoto, type Photo } from "../_shared/fit/vectors.ts";
 import { FIT_VERSION, fitVector } from "../_shared/fit/score.ts";
 import { HttpError, serve } from "../_shared/http.ts";
+import { readTitle, tidyTitle } from "../_shared/title.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 
 const DAILY_CLASSIFY_LIMIT = Number(Deno.env.get("DAILY_CLASSIFY_LIMIT") ?? "500");
@@ -29,13 +31,14 @@ serve(async (req) => {
 
   const { data: item, error } = await supabase
     .from("clothing_items")
-    .select("id, image_path, photos, ai_status")
+    .select("id, image_path, photos, ai_status, shop_title, brand")
     .eq("id", item_id)
     .single();
   if (error || !item) throw new HttpError(404, "Kledingstuk niet gevonden");
 
   const photos: (Photo & { seen?: Seen; failed?: boolean })[] =
     (item.photos?.length ? item.photos : [{ path: item.image_path }]).slice(0, MAX_PHOTOS);
+  const hint = item.shop_title ? readTitle(item.shop_title) : {};
   const save = (fields: Record<string, unknown>) => supabase.from("clothing_items").update(fields).eq("id", item_id);
 
   try {
@@ -47,7 +50,7 @@ serve(async (req) => {
       try {
         const seen = look(new Uint8Array(await file.arrayBuffer()));
         next.seen = toSeen(seen);
-        Object.assign(next, await cutPhoto(supabase, next.path, seen));
+        Object.assign(next, await cutPhoto(supabase, next.path, seen, interpret(seen, hint).category));
       } catch (err) {
         // Een kapotte foto mag de andere niet tegenhouden.
         if (photos.length === 1) throw err;
@@ -66,7 +69,9 @@ serve(async (req) => {
     const looked = photos.filter((p) => p.seen);
     if (looked.length === 0) throw new HttpError(422, "Geen van de foto's kon gelezen worden");
     const together = merge(looked.map((p) => p.seen!));
-    const { is_clothing, confidence, uncertain, ...fields } = interpret(together);
+    const { is_clothing, confidence, uncertain, ...fields } = interpret(together, hint);
+    if (item.shop_title) fields.name = tidyTitle(item.shop_title, item.brand);
+    fields.brand ??= item.brand;
 
     // De beste uitsnede wint; een foto waarop geen kleding te zien is, kan niet winnen.
     const none = (p: { seen?: Seen }) => (p.seen && interpret(merge([p.seen])).is_clothing ? 0 : 1);

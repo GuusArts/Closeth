@@ -1,15 +1,12 @@
-// Zoekt online naar kledingstukken die je kast goed aanvullen.
+// Bedenkt wat je kast het beste aanvult.
 // POST { occasion?: string, season?: string, count?: number }
+// Antwoord: { ideas: [{ name, category, query, reasoning }] }
 //
-// 1. Bepaalt welke stukken ontbreken of veel combinaties mogelijk maken:
-//    met AI (gratis Gemini/OpenRouter of Claude), anders met eenvoudige regels.
-// 2. Zoekt per idee een echt product (SerpApi Google Shopping, gratis plan).
-// 3. Slaat elk product op als kledingstuk met owned = false, inclusief foto,
-//    zodat je er outfits mee kunt maken en het virtueel kunt passen.
+// Met AI (gratis Gemini/OpenRouter of Claude), anders met eenvoudige regels. Hier wordt niets
+// gekocht, gezocht of bewaard: de app zoekt pas bij winkels (find-product) als je op een idee tikt.
 import { z } from "../_shared/deps.ts";
 import { aiConfigured, generateStructured } from "../_shared/ai.ts";
 import { HttpError, serve } from "../_shared/http.ts";
-import { searchProduct, shoppingConfigured, shoppingSearchUrl } from "../_shared/shopping.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 import { ClassificationSchema, normalizeClassification } from "../_shared/taxonomy.ts";
 
@@ -36,30 +33,61 @@ type Item = {
   formality: string | null; warmth: number | null; style_tags: string[];
 };
 
-// Zonder AI: kijk welke categorieën het minst vertegenwoordigd zijn.
-function ruleIdeas(wardrobe: Item[], count: number, season?: string): Idea[] {
-  const base: Record<string, Idea> = {
-    shoes: idea("Witte leren sneakers", "shoes", "sneakers", "wit", ["leer"], 2, "witte leren sneakers"),
-    outerwear: idea("Camel wollen jas", "outerwear", "jas", "camel", ["wol"], 4, "camel wollen jas"),
-    bottom: idea("Donkerblauwe rechte jeans", "bottom", "jeans", "donkerblauw", ["denim"], 3, "donkerblauwe straight jeans"),
-    top: idea("Wit katoenen overhemd", "top", "overhemd", "wit", ["katoen"], 2, "wit katoenen overhemd"),
-    accessory: idea("Zwarte leren riem", "accessory", "riem", "zwart", ["leer"], 3, "zwarte leren riem"),
-    dress: idea("Zwarte midi-jurk", "dress", "jurk", "zwart", ["viscose"], 2, "zwarte midi jurk"),
-  };
-  const counts = (cat: string) => wardrobe.filter((i) => i.category === cat).length;
-  return Object.keys(base)
-    .sort((a, b) => counts(a) - counts(b))
-    .slice(0, count)
-    .map((cat) => ({ ...base[cat], seasons: season ? [season as Idea["seasons"][number]] : base[cat].seasons }));
+type Basic = {
+  name: string; query: string; category: Idea["category"]; seasons: string[]; formality: string;
+  /** Hoe je het noemt als je het nog niet hebt. */
+  none: string;
+  /** Dan heb je het al. */
+  has: RegExp;
+};
+const ALL = ["spring", "summer", "autumn", "winter"], COLD = ["autumn", "winter"], MILD = ["spring", "autumn", "winter"];
+const b = (name: string, query: string, category: Idea["category"], formality: string, seasons: string[], none: string, has: RegExp): Basic => ({ name, query, category, formality, seasons, none, has });
+// Basisstukken die met bijna alles gaan. "has" kijkt naar soort, kleur en naam samen.
+const BASICS: Basic[] = [
+  b("Witte sneakers", "witte leren sneakers", "shoes", "casual", ALL, "witte sneakers", /(?=.*(sneaker|gymp|sportschoen))(?=.*(wit|cr[eè]me))/),
+  b("Zwarte enkellaarsjes", "zwarte leren enkellaarsjes", "shoes", "smart_casual", COLD, "laarzen", /laars|laarzen|boots/),
+  b("Bruine loafers", "bruine leren loafers", "shoes", "smart_casual", ["spring", "summer", "autumn"], "loafers of instappers", /loafer|instapper|mocassin|nette schoen/),
+  b("Camel wollen jas", "camel wollen jas", "outerwear", "smart_casual", COLD, "lichte winterjas", /(?=.*(jas|mantel|coat))(?=.*(camel|beige|zand|cr[eè]me|lichtbruin))/),
+  b("Donkerblauwe regenjas", "donkerblauwe regenjas", "outerwear", "casual", MILD, "regenjas", /regen|trench/),
+  b("Spijkerjasje", "spijkerjas blauw", "outerwear", "casual", ["spring", "summer", "autumn"], "spijkerjasje", /(?=.*(jas|jack|vest))(?=.*(denim|spijker|jeans))/),
+  b("Marineblauwe blazer", "marineblauwe blazer", "outerwear", "business", MILD, "blazer", /blazer|colbert/),
+  b("Donkerblauwe jeans", "donkerblauwe straight jeans", "bottom", "casual", MILD, "jeans", /jeans|spijkerbroek|denim/),
+  b("Zwarte pantalon", "zwarte pantalon", "bottom", "business", MILD, "nette zwarte broek", /(?=.*(pantalon|broek))(?=.*zwart)/),
+  b("Beige chino", "beige chino", "bottom", "smart_casual", ["spring", "summer", "autumn"], "lichte broek", /(?=.*(broek|chino|pantalon))(?=.*(beige|zand|cr[eè]me|camel|kaki|wit))/),
+  b("Wit overhemd", "wit katoenen overhemd", "top", "smart_casual", ALL, "wit overhemd", /(?=.*(overhemd|blouse|hemd))(?=.*wit)/),
+  b("Grijze fijngebreide trui", "grijze merino trui", "top", "smart_casual", COLD, "grijze trui", /(?=.*(trui|sweater|pullover))(?=.*grijs)/),
+  b("Wit T-shirt", "wit katoenen t-shirt", "top", "casual", ALL, "effen wit T-shirt", /(?=.*(t-shirt|shirt))(?=.*wit)/),
+  b("Leren riem", "zwarte leren riem", "accessory", "smart_casual", ALL, "riem", /riem/),
+  b("Wollen sjaal", "wollen sjaal", "accessory", "smart_casual", COLD, "sjaal", /sjaal/),
+];
+const LEVELS = ["sport", "casual", "smart_casual", "business", "formal"];
+/** Waar een stuk mee samengaat, en hoe we dat noemen. */
+const WITH: Record<string, [string[], string]> = {
+  top: [["bottom"], "broeken en rokken"], bottom: [["top"], "bovenstukken"], shoes: [["bottom", "dress"], "broeken, rokken en jurken"],
+  outerwear: [["top", "dress"], "bovenstukken en jurken"], accessory: [["top", "dress"], "bovenstukken en jurken"], dress: [["shoes"], "schoenen"],
+};
 
-  function idea(name: string, category: Idea["category"], subcategory: string, color: string,
-    materials: string[], warmth: number, q: string): Idea {
-    return {
-      name, category, subcategory, primary_color: color, colors: [color], pattern: "solid", materials,
-      seasons: ["spring", "autumn", "winter"], formality: "casual", warmth, style_tags: ["basis"],
-      search_query: q, reasoning: "Een veelzijdige basis die met veel stukken uit je kast te combineren is.",
-    };
-  }
+/** Zonder AI: welke basis heb je nog niet, en met hoeveel van je eigen stukken gaat die samen? */
+function ruleIdeas(wardrobe: Item[], count: number, season?: string): { name: string; category: string; search_query: string; reasoning: string }[] {
+  const told = wardrobe.map((i) => ({ i, text: [i.subcategory, i.primary_color, i.name, ...i.materials].filter(Boolean).join(" ").toLowerCase() }));
+  const ranked = BASICS
+    .filter((x) => (!season || x.seasons.includes(season)) && !told.some(({ i, text }) => i.category === x.category && x.has.test(text)))
+    .map((x) => {
+      const [cats, called] = WITH[x.category], mates = wardrobe.filter((i) => cats.includes(i.category ?? ""));
+      const goes = mates.filter((i) =>
+        Math.abs(LEVELS.indexOf(i.formality ?? "casual") - LEVELS.indexOf(x.formality)) <= 1 && (!i.seasons.length || i.seasons.some((s) => x.seasons.includes(s)))
+      ).length;
+      const mine = wardrobe.filter((i) => i.category === x.category).length;
+      const reasoning = `Je hebt nog geen ${x.none}.` + (goes >= 2 ? ` Gaat samen met ${goes === mates.length ? `al je ${goes}` : `${goes} van je ${mates.length}`} ${called}.` : "");
+      return { x, reasoning, worth: (mates.length ? goes / mates.length : 0) * 2 - Math.min(mine, 8) * 0.18 - (x.category === "accessory" ? 0.9 : 0) };
+    })
+    .sort((p, q) => q.worth - p.worth);
+  const per = new Map<string, number>();
+  return ranked.filter(({ x }) => {
+    const n = per.get(x.category) ?? 0;
+    per.set(x.category, n + 1);
+    return n < 2;
+  }).slice(0, count).map(({ x, reasoning }) => ({ name: x.name, category: x.category, search_query: x.query, reasoning }));
 }
 
 const SEASON_FROM_LABEL: Record<string, string> = { lente: "spring", zomer: "summer", herfst: "autumn", winter: "winter" };
@@ -86,8 +114,7 @@ serve(async (req) => {
   if (error) throw error;
   const wardrobe = (items ?? []) as Item[];
 
-  // 1. Ideeën bedenken
-  let ideas: Idea[] = [];
+  let ideas: { name: string; category: string; search_query: string; reasoning: string }[] = [];
   let ideaSource = "rules";
   if (aiConfigured() && wardrobe.length > 0) {
     const lines = wardrobe.map((i) =>
@@ -119,67 +146,5 @@ serve(async (req) => {
   if (ideas.length === 0) ideas = ruleIdeas(wardrobe, count, season);
   await logUsage(supabase, userId, "shop");
 
-  // Oude, ongebruikte suggesties opruimen (niet in een outfit), inclusief foto's.
-  const { data: old } = await supabase
-    .from("clothing_items")
-    .select("id, image_path, outfit_items ( outfit_id )")
-    .eq("owned", false);
-  const stale = (old ?? []).filter((o) => !(o.outfit_items as unknown[] | null)?.length);
-  if (stale.length) {
-    const paths = stale.map((s) => s.image_path).filter((p): p is string => Boolean(p));
-    if (paths.length) await supabase.storage.from("wardrobe").remove(paths);
-    await supabase.from("clothing_items").delete().in("id", stale.map((s) => s.id));
-  }
-
-  // 2 + 3. Producten zoeken en opslaan
-  const saved = [];
-  for (const idea of ideas) {
-    const product = await searchProduct(idea.search_query).catch(() => undefined);
-
-    let imagePath: string | null = null;
-    if (product?.imageUrl) {
-      try {
-        const img = await fetch(product.imageUrl);
-        const type = img.headers.get("content-type") ?? "";
-        if (img.ok && type.startsWith("image/")) {
-          const ext = type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg";
-          imagePath = `${userId}/shop/${crypto.randomUUID()}.${ext}`;
-          const { error: upErr } = await supabase.storage
-            .from("wardrobe")
-            .upload(imagePath, await img.arrayBuffer(), { contentType: type.split(";")[0] });
-          if (upErr) imagePath = null;
-        }
-      } catch {
-        imagePath = null;
-      }
-    }
-
-    const { search_query, reasoning, ...fields } = idea;
-    const { data: row, error: insErr } = await supabase
-      .from("clothing_items")
-      .insert({
-        user_id: userId,
-        ...fields,
-        warmth: Math.min(5, Math.max(1, Math.round(fields.warmth))),
-        owned: false,
-        image_path: imagePath,
-        shop_title: product?.title ?? null,
-        shop_url: product?.url ?? shoppingSearchUrl(search_query),
-        shop_source: product?.source ?? null,
-        price: product?.price ?? null,
-        currency: product?.currency ?? null,
-        reasoning,
-        ai_status: "done",
-      })
-      .select()
-      .single();
-    if (insErr) throw insErr;
-    saved.push(row);
-  }
-
-  return {
-    items: saved,
-    idea_source: ideaSource,
-    shopping: shoppingConfigured ? "serpapi" : "links",
-  };
+  return { ideas: ideas.map((i) => ({ name: i.name, category: i.category, query: i.search_query, reasoning: i.reasoning })), idea_source: ideaSource };
 });
