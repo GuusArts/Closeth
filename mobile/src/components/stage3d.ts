@@ -23,13 +23,20 @@ export interface Stage3DProps {
   open?: boolean;
   /** Staat het podium in een pagina die zelf schuift? Dan draait alleen een veeg opzij. */
   inline?: boolean;
+  /** Laat het gebreide maatje de kleren dragen. */
+  mate?: boolean;
+  /** Cijfer van het pasmodel (0-100) en of de outfit een favoriet is: daar reageert het maatje op. */
+  score?: number;
+  loved?: boolean;
   onMessage: (message: StageMessage) => void;
   style?: StyleProp<ViewStyle>;
 }
 
 /** Opdracht voor de pagina, als stukje JavaScript. */
-export const wearScript = ({ pieces, open, inline }: Pick<Stage3DProps, "pieces" | "open" | "inline">) =>
-  `window.closethWear&&window.closethWear(${JSON.stringify({ pieces, open: Boolean(open), inline: Boolean(inline) })});true;`;
+export const wearScript = ({ pieces, open, inline, mate }: Pick<Stage3DProps, "pieces" | "open" | "inline" | "mate">) =>
+  `window.closethWear&&window.closethWear(${JSON.stringify({ pieces, open: Boolean(open), inline: Boolean(inline), mate: Boolean(mate) })});true;`;
+
+export const moodScript = ({ score, loved }: Pick<Stage3DProps, "score" | "loved">) => `window.closethMood&&window.closethMood(${score ?? null},${Boolean(loved)});true;`;
 
 export function readMessage(data: unknown): StageMessage | null {
   if (typeof data !== "string" || !data.startsWith('{"closeth":true')) return null;

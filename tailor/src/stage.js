@@ -1,6 +1,7 @@
 // Het podium: trekt een of meer stukken aan het onzichtbare lichaam aan en laat je eromheen draaien.
 import * as THREE from "three";
 import { bodyFor, Field } from "./body.js";
+import { Mate } from "./mate.js";
 import { sew } from "./sim.js";
 import { normals, Viewer } from "./view.js";
 import { cloth, points, tailor } from "./tailor.js";
@@ -29,6 +30,8 @@ export const rank = (m) =>
                     : 2;
 /** Kan dit stuk los gedragen worden? */
 const opens = (m) => m.category === "outerwear" || /\bvest\b|cardigan|overhemd|blouse|blazer|colbert|jasje|bodywarmer|rits/.test(text(m));
+/** Waar het maatje naar kijkt als er iets verandert: opzij en omlaag. */
+const LOOK = { shoes: [0.12, 0.42], bottom: [0, 0.36], top: [0, 0.3], dress: [0, 0.34], outerwear: [0.55, 0.26], accessory: [0, -0.2] };
 const idle = () => new Promise((r) => setTimeout(r, 0)),
   ease = (t) => 1 - (1 - t) ** 3;
 
@@ -86,6 +89,7 @@ export class Stage {
       moved = 0;
       this.held = true;
       this.vy = 0;
+      this.rouse();
       E.style.cursor = "grabbing";
     });
     E.addEventListener("pointermove", (e) => {
@@ -137,14 +141,45 @@ export class Stage {
   }
   /** Welk stuk raak je aan? */
   tap(e) {
-    if (!this.o.onTap) return;
+    if (!this.o.onTap && !this.mate) return;
     const b = this.el.getBoundingClientRect(),
       r = new THREE.Raycaster();
     r.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), this.v.cam);
     const hit = r.intersectObjects(this.v.root.children, true)[0];
     let g = hit?.object;
     while (g && !g.userData.id) g = g.parent;
-    this.o.onTap(g?.userData.id ?? null);
+    if (g && g === this.mate?.root) {
+      this.mate.poke();
+      this.dirty = true;
+      return;
+    }
+    this.o.onTap?.(g?.userData.id ?? null);
+  }
+  /** Iemand is er weer: even schrikken, dan door met de oude stemming. */
+  rouse() {
+    const m = this.mate;
+    if (!m) return;
+    m.quiet = 0;
+    if (m.mood === "slaap") {
+      m.calm = this.before ?? "blij";
+      m.feel("verrast", 1.1);
+    }
+  }
+  /** Hoe goed past de outfit? 0 tot 100, van het pasmodel in de app. Dezelfde grenzen als de woorden erbij. */
+  judge(score = null) {
+    const m = this.mate;
+    this.score = score;
+    if (!m || this.busy) return;
+    this.rouse();
+    m.feel(this.bare ? "oeps" : score == null || score >= 60 ? "blij" : score >= 40 ? "nieuwsgierig" : score >= 20 ? "twijfel" : "oeps");
+    if (score >= 80 && !this.bare) this.cheer();
+    this.dirty = true;
+  }
+  /** Even glunderen, bijvoorbeeld omdat de outfit een favoriet werd. */
+  cheer() {
+    if (!this.mate) return;
+    this.mate.feel("trots", 2.8);
+    this.mate.nod = 1;
   }
   move(dt) {
     const v = this.v;
@@ -153,10 +188,29 @@ export class Stage {
         v.yaw += this.vy * dt;
         this.vy *= Math.exp(-dt * 3.2);
         this.dirty = true;
+      } else if (this.mate && this.auto && this.spin) {
+        // met een gezicht erbij draait het podium niet eindeloos rond, het wiegt en blijft je aankijken
+        if (this.mate.mood !== "slaap") {
+          this.sway = (this.sway ?? 0) + dt;
+          const to = Math.round(v.yaw / (2 * Math.PI)) * 2 * Math.PI + 0.5 * Math.sin(this.sway * 0.45);
+          v.yaw += (to - v.yaw) * (1 - Math.exp(-dt * 1.6));
+          v.pitch += (0.04 - v.pitch) * (1 - Math.exp(-dt * 1.2));
+          this.dirty = true;
+        }
       } else if (this.auto && this.spin && this.parts.size) {
         v.yaw += this.spin * dt;
         this.dirty = true;
       }
+    }
+    if (this.mate) {
+      const m = this.mate;
+      if (Math.abs(this.vy) > 9 && m.mood !== "oeps") m.feel("oeps", 1.6);
+      if (this.held || this.busy) m.quiet = 0;
+      if (m.quiet > 40 && m.mood !== "slaap") {
+        this.before = m.calm;
+        m.feel("slaap");
+      }
+      if (m.step(dt, v.yaw)) this.dirty = true;
     }
     if (this.held) this.goalYaw = null;
     if (this.goalYaw != null) {
@@ -208,7 +262,7 @@ export class Stage {
     this.dirty = true;
   }
   drop(g) {
-    this.v.root.remove(g);
+    g.removeFromParent();
     g.traverse((o) => {
       o.geometry?.dispose();
       for (const m of [].concat(o.material || [])) {
@@ -219,10 +273,33 @@ export class Stage {
   }
   /** pieces: [{ id, im: ImageData, meta }]. Geeft per stuk terug hoe het gemaakt is. */
   async wear(pieces, tell = () => {}) {
+    if (this.o.mate && !this.mate) {
+      this.mate = new Mate();
+      this.v.root.add(this.mate.root);
+    }
+    const m = this.mate,
+      has = (c) => pieces.some((p) => p.meta.category === c);
+    if (m) {
+      this.busy = true;
+      this.bare = !has("bottom") && !has("dress");
+      const fresh = pieces.find((p) => !this.parts.has(p.id));
+      this.rouse();
+      if (this.shown) {
+        m.feel("nieuwsgierig");
+        const to = LOOK[fresh?.meta.category];
+        if (to) m.glance(...to, 2.2);
+      }
+    }
     for (;;) {
       this.at = null;
       try {
-        return await this.dress(pieces, tell);
+        const r = await this.dress(pieces, tell);
+        if (r && m) {
+          this.busy = false;
+          m.nod = 1;
+          this.judge(this.score);
+        }
+        return r;
       } catch (e) {
         // één lastig stuk mag nooit de hele outfit kosten: dat stuk komt er dan zonder naaien bij
         const id = this.at;
@@ -236,7 +313,7 @@ export class Stage {
     const job = ++this.job,
       on = () => job === this.job,
       list = pieces.map((p) => ({ ...p, rank: rank(p.meta) })).sort((a, b) => a.rank - b.rank),
-      whole = (this.whole = list.length > 1);
+      whole = (this.whole = list.length > 1 || !!this.mate);
     for (const p of list)
       if (!this.cache.has(p.id)) {
         tell("cut", p.id);
@@ -305,9 +382,11 @@ export class Stage {
       for (const [id, g] of this.parts) if (next.get(id) !== g) this.drop(g);
       this.parts = next;
     };
-    if (cloths.length) {
+    let naked = null;
+    if (cloths.length || this.mate) {
       let core = new Field(body, true),
         all = new Field(body);
+      naked = all;
       const bodyLegs = legs
         ? bodyFor(
             cloths.map((m) => m.t.cloth),
@@ -326,7 +405,7 @@ export class Stage {
         const c = m.t.cloth;
         let F = [core, all];
         if (m.t.f === "b") {
-          const L = new Field(bodyLegs);
+          const L = (naked = new Field(bodyLegs));
           F = [L, L];
         }
         const s = sew(c, F, { frames: 110, floor: whole ? 2.5 : -1e9 });
@@ -353,8 +432,12 @@ export class Stage {
       this.at = m.p.id;
       if (t.cloth) {
         const k = tops.indexOf(m);
-        const g = this.v.add(t.cloth, t.maps, { ...t.look, lift: Math.max(0, k) * 1.6, under: k >= 0 && k < tops.length - 1 });
-        if (t.hood && !hat) this.hood(g, t);
+        const g = this.v.add(t.cloth, t.maps, {
+          ...t.look,
+          lift: Math.max(0, k) * 1.6 + (this.mate ? 1.2 : 0),
+          under: k >= 0 && k < tops.length - 1,
+        });
+        if (t.hood && (!hat || this.mate)) this.hood(g, t);
         fresh.push([m, g]);
       } else {
         const g = this.v.addPuff(t.puff, t.maps, t.look);
@@ -363,6 +446,11 @@ export class Stage {
       }
     }
     this.at = null;
+    if (this.mate) {
+      this.mate.fit(naked, body, { cuffs: this.cuffs(cloths), shoes: list.some((p) => p.meta.category === "shoes") });
+      const cap = fresh.find(([m]) => m.t.puff && /muts|pet|hoed|cap\b/.test(text(m.p.meta)));
+      this.mate.hat(cap?.[1], cap?.[0].t.puff);
+    }
     for (const [m, g] of fresh) add(m, g);
     swap();
     this.v.root.visible = true;
@@ -392,8 +480,56 @@ export class Stage {
       a = find(t.points.L.nL),
       b = find(t.points.L.nR),
       h = this.v.addPuff(t.hood.puff, t.hood.maps, t.look);
+    if (this.mate) {
+      // iemand die je aankijkt draagt zijn capuchon af: hij ligt open op de rug
+      const q = new THREE.Group();
+      h.position.set(-t.hood.foot[0], -t.hood.foot[1], 0);
+      q.add(h);
+      q.scale.set(1, 0.72, 0.55);
+      q.rotation.x = -2.05;
+      q.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 1.5, (a[2] + b[2]) / 2 - 6.5);
+      return g.add(q);
+    }
     h.position.set((a[0] + b[0]) / 2 - t.hood.foot[0], (a[1] + b[1]) / 2 - t.hood.foot[1], (a[2] + b[2]) / 2);
     g.add(h);
+  }
+  /** Lange mouwen: midden en richting van de boord, rechts en links, gespiegeld naar rechts. Daar komt de hand uit. */
+  cuffs(cloths) {
+    const best = [null, null];
+    for (const { t } of cloths)
+      if (t.f === "t")
+        for (const s of [0, 1]) {
+          const sum = [0, 0, 0, 0],
+            up = [0, 0, 0, 0],
+            p = t.cloth.pos;
+          for (const P of t.cloth.panels) {
+            if (!P.name.startsWith("mouw")) continue;
+            for (const [ax, at] of P.open || []) {
+              const I = P.ids,
+                step = at === 0 ? 1 : -1,
+                row = (k) => (ax === "j" ? I.map((c) => c[at + step * k]) : I[at + step * k]);
+              for (const [R, o] of [
+                [row(0), sum],
+                [row(5), up],
+              ])
+                for (const v of R || [])
+                  if (v !== undefined && p[v * 3] < 0 === !!s) {
+                    o[0] += Math.abs(p[v * 3]);
+                    o[1] += p[v * 3 + 1];
+                    o[2] += p[v * 3 + 2];
+                    o[3]++;
+                  }
+            }
+          }
+          if (!sum[3] || !up[3]) continue;
+          const a = [0, 1, 2].map((k) => sum[k] / sum[3]),
+            b = [0, 1, 2].map((k) => up[k] / up[3]),
+            d = a.map((v, k) => v - b[k]),
+            l = Math.hypot(...d) || 1;
+          if (a[1] < 104 && (!best[s] || a[1] < best[s].at[1]))
+            best[s] = { at: a.map((v, k) => v - (d[k] / l) * 0.6), to: d.map((v) => v / l) };
+        }
+    return best;
   }
   /** Schoenen op de vloer, muts op het hoofd, tas naast de hand. */
   put(m, g, t, body) {
@@ -410,7 +546,11 @@ export class Stage {
       if (q.pair) for (let i = 0; i < k.length; i += 3) k[i] += Math.sign(k[i]) * (q.stand ? 2.6 : 4);
       g.position.set(0, -lo, q.stand ? 5 : -z0 - 9);
     } else if (/muts|pet|hoed|cap/.test(s)) g.position.set(0, 172, 1);
-    else if (/bril/.test(s)) g.position.set(0, 163, 9);
+    else if (/bril/.test(s) && this.mate) {
+      g.scale.setScalar(15.4 / q.size[0]);
+      g.position.set(0, 165.9, 10.2);
+      this.mate.inner.add(g);
+    } else if (/bril/.test(s)) g.position.set(0, 163, 9);
     else if (/tas|rugzak/.test(s)) {
       const h = body.point(1, 56);
       g.position.set(h[0] + 6, h[1] - q.size[1] / 2, h[2] + 4);
@@ -423,6 +563,7 @@ export class Stage {
       this.v.mid.copy(this.goal.mid);
       this.v.dist = this.goal.dist;
     }
+    this.mate?.settle(yaw);
     this.v.draw();
   }
   turnTo(y) {

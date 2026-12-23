@@ -114,7 +114,7 @@ export default function Around() {
         </View>
       )}
       {outfit.length > 0 && (
-        <Stage3D pieces={pieces} open onMessage={onMessage} style={[styles.stage, { top: insets.top + 52, bottom: STRIP + insets.bottom, width: width - 34 }]} />
+        <Stage3D pieces={pieces} open mate score={feedback?.score} onMessage={onMessage} style={[styles.stage, { top: insets.top + 52, bottom: STRIP + insets.bottom, width: width - 34 }]} />
       )}
 
       <View style={[styles.bar, { top: insets.top + space.sm }]}>

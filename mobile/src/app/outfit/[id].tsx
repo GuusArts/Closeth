@@ -65,7 +65,13 @@ export default function OutfitDetail() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
       <View style={styles.hero}>
-        <OutfitStage items={items} top={insets.top} onChange={() => router.push({ pathname: "/rondom", params: { ids: items.map((i) => i.id).join(",") } })} />
+        <OutfitStage
+          items={items}
+          top={insets.top}
+          score={outfit.score ?? undefined}
+          loved={outfit.is_favorite}
+          onChange={() => router.push({ pathname: "/rondom", params: { ids: items.map((i) => i.id).join(",") } })}
+        />
         <View style={[styles.heroBar, { top: insets.top + space.sm }]}>
           <IconButton variant="glass" icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
           <IconButton

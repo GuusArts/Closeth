@@ -528,7 +528,14 @@ export function trousers(L, inside, o = {}) {
     N = 2 * n; // kolommen per helft
   const hi = (s) => L["hip" + s],
     rise = Math.max(7, Math.round(((len([L.wL, hi("L")]) + len([L.wR, hi("R")])) / 2 / cell) * 1.0)),
-    leg = Math.round((len([L.cr, L.kiL, L.hiL]) + len([L.cr, L.kiR, L.hiR])) / 2 / cell);
+    // op de foto te kort voor een lange broek (grote maat, schuin van boven gefotografeerd)? Dan uitleggen tot de enkel
+    inseam = (len([L.cr, L.kiL, L.hiL]) + len([L.cr, L.kiR, L.hiR])) / 2,
+    riseLen = (len([L.wL, L.hipL]) + len([L.wR, L.hipR])) / 2,
+    wy = o.waistY ?? Math.max(92, Math.min(109, 75.5 + riseLen)),
+    crY = wy - riseLen * 0.98,
+    want = o.inseam && Math.min(o.inseam, crY - 3.5), // hangt het kruis laag, dan is er minder pijp nodig
+    cut = !want ? 1 : o.long && inseam > 32 && inseam < want ? Math.max(1, Math.min(1.9, (want - 6) / inseam)) : Math.min(1, want / inseam),
+    leg = Math.round((inseam * Math.max(1, cut)) / cell);
   // elke helft: heupdeel (taille→kruis) en pijp (kruis→zoom)
   const crot = L.cr,
     wF = L.wF,
@@ -555,18 +562,14 @@ export function trousers(L, inside, o = {}) {
   };
   const ax = (L.wL[0] + L.wR[0]) / 2,
     B = new Builder(),
-    riseLen = (len([L.wL, L.hipL]) + len([L.wR, L.hipR])) / 2,
-    wy = o.waistY ?? Math.max(92, Math.min(109, 75.5 + riseLen)),
     y0 = (L.wL[1] + L.wR[1]) / 2,
     hold = [],
     F = {},
     up = {},
     dn = {};
-  const inseam = (len([L.cr, L.kiL, L.hiL]) + len([L.cr, L.kiR, L.hiR])) / 2,
-    cut = o.inseam ? Math.min(1, o.inseam / inseam) : 1; // te lang: omzomen
   // gedragen moet de zoom recht hangen: onder het kruis zijn buitennaad en binnennaad dan even lang
   const rand = (len([L.hipL, L.koL, L.hoL]) + len([L.hipR, L.koR, L.hoR])) / 2,
-    uit = o.inseam ? Math.min(1, (inseam * cut) / rand) : 1,
+    uit = o.inseam ? Math.min(Math.max(1, cut), (inseam * cut) / rand) : 1,
     kort = o.inseam ? (i) => uit + (cut - uit) * (i / n) : () => 1;
   const D = (A, C, q = () => 1) => {
     const one = (G, i1, j1, i2, j2) => {
@@ -602,8 +605,7 @@ export function trousers(L, inside, o = {}) {
         Z(i, j, i, j + 2, m.bend);
       }
   };
-  const legLen = ((len([L.hipL, L.koL, L.hoL]) + len([L.hipR, L.koR, L.hoR])) / 2) * cut,
-    crY = wy - riseLen * 0.98;
+  const legLen = ((len([L.hipL, L.koL, L.hoL]) + len([L.hipR, L.koR, L.hoR])) / 2) * cut;
   for (const f of [1, -1])
     for (const s of [-1, 1]) {
       const G = F[f][s < 0 ? "l" : "r"],

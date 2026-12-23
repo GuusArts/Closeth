@@ -40,7 +40,7 @@ function recipe(m, f) {
     else if (has(m, /\btop\b/)) Object.assign(o, { chest: 45, stof: STOF.dun });
     else o.chest = 51;
   } else if (f === "b") {
-    if (has(m, /korte|short/)) o.waist = 41;
+    o.long = !has(m, /kort|short|bermuda|capri|driekwart|7\/8|cropped/);
     if (has(m, /legging|sport/)) Object.assign(o, { stof: STOF.tricot, waist: 38 });
     else o.stof = denim ? STOF.denim : STOF.stevig;
     if (denim) o.look.weave = "keper";

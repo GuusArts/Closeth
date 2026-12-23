@@ -12,7 +12,7 @@ const BAR = 78;
 const OVER = /vest|trui|hoodie|sweater/i;
 
 /** De hele outfit in 3D bovenaan de pagina. Plat zolang er genaaid wordt, en plat blijft het als 3D niet lukt. */
-export function OutfitStage({ items, top, onChange }: { items: ClothingItem[]; top: number; onChange: () => void }) {
+export function OutfitStage({ items, top, score, loved, onChange }: { items: ClothingItem[]; top: number; score?: number; loved?: boolean; onChange: () => void }) {
   const { width, height: screen } = useWindowDimensions();
   const height = Math.min(640, screen * 0.68);
   const [state, setState] = useState<"sewing" | "ready" | "failed">("sewing");
@@ -34,6 +34,9 @@ export function OutfitStage({ items, top, onChange }: { items: ClothingItem[]; t
             pieces={pieces}
             open
             inline
+            mate
+            score={score}
+            loved={loved}
             style={StyleSheet.absoluteFill}
             onMessage={(m) => {
               if (m.type === "fail") setState("failed");

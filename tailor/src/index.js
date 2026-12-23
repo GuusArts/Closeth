@@ -2,6 +2,7 @@
 export { Field, bodyFor, pose } from "./body.js";
 export { backside, bleed, inside } from "./fabric.js";
 export { STOF, skirt, top, trousers } from "./pattern.js";
+export { Mate, moods } from "./mate.js";
 export { puff } from "./puff.js";
 export { sew, simulate } from "./sim.js";
 export { Stage, picture, rank } from "./stage.js";

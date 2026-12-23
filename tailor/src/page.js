@@ -25,7 +25,7 @@ const image = (p) => {
   return seen.get(p.key);
 };
 
-/** o: { pieces: [{ id, key, url, meta }], open } */
+/** o: { pieces: [{ id, key, url, meta }], open, inline, mate } */
 window.closethWear = async (o) => {
   const mine = ++turn;
   try {
@@ -47,6 +47,7 @@ window.closethWear = async (o) => {
     if (!list.length) throw new Error("geen beeld");
     stage.o.open = !!o.open;
     stage.o.flat = !!o.inline;
+    stage.o.mate = !!o.mate;
     document.getElementById("stage").style.touchAction = o.inline ? "pan-y" : "none";
     const r = await stage.wear(list, (step, key) => say({ type: "busy", step, id: list.find((p) => p.id === key)?.item }));
     if (r && mine === turn) say({ type: "done", pieces: r.map((x) => ({ id: list.find((p) => p.id === x.id)?.item, sewn: x.sewn })) });
@@ -56,6 +57,13 @@ window.closethWear = async (o) => {
 };
 window.closethTurn = (yaw) => {
   stage.turnTo(yaw);
+};
+/** Wat het maatje ervan vindt: het cijfer van het pasmodel (of null), en of de outfit een favoriet is. */
+let loved = false;
+window.closethMood = (score, love) => {
+  stage.judge(score);
+  if (love && !loved) stage.cheer();
+  loved = !!love;
 };
 
 try {
