@@ -444,7 +444,8 @@ export class Mate {
           `#include <common>
 uniform float blush; uniform sampler2D ribC, ribN; varying float vPart; varying vec3 vP;
 float ruis(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float boord() { return (vPart < .5 && vP.y > 146.) || (vPart > 1.5 && vPart < 2.5 && vP.y > 10. && vP.y < 17.4) ? 1. : 0.; }`,
+float broekje() { return vPart < 2.5 && abs(vP.x) < 21.5 && vP.y > 72. && vP.y < 99. ? 1. : 0.; }
+float boord() { return (vPart < .5 && vP.y > 146.) || (broekje() > .5 && vP.y > 95.) || (vPart > 1.5 && vPart < 2.5 && vP.y > 10. && vP.y < 17.4) ? 1. : 0.; }`,
         )
         .replace(
           "#include <map_fragment>",
@@ -457,6 +458,7 @@ if (vPart < .5) { vec2 q = vec2(steek.x + 2., floor(vMapUv.y - ${(131 / (1.5 * 0
   wol = mix(wol, wol * vec3(.72, .2, .1), hart); }
 if (vPart > 1.5 && vPart < 2.5 && vP.y < 17.6) { bool streep = (vP.y > 12.2 && vP.y < 13.9) || (vP.y > 14.9 && vP.y < 16.4);
   wol *= streep ? vec3(.72, .2, .1) : vec3(.27, .1, .24); }
+if (broekje() > .5) wol *= vP.y < 74.2 || (vP.y > 95. && vP.y < 96.8) ? vec3(.72, .2, .1) : vec3(.27, .1, .24);
 if (vPart > 2.5) wol = mix(wol, wol * vec3(.5, .15, .07), smoothstep(3.2, 3.8, vPart));
 if (vPart > 2.5 && vP.z > 0.) { vec2 k = vec2((abs(vP.x) - 4.9) / 1.75, (vP.y - 162.2) / 1.45); wol = mix(wol, wol * vec3(1.05, .5, .42), clamp(exp(-dot(k, k)) * blush, 0., 1.)); }
 diffuseColor.rgb = wol * (.94 + .12 * ruis(steek));`,

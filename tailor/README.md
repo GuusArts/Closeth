@@ -14,6 +14,8 @@ geen server, geen sleutel, geen kosten, en je foto gaat nergens heen.
    dan de jas eroverheen.
 4. **Laten zien** (`view.js`, `stage.js`). Licht, weefsel, naden, omgeslagen randen en een zachte schaduw, met three.js.
 
+Bij een hele outfit draagt het maatje (`mate.js`) de kleren: een gebreid figuur waarvan hoofd, handen en voeten op het toestel worden opgebouwd en waarvan de steken uit `knit.js` komen. Het gezicht bestaat uit draden en kralen; een stemming is een rijtje getallen en de ene vloeit over in de andere. `stage.judge(cijfer)` kiest de stemming bij het cijfer van het pasmodel.
+
 Een capuchon (`hood.js`) wordt een eigen ronde vorm die op de hals komt te staan. Schoenen (`shoe.js`) en mutsen of tassen (`puff.js`) hebben geen naaipatroon; die krijgen een eigen vorm uit hun omtrek.
 
 De achterkant is een gok. De foto laat die niet zien, dus de kleermaker maakt er doorlopende stof van zonder kraag of opdruk.

@@ -258,8 +258,17 @@ export class Stage {
     for (const g of this.parts.values()) this.drop(g);
     this.parts.clear();
     this.shown = false;
-    this.floor.visible = false;
+    this.busy = false;
+    this.floor.visible = !!this.last;
     this.dirty = true;
+    if (this.mate && this.last) {
+      // alles uit: het maatje staat er wat verlegen bij
+      this.mate.hat();
+      this.mate.fit(...this.last);
+      this.bare = true;
+      this.judge();
+      this.aim(true);
+    }
   }
   drop(g) {
     g.removeFromParent();
@@ -447,6 +456,7 @@ export class Stage {
     }
     this.at = null;
     if (this.mate) {
+      this.last = [naked, body];
       this.mate.fit(naked, body, { cuffs: this.cuffs(cloths), shoes: list.some((p) => p.meta.category === "shoes") });
       const cap = fresh.find(([m]) => m.t.puff && /muts|pet|hoed|cap\b/.test(text(m.p.meta)));
       this.mate.hat(cap?.[1], cap?.[0].t.puff);
