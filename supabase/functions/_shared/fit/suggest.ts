@@ -111,6 +111,7 @@ export function suggest(wardrobe: Piece[], wish: Wish, liking: Liking = () => 0)
   const accs = best(6, "accessory").filter((i) => own.get(i.id)! > -3);
   const seen = new Set(wish.seen), used = new Map<string, number>(), out: { items: Piece[]; score: number | null }[] = [];
   const left = dressed.slice(0, 260), count = wish.count ?? 6;
+  const before = (wish.seen ?? []).some((key) => pins.every((p) => key.split(",").includes(p.id)));
   while (out.length < count && left.length) {
     // Steeds de beste, maar liever met stukken die in deze reeks nog niet langskwamen.
     const worth = (c: (typeof left)[number]) => c.value - c.items.reduce((n, i) => n + (pins.includes(i) ? 0 : (used.get(i.id) ?? 0) * (["top", "bottom", "dress"].includes(i.category!) ? 2.2 : 0.8)), 0);
@@ -130,8 +131,9 @@ export function suggest(wardrobe: Piece[], wish: Wish, liking: Liking = () => 0)
     }
     const key = signature(pick.items.map((i) => i.id));
     if (pick.value === -Infinity || seen.has(key)) continue;
-    // Liever ophouden dan met iets komen dat echt niet past; de allereerste mag altijd.
-    if ((out.length || wish.seen?.length) && (pick.score ?? 50) < 50) continue;
+    // Liever ophouden dan met iets komen dat echt niet past. Bij een vastgespeld stuk ligt de lat
+    // lager, want dat heb je zelf gekozen, en het allereerste voorstel ermee mag altijd.
+    if ((out.length || before) && (pick.score ?? 50) < (pins.length ? 25 : 50)) continue;
     seen.add(key);
     pick.items.forEach((i) => used.set(i.id, (used.get(i.id) ?? 0) + 1));
     out.push({ items: pick.items, score: pick.score });

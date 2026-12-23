@@ -107,6 +107,25 @@ Overlap met de omlijning van het grote model, op 50 telefoonfoto's van mensen di
 Geoefend op ruim 600 omlijnde foto's. Lastig blijft: kleding in bijna dezelfde kleur als de ondergrond, en
 een drukke stof tussen de broekspijpen.
 
+## Kleding die iemand aanheeft
+
+Webwinkels tonen kleding vaak gedragen. Het netwerk kende alleen losse stukken en knipte het model dus mee uit.
+Daarom leert het ook van `worn_masks.py`: daarin wijst SegFormer B2 (MIT-licentie) op webwinkelfoto's aan wat stof is en
+wat huid, haar of een ander kledingstuk. `distill.py` mengt beide stapels half om half en toetst ze apart:
+
+| Overlap op foto's die niet in de training zitten | Voor | Na |
+| --- | --- | --- |
+| Losse stukken op telefoonfoto's (50) | 95,3% | 95,2% |
+| Gedragen door een model (102) | 63,6% | 96,1% |
+
+De oefenfoto's van modellen (449) komen uit dezelfde set productfoto's als bij Herkennen; daarvan is geen licentie
+bekend, dus voor een commerciële app moet je dit deel overdoen met eigen foto's. Wat blijft: bedekt een arm of haar de
+stof, dan mist dat stukje ook in de uitsnede.
+
+```bash
+venv/bin/python worn_masks.py data/fpi2 gedragen && venv/bin/python distill.py maskers,gedragen data run2 28 3 verder
+```
+
 Daarna, in de app:
 
 - **Nawerken** (`refine.ts`): de rand volgt de kleuren van de foto zelf, op dubbele scherpte.
