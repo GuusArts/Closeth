@@ -72,6 +72,12 @@ export default function Profile() {
         ))}
       </View>
 
+      <SectionHeader title="Proefkamer" />
+      <View style={styles.card}>
+        <Text style={type.body}>Je kleren in 3D op een gebreid maatje. Nog in ontwikkeling, dus het staat hier apart.</Text>
+        <Button label="Probeer 3D" variant="secondary" onPress={() => router.push("/rondom")} />
+      </View>
+
       <Button label="Uitloggen" icon="signOut" variant="danger" onPress={() => supabase.auth.signOut()} style={{ marginTop: space.xxl }} />
     </Screen>
   );

@@ -3,37 +3,39 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AddSheet } from "@/components/AddSheet";
 import { Button } from "@/components/Button";
+import { ButtonRow } from "@/components/ButtonRow";
 import { Icon } from "@/components/Icon";
+import { RackThread } from "@/components/RackThread";
 import { Rail } from "@/components/Rail";
 import { fitWord, ScoreTag } from "@/components/ScoreTag";
-import { Thread, type Point } from "@/components/Thread";
 import { errorMessage, prepareItems } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { useItems } from "@/lib/data";
 import { useTabBarSpace } from "@/lib/layout";
 import { saveOutfit } from "@/lib/outfits";
+import { BUTTON_ROW, goesWith, MAX_PIECES, rackFrames, SPOTS, type Spot } from "@/lib/rack";
 import { colors, PAGE, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
 
-type Slot = "coat" | "layer" | "top" | "bottom" | "shoes" | "acc1" | "acc2" | "acc3";
-type Extra = Exclude<Slot, "top" | "bottom" | "shoes">;
-/** Van buiten naar binnen en van boven naar beneden; zo hangen de rails ook. */
-const ORDER: Slot[] = ["coat", "layer", "top", "bottom", "shoes", "acc1", "acc2", "acc3"];
-const EXTRA_LABEL: Record<Extra, string> = { coat: "jas", layer: "tweede laag", acc1: "accessoire", acc2: "accessoire", acc3: "accessoire" };
-const HEADER = 108;
-const ACTIONS = 122;
+const HEADER = 84;
+const ACTIONS = 74;
+/** Deze twee mogen ook wegblijven: hun rek begint met een lege hanger. */
+const OPTIONAL: Partial<Record<Spot, string>> = { coat: "geen jas", acc: "zonder" };
+const KIND = { coat: "shoulders", top: "shoulders", acc: "hook", bottom: "clips", shoes: "shelf" } as const;
+const EMPTY: Record<Spot, string> = { coat: "nog geen jassen", top: "nog geen bovenstukken", acc: "nog geen accessoires", bottom: "nog geen broeken of rokken", shoes: "nog geen schoenen" };
 
-/** De rail: je kast en je outfit in een. Elke rail schuift los van de andere. */
+/** Het rek: je kast en je outfit in een. Vijf stukken hangen er altijd, elk schuift los van de andere. De rest naai je als knoop aan de draad. */
 export default function RailScreen() {
   const userId = useUserId();
   const { data: items, loading, reload } = useItems();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
-  const [at, setAt] = useState<Partial<Record<Slot, number>>>({});
-  const [extras, setExtras] = useState<Extra[]>([]);
+  const [at, setAt] = useState<Partial<Record<Spot, number>>>({});
+  const [extraIds, setExtraIds] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [cutting, setCutting] = useState(0);
@@ -62,67 +64,56 @@ export default function RailScreen() {
 
   const rails = useMemo(() => {
     const of = (...cats: string[]) => items.filter((i) => i.category && cats.includes(i.category));
-    const acc = of("accessory");
-    return { coat: of("outerwear"), layer: of("top"), top: of("top", "dress"), bottom: of("bottom"), shoes: of("shoes"), acc1: acc, acc2: acc, acc3: acc };
+    const withNone = (list: ClothingItem[]) => (list.length ? [null, ...list] : []);
+    return { coat: withNone(of("outerwear")), top: of("top", "dress"), acc: withNone(of("accessory")), bottom: of("bottom"), shoes: of("shoes") } as Record<Spot, (ClothingItem | null)[]>;
   }, [items]);
-  const indexOf = (slot: Slot) => {
-    // Een tweede laag of accessoire begint bij een ander stuk dan het eerste.
-    const start = slot === "layer" || slot === "acc2" ? 1 : slot === "acc3" ? 2 : 0;
-    return Math.max(0, Math.min(at[slot] ?? start, rails[slot].length - 1));
-  };
-  const pick = (slot: Slot) => rails[slot][indexOf(slot)] as ClothingItem | undefined;
+  const indexOf = (spot: Spot) => Math.max(0, Math.min(at[spot] ?? (OPTIONAL[spot] ? 1 : 0), rails[spot].length - 1));
+  const pick = (spot: Spot) => rails[spot][indexOf(spot)] ?? undefined;
 
   const dress = pick("top")?.category === "dress";
-  const shown = ORDER.filter((slot) => ["top", "bottom", "shoes"].includes(slot) || extras.includes(slot as Extra));
-  const picked = shown.flatMap((slot) => {
-    const item = slot === "bottom" && dress ? undefined : pick(slot);
-    return item ? [{ slot, item }] : [];
+  const picked = SPOTS.flatMap((spot) => {
+    const item = spot === "bottom" && dress ? undefined : pick(spot);
+    return item ? [{ spot, item }] : [];
   });
-  // Hetzelfde stuk op twee rails telt een keer.
-  const chosen = picked.map((p) => p.item).filter((item, i, all) => all.findIndex((x) => x.id === item.id) === i);
+  const hung = picked.map((p) => p.item);
+  // Wat al aan het rek hangt, zit niet ook nog als knoop aan de draad.
+  const extras = extraIds.flatMap((id) => items.find((i) => i.id === id && !hung.includes(i)) ?? []);
+  const chosen = [...hung, ...extras];
+  const spare = items.filter((i) => ["accessory", "top", "outerwear"].includes(i.category ?? "") && !hung.includes(i));
   const complete = Boolean(pick("top") && (dress || pick("bottom")));
-  const { feedback, loading: rating } = useFit(chosen.map((i) => i.id));
+  const { feedback, previous, loading: rating } = useFit(chosen.map((i) => i.id));
+  const fit = feedback ?? previous;
 
-  // Drie rails vullen precies het scherm; extra rails komen erbij en dan schuift het scherm.
-  const room = Math.max(400, height - insets.top - HEADER - ACTIONS - tabSpace);
-  const size = (slot: Slot) => room * (slot === "shoes" ? 0.18 : slot === "bottom" ? 0.42 : slot.startsWith("acc") ? 0.24 : 0.4);
-  const y: Partial<Record<Slot, number>> = {};
-  let total = 0;
-  for (const slot of shown) {
-    y[slot] = total;
-    total += size(slot);
-  }
-  const points: Point[] = picked.map(({ slot }, i) => ({
-    x: width / 2 + 22 + (i % 2) * 8,
-    y: y[slot]! + size(slot) * (slot === "shoes" || slot.startsWith("acc") ? 0.62 : 0.52),
-  }));
+  // Het rek en de knopenrij vullen samen precies het scherm.
+  const rack = Math.max(384, height - insets.top - HEADER - ACTIONS - BUTTON_ROW - tabSpace);
+  const frames = useMemo(() => rackFrames(width, rack), [width, rack]);
+  // De titel past altijd op twee regels naast de knoppen.
+  const titleSize = Math.min(34, Math.floor((width - PAGE * 2 - 120) / 7.15));
+  const full = chosen.length >= MAX_PIECES;
 
-  // Elk stuk draad is zo strak als die twee stukken bij elkaar passen.
-  const tension = picked.slice(1).map(({ item }, i) => {
-    const before = picked[i].item.id;
-    return feedback?.pairs.find((p) => (p.a_id === before && p.b_id === item.id) || (p.b_id === before && p.a_id === item.id))?.score ?? 50;
-  });
+  // De beste aanvulling, zolang die de outfit echt vooruit helpt.
+  const best = full ? undefined : fit?.adds?.find((a) => spare.some((i) => i.id === a.id && goesWith(i, chosen)));
+  const tipItem = best && fit && best.score > fit.score ? spare.find((i) => i.id === best.id) : undefined;
 
   // Vaste functies per rail, zodat een rail niet opnieuw opgebouwd wordt als een andere schuift.
   const moves = useMemo(
-    () => Object.fromEntries(ORDER.map((slot) => [slot, (index: number) => setAt((v) => ({ ...v, [slot]: index }))])) as Record<Slot, (i: number) => void>,
+    () => Object.fromEntries(SPOTS.map((spot) => [spot, (index: number) => setAt((v) => ({ ...v, [spot]: index }))])) as Record<Spot, (i: number) => void>,
     [],
   );
   const open = (item: ClothingItem) => router.push({ pathname: "/item/[id]", params: { id: item.id } });
 
-  // Wat er nog bij kan: alleen als er ook echt zoiets in de kast hangt.
-  const accessories = extras.filter((e) => e.startsWith("acc")).length;
-  const options: { slot: Extra; label: string }[] = [
-    ...(rails.coat.length > 0 && !extras.includes("coat") ? [{ slot: "coat" as const, label: "jas" }] : []),
-    ...(rails.layer.length > (dress ? 0 : 1) && !extras.includes("layer") ? [{ slot: "layer" as const, label: "tweede laag" }] : []),
-    ...(accessories < Math.min(3, rails.acc1.length)
-      ? [{ slot: (["acc1", "acc2", "acc3"] as const).find((a) => !extras.includes(a))!, label: "accessoire" }]
-      : []),
-  ];
+  const toggle = (item: ClothingItem) => setExtraIds((v) => (v.includes(item.id) ? v.filter((id) => id !== item.id) : [...v, item.id]));
 
   function surprise() {
-    const other = (n: number, now: number) => (n < 2 ? 0 : (now + 1 + Math.floor(Math.random() * (n - 1))) % n);
-    setAt(Object.fromEntries(shown.map((slot) => [slot, other(rails[slot].length, indexOf(slot))])));
+    setAt(
+      Object.fromEntries(
+        SPOTS.map((spot) => {
+          // De lege hanger doet niet mee aan een verrassing.
+          const first = OPTIONAL[spot] ? 1 : 0, n = rails[spot].length - first, now = indexOf(spot) - first;
+          return [spot, n < 2 ? indexOf(spot) : first + ((Math.max(0, now) + 1 + Math.floor(Math.random() * (n - 1))) % n)];
+        }),
+      ),
+    );
   }
 
   async function save() {
@@ -143,73 +134,80 @@ export default function RailScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
       <View style={styles.header}>
-        <View style={{ flex: 1, gap: 6 }}>
-          <Text style={[type.title, { color: colors.onInk }]} accessibilityRole="header">
-            {empty ? "Je kast hangt\nnog leeg" : "Schuif je\noutfit bij elkaar"}
-          </Text>
-        </View>
+        <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize }]} numberOfLines={2} accessibilityRole="header">
+          {empty ? "Je kast hangt\nnog leeg" : "Schuif je\noutfit bij elkaar"}
+        </Text>
         {!empty && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Kledingstuk ophangen" onPress={() => router.push("/add-item")} style={styles.add}>
-            <Icon name="add" size={26} color={colors.onInk} weight="regular" />
-          </Pressable>
+          <>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Alle ${items.length} stukken bekijken`} onPress={() => router.push("/wardrobe")} style={styles.all}>
+              <Icon name="compose" size={24} color={colors.onInk} weight="regular" />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Kledingstuk ophangen" onPress={() => router.push("/add-item")} style={styles.add}>
+              <Icon name="add" size={26} color={colors.onInk} weight="regular" />
+            </Pressable>
+          </>
         )}
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: tabSpace }}>
         {loading && items.length === 0 ? (
-          <View style={{ height: room, justifyContent: "center" }}>
+          <View style={{ height: rack, justifyContent: "center" }}>
             <ActivityIndicator color={colors.onInk} />
           </View>
         ) : (
-          <View style={{ height: total }}>
-            {shown.map((slot) =>
-              slot === "bottom" && dress ? (
-                <View key={slot} style={{ height: size(slot) }}>
-                  <View style={styles.rod} />
-                  <Text style={[type.eyebrow, styles.note]}>een jurk doet het alleen</Text>
-                </View>
-              ) : (
-                <View key={slot}>
-                  <Rail
-                    items={rails[slot]}
-                    index={indexOf(slot)}
-                    onIndex={moves[slot]}
-                    onOpen={open}
-                    width={width}
-                    height={size(slot)}
-                    kind={slot === "bottom" ? "clips" : slot === "shoes" || slot.startsWith("acc") ? "shelf" : "shoulders"}
-                    emptyText={empty ? "" : slot === "top" ? "nog geen bovenstukken" : slot === "bottom" ? "nog geen broeken of rokken" : "nog geen schoenen"}
-                  />
-                  {extras.includes(slot as Extra) && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Haal ${EXTRA_LABEL[slot as Extra]} weg`}
-                      onPress={() => setExtras(extras.filter((e) => e !== slot))}
-                      hitSlop={8}
-                      style={styles.remove}
-                    >
-                      <Icon name="close" size={16} color={colors.onInk} weight="bold" />
-                    </Pressable>
+          <View style={{ height: rack + (empty ? 0 : BUTTON_ROW) }}>
+            {SPOTS.map((spot) => {
+              const f = frames[spot];
+              return (
+                <View key={spot} style={{ position: "absolute", left: f.x, top: f.y, width: f.width, height: f.height }}>
+                  {spot === "bottom" && dress ? (
+                    <>
+                      <View style={styles.rod} />
+                      <Text style={[type.eyebrow, styles.note]}>een jurk{"\n"}doet het alleen</Text>
+                    </>
+                  ) : (
+                    <Rail
+                      items={rails[spot]}
+                      index={indexOf(spot)}
+                      onIndex={moves[spot]}
+                      onOpen={open}
+                      width={f.width}
+                      height={f.height}
+                      kind={KIND[spot]}
+                      emptyText={empty ? "" : EMPTY[spot]}
+                      noneText={OPTIONAL[spot]}
+                    />
                   )}
                 </View>
-              ),
+              );
+            })}
+
+            {!empty && (
+              <View style={{ position: "absolute", left: 0, right: 0, top: rack }}>
+                <ButtonRow
+                  items={extras}
+                  onPress={() => setAdding(true)}
+                  onAdd={() => setAdding(true)}
+                  tip={tipItem && best && { item: tipItem, score: best.score, onPress: () => toggle(tipItem) }}
+                />
+              </View>
             )}
 
-            {feedback && <Thread points={points} scores={tension} width={width} height={total} />}
+            <RackThread frames={frames} pieces={picked} width={width} height={rack} pairs={fit?.pairs} onward={!empty} />
 
             {chosen.length >= 2 && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={feedback ? feedback.text : "Score wordt berekend"}
                 onPress={() => feedback && Alert.alert(feedback.verdict, feedback.text)}
-                style={[styles.tag, { top: y.bottom! - 62 }]}
+                style={[styles.tag, { left: width / 2 - 43, top: frames.bottom.y - 6 }]}
               >
                 <ScoreTag score={feedback?.score} word={feedback ? fitWord(feedback.score) : rating ? "even passen" : "geen foto"} />
               </Pressable>
             )}
 
             {empty && (
-              <View style={[styles.emptyBox, { top: size("top") * 0.52 }]}>
+              <View style={[styles.emptyBox, { top: frames.top.height * 0.52 }]}>
                 <Text style={[type.h2, { textAlign: "center" }]}>Begin met het ophangen van je kleding</Text>
                 <Text style={[type.body, { textAlign: "center", color: colors.muted }]}>
                   Maak een foto van een kledingstuk. Closeth knipt het uit, herkent wat het is en hangt het aan de rail.
@@ -227,35 +225,18 @@ export default function RailScreen() {
                 <Icon name="shuffle" size={20} color={colors.onInk} weight="regular" />
                 <Text style={styles.dashedText}>Verras me</Text>
               </Pressable>
-              <Button
-                label="Bekijk in 3D"
-                variant="secondary"
-                onPress={() => router.push({ pathname: "/rondom", params: { ids: chosen.map((i) => i.id).join(",") } })}
-                disabled={!chosen.some((i) => i.cutout_path)}
-                style={{ flex: 1.2 }}
-              />
+              <Button label="Bewaar outfit" variant="secondary" onPress={save} loading={saving} disabled={!complete} style={{ flex: 1.2 }} />
             </View>
-            <View style={styles.links}>
-              {options.length > 0 && !adding && <TextLink label="+ laag" onPress={() => setAdding(true)} />}
-              {!adding && complete && <TextLink label={saving ? "bewaren…" : "bewaar outfit"} onPress={() => !saving && save()} />}
-              {adding &&
-                options.map((o) => (
-                  <TextLink
-                    key={o.slot}
-                    label={`+ ${o.label}`}
-                    onPress={() => {
-                      setExtras([...extras, o.slot]);
-                      setAdding(false);
-                    }}
-                  />
-                ))}
-              {!adding && <TextLink label={items.length === 1 ? "je enige stuk" : `alle ${items.length} stukken`} onPress={() => router.push("/wardrobe")} />}
-              {!adding && unlabeled > 0 && <TextLink label={`${unlabeled} zonder label`} onPress={() => router.push("/wardrobe")} />}
-            </View>
-            {cutting > 0 && <Text style={[type.eyebrow, styles.cutting]}>nog {cutting} aan het uitknippen en strijken…</Text>}
+            {(unlabeled > 0 || cutting > 0) && (
+              <View style={styles.links}>
+                {unlabeled > 0 && <TextLink label={`${unlabeled} zonder label`} onPress={() => router.push("/wardrobe")} />}
+                {cutting > 0 && <Text style={[type.eyebrow, styles.cutting]}>nog {cutting} aan het uitknippen en strijken…</Text>}
+              </View>
+            )}
           </>
         )}
       </ScrollView>
+      <AddSheet open={adding} onClose={() => setAdding(false)} items={spare} worn={hung} sewn={extras} onToggle={toggle} feedback={feedback} full={full} />
     </View>
   );
 }
@@ -270,22 +251,13 @@ function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.primary },
-  header: { height: HEADER, flexDirection: "row", alignItems: "flex-start", gap: space.md, paddingHorizontal: PAGE, paddingTop: space.md },
+  header: { height: HEADER, flexDirection: "row", alignItems: "flex-start", gap: space.sm, paddingHorizontal: PAGE, paddingTop: space.sm },
+  title: { ...type.title, flex: 1, color: colors.onInk },
+  all: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.primaryDeep, alignItems: "center", justifyContent: "center" },
   add: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
   rod: { height: 5, backgroundColor: colors.wood },
   note: { marginTop: 64, textAlign: "center", color: colors.onPrimaryMuted },
-  tag: { position: "absolute", right: 12 },
-  remove: {
-    position: "absolute",
-    left: 14,
-    top: 18,
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: colors.primaryDeep,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  tag: { position: "absolute" },
   emptyBox: {
     position: "absolute",
     left: PAGE,
@@ -295,7 +267,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     transform: [{ rotate: "-1.2deg" }],
   },
-  actions: { flexDirection: "row", gap: space.md, paddingHorizontal: PAGE, paddingTop: space.lg },
+  actions: { flexDirection: "row", gap: space.md, paddingHorizontal: PAGE, paddingTop: space.sm },
   dashed: {
     flex: 1,
     height: 54,
@@ -311,5 +283,5 @@ const styles = StyleSheet.create({
   dashedText: { ...type.h3, color: colors.onInk },
   links: { flexDirection: "row", justifyContent: "center", gap: space.xl, paddingTop: space.lg },
   link: { ...type.eyebrow, color: colors.onInk, textDecorationLine: "underline" },
-  cutting: { textAlign: "center", color: colors.onPrimaryMuted, paddingTop: space.md },
+  cutting: { color: colors.onPrimaryMuted },
 });

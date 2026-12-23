@@ -14,6 +14,8 @@ interface Props {
   outfitId?: string;
   /** Alleen bij samenstellen: past de ruiltip toe. */
   onSwap?: (swap: FitSwap) => void;
+  /** false: alleen de uitleg, als de stukken al aan het rek te zien zijn. */
+  board?: boolean;
 }
 
 const H = 292;
@@ -35,7 +37,7 @@ function layout(n: number): [number, number][] {
 }
 
 /** De draad: laat per paar zien of het strak of los zit, met uitleg en een ruiltip. */
-export function FitCard({ items, outfitId, onSwap }: Props) {
+export function FitCard({ items, outfitId, onSwap, board = true }: Props) {
   const { width: screen } = useWindowDimensions();
   const width = screen - PAGE * 2;
   const { feedback: f, error, loading } = useFit(items.map((i) => i.id), outfitId);
@@ -57,45 +59,47 @@ export function FitCard({ items, outfitId, onSwap }: Props) {
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.board, { width, height: H }]}>
-        {f && (
-          <Text style={styles.ghost} accessible={false}>
-            {f.score}
-          </Text>
-        )}
-        <Svg width={width} height={H} style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
-          {visible.map((p) => (
-            <Path
-              key={p.a_id + p.b_id}
-              d={stitch(p.a, p.b, p.score + 25)}
-              fill="none"
-              stroke={p.score < 35 ? colors.loose : colors.bg}
-              strokeOpacity={p.score < 35 ? 1 : 0.35 + p.score / 160}
-              strokeWidth={3.5}
-              strokeDasharray="9 7"
-              strokeLinecap="round"
+      {board && (
+        <View style={[styles.board, { width, height: H }]}>
+          {f && (
+            <Text style={styles.ghost} accessible={false}>
+              {f.score}
+            </Text>
+          )}
+          <Svg width={width} height={H} style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
+            {visible.map((p) => (
+              <Path
+                key={p.a_id + p.b_id}
+                d={stitch(p.a, p.b, p.score + 25)}
+                fill="none"
+                stroke={p.score < 35 ? colors.loose : colors.bg}
+                strokeOpacity={p.score < 35 ? 1 : 0.35 + p.score / 160}
+                strokeWidth={3.5}
+                strokeDasharray="9 7"
+                strokeLinecap="round"
+              />
+            ))}
+          </Svg>
+          {shown.map((item, i) => (
+            <Cutout
+              key={item.id}
+              item={item}
+              width={size}
+              height={item.category === "shoes" || item.category === "accessory" ? size * 0.72 : size}
+              style={{
+                position: "absolute",
+                left: spots[i][0] * width - size / 2,
+                top: spots[i][1] * H - (item.category === "shoes" || item.category === "accessory" ? size * 0.36 : size / 2),
+              }}
             />
           ))}
-        </Svg>
-        {shown.map((item, i) => (
-          <Cutout
-            key={item.id}
-            item={item}
-            width={size}
-            height={item.category === "shoes" || item.category === "accessory" ? size * 0.72 : size}
-            style={{
-              position: "absolute",
-              left: spots[i][0] * width - size / 2,
-              top: spots[i][1] * H - (item.category === "shoes" || item.category === "accessory" ? size * 0.36 : size / 2),
-            }}
-          />
-        ))}
-        {loosest && loosest.score < 35 && (
-          <View style={[styles.knot, { left: (loosest.a.x + loosest.b.x) / 2 - 34, top: (loosest.a.y + loosest.b.y) / 2 - 14 }]}>
-            <Text style={styles.knotText}>zit los</Text>
-          </View>
-        )}
-      </View>
+          {loosest && loosest.score < 35 && (
+            <View style={[styles.knot, { left: (loosest.a.x + loosest.b.x) / 2 - 34, top: (loosest.a.y + loosest.b.y) / 2 - 14 }]}>
+              <Text style={styles.knotText}>zit los</Text>
+            </View>
+          )}
+        </View>
+      )}
 
       {f ? (
         <View style={{ gap: space.md }}>

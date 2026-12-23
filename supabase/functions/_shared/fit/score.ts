@@ -80,11 +80,19 @@ export interface Rating {
   pairs: { a: number; b: number; parts: number[] }[];
 }
 
-/** Beoordeelt twee of meer stukken; alle stukken moeten canRate zijn. */
-export function rate(items: FitItem[]): Rating {
-  const pairs: Rating["pairs"] = [], mean = [0, 0, 0];
+/**
+ * Beoordeelt twee of meer stukken; alle stukken moeten canRate zijn.
+ * `known` is het oordeel over dezelfde stukken zonder het laatste: die paren hoeven dan niet opnieuw.
+ */
+export function rate(items: FitItem[], known?: Rating): Rating {
+  const pairs: Rating["pairs"] = [], mean = [0, 0, 0], last = items.length - 1;
   for (let a = 0; a < items.length; a++) {
     for (let b = a + 1; b < items.length; b++) {
+      if (known && b < last) {
+        const p = known.pairs.find((k) => k.a === a && k.b === b);
+        if (p && (items[a].category !== items[b].category || items[a].category === "accessory")) pairs.push(p);
+        continue;
+      }
       // Twee bovenstukken over elkaar komen nauwelijks voor in de trainingsoutfits (3%);
       // daar heeft het model geen mening over, dus dat paar telt niet mee.
       const same = items[a].category === items[b].category && items[a].category !== "accessory";

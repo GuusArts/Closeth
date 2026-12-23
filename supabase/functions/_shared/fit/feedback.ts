@@ -54,6 +54,16 @@ export function bestSwap(items: FeedbackItem[], wardrobe: FeedbackItem[], now: n
   return best;
 }
 
+/** Wat er nog bij kan (laag, jas of accessoire), met de score die de outfit dan krijgt. Beste eerst. */
+export function additions(items: FeedbackItem[], wardrobe: FeedbackItem[], limit = 60): { id: string; score: number }[] {
+  const inside = new Set(items.map((i) => i.id)), known = rate(items);
+  return wardrobe
+    .filter((w) => !inside.has(w.id) && ["accessory", "top", "outerwear"].includes(w.category ?? "") && canRate(w))
+    .map((w) => ({ id: w.id, score: rate([...items, w], known).score }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}
+
 function extreme(r: Rating, part: number, highest: boolean) {
   return [...r.pairs].sort((x, y) => (highest ? y.parts[part] - x.parts[part] : x.parts[part] - y.parts[part]))[0];
 }

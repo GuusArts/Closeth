@@ -221,6 +221,8 @@ export interface FitFeedback {
   swap: FitSwap | null;
   /** Hoe strak elk paar aan elkaar zit, 0-100. */
   pairs: { a_id: string; b_id: string; score: number }[];
+  /** Wat er nog bij kan, met de score van de outfit mét dat stuk. Beste eerst. */
+  adds?: { id: string; score: number }[];
 }
 
 /** Bekijkt en knipt een paar foto's uit die dat nog niet zijn. */

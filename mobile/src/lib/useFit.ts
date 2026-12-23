@@ -5,6 +5,8 @@ interface FitState {
   feedback?: FitFeedback;
   error?: string;
   loading: boolean;
+  /** Het vorige oordeel, om te laten staan zolang het nieuwe er nog niet is. */
+  previous?: FitFeedback;
 }
 
 /** Vraagt het oordeel van het pasmodel op zodra de keuze even stil ligt. */
@@ -31,5 +33,5 @@ export function useFit(itemIds: string[], outfitId?: string): FitState {
   }, [key, enough, outfitId]);
 
   if (!enough) return { loading: false };
-  return state.key === key ? { ...state, loading: false } : { loading: true };
+  return state.key === key ? { ...state, loading: false } : { loading: true, previous: state.feedback };
 }

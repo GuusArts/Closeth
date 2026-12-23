@@ -7,7 +7,7 @@ import { Button } from "@/components/Button";
 import { FitCard } from "@/components/FitCard";
 import { IconButton } from "@/components/IconButton";
 import { Cutout } from "@/components/Cutout";
-import { OutfitStage } from "@/components/OutfitStage";
+import { OutfitRack } from "@/components/OutfitRack";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ShopBadge } from "@/components/ShopBadge";
 import { VerdictRow } from "@/components/VerdictRow";
@@ -65,13 +65,7 @@ export default function OutfitDetail() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
       <View style={styles.hero}>
-        <OutfitStage
-          items={items}
-          top={insets.top}
-          score={outfit.score ?? undefined}
-          loved={outfit.is_favorite}
-          onChange={() => router.push({ pathname: "/rondom", params: { ids: items.map((i) => i.id).join(",") } })}
-        />
+        <OutfitRack items={items} outfitId={id} top={insets.top + 68} />
         <View style={[styles.heroBar, { top: insets.top + space.sm }]}>
           <IconButton variant="glass" icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
           <IconButton
@@ -106,7 +100,7 @@ export default function OutfitDetail() {
           </View>
         )}
 
-        <FitCard items={items} outfitId={id} />
+        <FitCard items={items} outfitId={id} board={false} />
 
         <View style={{ marginTop: space.xl }}>
           <VerdictRow items={items} taste={taste} onChange={reloadTaste} />
@@ -174,7 +168,7 @@ export default function OutfitDetail() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   hero: {
-    backgroundColor: colors.pink,
+    backgroundColor: colors.primary,
     overflow: "hidden",
     borderBottomLeftRadius: radius.hero,
     borderBottomRightRadius: radius.hero,

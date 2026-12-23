@@ -2,7 +2,7 @@
 // Draait volledig hier: geen sleutel en geen externe dienst.
 // POST { outfit_id: string }, { item_ids: string[] } of { prepare: true } (alleen foto's bekijken en uitknippen)
 // Antwoord: { pending: n } zolang er nog foto's bekeken moeten worden (vraag het opnieuw), anders { feedback }.
-import { feedback, type FeedbackItem } from "../_shared/fit/feedback.ts";
+import { additions, feedback, type FeedbackItem } from "../_shared/fit/feedback.ts";
 import { canRate, FIT_VERSION } from "../_shared/fit/score.ts";
 import { ensureVectors, PER_REQUEST } from "../_shared/fit/vectors.ts";
 import { HttpError, serve } from "../_shared/http.ts";
@@ -33,7 +33,7 @@ serve(async (req) => {
     if (error) throw error;
     ids = (data ?? []).map((r) => r.item_id);
   }
-  ids = [...new Set(ids)].filter((i) => typeof i === "string" && UUID.test(i)).slice(0, 9);
+  ids = [...new Set(ids)].filter((i) => typeof i === "string" && UUID.test(i)).slice(0, 12);
   if (ids.length < 2) throw new HttpError(400, "Kies minstens twee stukken om te beoordelen");
 
   const { data, error } = await supabase.from("clothing_items").select(FIELDS).in("id", ids);
@@ -47,7 +47,8 @@ serve(async (req) => {
 
   const { data: wardrobe } = await supabase
     .from("clothing_items").select(FIELDS).eq("owned", true).not("fit_vector", "is", null).limit(300);
-  const result = feedback(rated, (wardrobe ?? []) as Row[]);
+  const all = (wardrobe ?? []) as Row[];
+  const result = { ...feedback(rated, all), adds: additions(rated, all) };
   if (outfitId) await supabase.from("outfits").update({ score: result.score }).eq("id", outfitId);
   return { pending: 0, feedback: result, skipped: items.length - rated.length };
 });
