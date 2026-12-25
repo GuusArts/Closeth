@@ -51,7 +51,7 @@ type Known = Partial<Record<(typeof KEEP)[number], unknown>> & { shop_title?: st
 
 /**
  * Welke kenmerken mogen opnieuw? Wat nog leeg is, en alles als de foto net rechtop is gezet en er nog precies staat wat
- * het netwerk van de scheve foto maakte. Wat je zelf hebt ingevuld blijft staan.
+ * het netwerk van de vorige stand maakte. Wat je zelf hebt ingevuld blijft staan.
  */
 function renew(now: Known, seen: Look): Known {
   const next = interpret(seen) as Known & ReturnType<typeof interpret>;
@@ -76,7 +76,8 @@ export async function relook(supabase: SupabaseClient, auth: string, id: string,
   if (file?.type === "image/jpeg") {
     try {
       const photos: Photo[] = row.photos?.length ? row.photos : [{ path }], photo = photos.find((p) => p.path === path);
-      const looked = look(new Uint8Array(await file.arrayBuffer()), turn ? turn(photo?.turn ?? 0) : photo?.fixed ? photo.turn : undefined);
+      const from = photo?.turn ?? 0;
+      const looked = look(new Uint8Array(await file.arrayBuffer()), turn ? { turn: turn(from), from } : photo?.fixed ? { turn: from } : undefined);
       const fields = renew(row, looked);
       const cut = await requestCut(auth, path, looked, (fields.category ?? row.category) as string | null);
       seen = {

@@ -192,7 +192,7 @@ export type Look = Scores & {
   photo: Pixels; mask: Mask; chroma: number;
   /** Zoveel kwartslagen met de klok mee is de foto daarvoor gedraaid. */
   turn: Turn;
-  /** Wat het netwerk zag voordat de foto gedraaid werd. */
+  /** Wat het netwerk zag in de stand van hiervoor. */
   before?: Scores & { chroma: number };
 };
 
@@ -207,24 +207,24 @@ function hangs(s: Scores): number {
 /**
  * Alles wat het netwerk op een JPEG-foto ziet, plus de foto zelf (om uit te knippen). Ligt het stuk op zijn kant of
  * ondersteboven, dan draaien we de foto eerst: een gedraaide trui lijkt voor het netwerk op een jurk.
- * turn: deze stand is met de hand gekozen.
+ * byHand: deze stand is met de hand gekozen, en zo stond hij daarvoor.
  */
-export function look(jpeg: Uint8Array, turn?: Turn): Look {
-  const photo = decode(jpeg), mask = outline(photo), seen = { ...run(toInput(photo, spec.input)), chroma: chroma(photo, mask) };
-  const flat: Look = { ...seen, photo, mask, turn: 0 };
-  let way = turn ?? 0, need = 0;
-  if (turn === undefined) {
-    const chance = uprightChance(photo, mask);
-    way = chance ? (best(chance) as Turn) : 0;
-    if (chance && chance[way] < SURE) way = 0;
-    // Een jas op zijn kant lijkt soms een tas. Is hij rechtop heel duidelijk een jas, dan klopt het draaien toch.
-    need = hangs(seen) > 0.3 ? 0.5 : 0.8;
+export function look(jpeg: Uint8Array, byHand?: { turn: Turn; from?: Turn }): Look {
+  const photo = decode(jpeg), mask = outline(photo);
+  if (byHand) {
+    const { turn, from = turn } = byHand, color = chroma(photo, mask), up = turnPhoto(photo, turn);
+    const at = (p: Pixels) => ({ ...run(toInput(p, spec.input)), chroma: color });
+    return { ...at(up), photo: up, mask: turnMask(mask, turn), turn, ...(from !== turn && { before: at(turnPhoto(photo, from)) }) };
   }
-  if (!way) return flat;
-  const up = turnPhoto(photo, way as Turn), again = run(toInput(up, spec.input));
+  const seen = { ...run(toInput(photo, spec.input)), chroma: chroma(photo, mask) };
+  const flat: Look = { ...seen, photo, mask, turn: 0 };
+  const chance = uprightChance(photo, mask), way = (chance ? best(chance) : 0) as Turn;
+  if (!way || chance![way] < SURE) return flat;
+  // Een jas op zijn kant lijkt soms een tas. Is hij rechtop heel duidelijk een jas, dan klopt het draaien toch.
+  const need = hangs(seen) > 0.3 ? 0.5 : 0.8, up = turnPhoto(photo, way), again = run(toInput(up, spec.input));
   // Is het rechtop ineens geen kleding meer, dan was er niets te draaien.
   if (hangs(again) < need) return flat;
-  return { ...again, chroma: seen.chroma, photo: up, mask: turnMask(mask, way as Turn), turn: way as Turn, before: seen };
+  return { ...again, chroma: seen.chroma, photo: up, mask: turnMask(mask, way), turn: way, before: seen };
 }
 
 /** De groep die bij een woord als "Hoodie" hoort, als het een van onze eigen woorden is. */

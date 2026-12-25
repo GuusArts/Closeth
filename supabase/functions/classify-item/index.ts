@@ -57,7 +57,7 @@ serve(async (req) => {
       if (photoError || !file) throw new HttpError(404, "Foto niet gevonden");
       if (file.type !== "image/jpeg") throw new HttpError(415, "Alleen JPEG-foto's kunnen herkend worden");
       try {
-        const seen = look(new Uint8Array(await file.arrayBuffer()), next.fixed ? next.turn : undefined), old = next.cutout_path;
+        const seen = look(new Uint8Array(await file.arrayBuffer()), next.fixed ? { turn: next.turn ?? 0 } : undefined), old = next.cutout_path;
         next.seen = toSeen(seen);
         next.turn = seen.turn;
         Object.assign(next, await requestCut(auth, next.path, seen, interpret(seen, hint).category));
