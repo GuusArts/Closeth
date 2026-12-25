@@ -1,5 +1,5 @@
-// Herkent een geüpload kledingstuk met het eigen neurale netwerk (CNN) en knipt het uit.
-// Draait volledig in deze functie: geen sleutel, geen quotum en geen externe
+// Herkent een geüpload kledingstuk met het eigen neurale netwerk (CNN) en laat het uitknippen (cut-photo).
+// Draait volledig in deze twee functies: geen sleutel, geen quotum en geen externe
 // dienst die je foto te zien krijgt. Model en training: zie ml/README.md.
 //
 // POST { item_id: string, keep_fields?: boolean }
@@ -10,7 +10,7 @@
 // Komt het stuk uit een winkel (shop_title), dan gaat de naam van de winkel voor op wat het netwerk denkt.
 import { interpret, look } from "../_shared/cnn/recognize.ts";
 import { merge, type Seen, toSeen } from "../_shared/cnn/merge.ts";
-import { cutPhoto, type Photo } from "../_shared/fit/vectors.ts";
+import { type Photo, requestCut } from "../_shared/fit/vectors.ts";
 import { FIT_VERSION, fitVector } from "../_shared/fit/score.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { readTitle, tidyTitle } from "../_shared/title.ts";
@@ -23,7 +23,7 @@ serve(async (req) => {
   const { item_id, keep_fields } = await req.json().catch(() => ({}));
   if (typeof item_id !== "string") throw new HttpError(400, "item_id ontbreekt");
 
-  const { supabase, userId } = await userClient(req);
+  const { supabase, userId } = await userClient(req), auth = req.headers.get("Authorization")!;
 
   if ((await usageLast24h(supabase, "classify")) >= DAILY_CLASSIFY_LIMIT) {
     throw new HttpError(429, "Daglimiet voor classificeren bereikt");
@@ -50,7 +50,7 @@ serve(async (req) => {
       try {
         const seen = look(new Uint8Array(await file.arrayBuffer()));
         next.seen = toSeen(seen);
-        Object.assign(next, await cutPhoto(supabase, next.path, seen, interpret(seen, hint).category));
+        Object.assign(next, await requestCut(auth, next.path, seen, interpret(seen, hint).category));
       } catch (err) {
         // Een kapotte foto mag de andere niet tegenhouden.
         if (photos.length === 1) throw err;

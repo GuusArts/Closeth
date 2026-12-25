@@ -35,6 +35,16 @@ Gaat er iets mis dat het niet zelf kan oplossen, dan staat alles in `setup-log.t
 Opties: `setup.cmd -Tunnel` als je telefoon de computer niet kan bereiken,
 `setup.cmd -NoStart` om alleen in te stellen.
 
+## Op je iPhone, zonder computer
+
+Closeth staat ook als webapp online. Open het adres in **Safari**, tik op het deelknopje en kies
+**Zet op beginscherm**. Daarna opent hij als een gewone app, met eigen icoon en zonder adresbalk. Log in ná het
+toevoegen: Safari en de app op je beginscherm onthouden dat apart.
+
+Zelf online zetten kan gratis bij Vercel: kies `mobile` als hoofdmap en vul `EXPO_PUBLIC_SUPABASE_URL` en
+`EXPO_PUBLIC_SUPABASE_ANON_KEY` in. De rest staat in `mobile/vercel.json`. Alleen trillen en bladeren in een winkel
+binnen de app doen het in deze versie niet; met Expo Go wel.
+
 ## Gratis gebruiken (persoonlijk)
 
 Closeth draait voor eigen gebruik volledig gratis:
@@ -91,7 +101,7 @@ npx supabase db push --remote
 Serverfuncties uploaden (zonder Docker):
 
 ```bash
-npx supabase functions deploy classify-item rate-outfit find-product shop-suggestions try-on --use-api
+npx supabase functions deploy classify-item cut-photo rate-outfit find-product shop-suggestions try-on --use-api
 ```
 
 Alleen als je optionele sleutels wilt gebruiken:

@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     paddingHorizontal: space.lg,
     fontFamily: fonts.body,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.ink,
   },
 });

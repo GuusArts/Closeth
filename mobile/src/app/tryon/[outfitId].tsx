@@ -1,12 +1,13 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/Button";
 import { Glass } from "@/components/Glass";
 import { ItemImage } from "@/components/ItemImage";
 import { MiniLook } from "@/components/MiniLook";
 import { Screen } from "@/components/Screen";
+import { Alert } from "@/lib/alert";
 import { errorMessage, replaceBodyPhoto, tryOn, type PickSource } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { useOutfit, useProfile } from "@/lib/data";

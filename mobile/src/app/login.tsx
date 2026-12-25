@@ -5,6 +5,17 @@ import { Button } from "@/components/Button";
 import { supabase } from "@/lib/supabase";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
 
+/** Supabase meldt fouten in het Engels. */
+function explain(code: string | undefined): string {
+  if (code === "invalid_credentials") return "Dit e-mailadres en wachtwoord horen niet bij elkaar.";
+  if (code === "user_already_exists" || code === "email_exists") return "Dit e-mailadres heeft al een account. Log in.";
+  if (code === "weak_password") return "Kies een langer of minder bekend wachtwoord.";
+  if (code === "email_address_invalid" || code === "validation_failed") return "Dit e-mailadres klopt niet.";
+  if (code === "signup_disabled") return "Nieuwe accounts staan uit.";
+  if (code?.startsWith("over_")) return "Te vaak geprobeerd. Wacht even en probeer het opnieuw.";
+  return "Inloggen lukt nu niet. Controleer je internet en probeer het opnieuw.";
+}
+
 export default function Login() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -20,7 +31,7 @@ export default function Login() {
       mode === "signin" ? await supabase.auth.signInWithPassword(creds) : await supabase.auth.signUp(creds);
     setLoading(false);
     if (error) {
-      setMessage({ text: error.message, error: true });
+      setMessage({ text: explain(error.code), error: true });
     } else if (mode === "signup" && !data.session) {
       setMessage({ text: "Check je mail om je account te bevestigen.", error: false });
     }
@@ -65,6 +76,8 @@ export default function Login() {
               value={password}
               onChangeText={setPassword}
               secureTextEntry
+              returnKeyType="go"
+              onSubmitEditing={() => email && password.length >= 6 && submit()}
               autoComplete={mode === "signin" ? "current-password" : "new-password"}
               placeholder="Minimaal 6 tekens"
               placeholderTextColor={colors.muted}

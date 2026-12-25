@@ -3,15 +3,18 @@ import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MAX_PHOTOS } from "@/lib/api";
+import { sharpCamera } from "@/lib/camera";
 import { click } from "@/lib/feel";
 import { addToJob, hangPhotos, useIntake } from "@/lib/intake";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+
+sharpCamera();
 
 /** De camera die open blijft: elke klik is een nieuw stuk, en het uitknippen loopt ondertussen door. */
 export function PieceCamera({ userId, onClose, onLibrary }: { userId: string; onClose: () => void; onLibrary: () => void }) {
@@ -40,7 +43,7 @@ export function PieceCamera({ userId, onClose, onLibrary }: { userId: string; on
     click();
     flash.set(withSequence(withTiming(0.85, { duration: 40 }), withTiming(0, { duration: 260 })));
     try {
-      const photo = await camera.current?.takePictureAsync({ quality: 0.9, shutterSound: false });
+      const photo = await camera.current?.takePictureAsync({ quality: 0.9, imageType: "jpg", shutterSound: false });
       if (!photo) return;
       if (same && last) addToJob(last.id, photo.uri);
       else {
@@ -60,7 +63,8 @@ export function PieceCamera({ userId, onClose, onLibrary }: { userId: string; on
       <View style={[styles.root, styles.message, { paddingTop: insets.top, paddingBottom: insets.bottom + space.xl }]}>
         <StatusBar style="light" />
         <Text style={[type.display, { color: colors.onInk }]}>{refused ? "Closeth mag de camera nog niet gebruiken" : "De camera doet het even niet"}</Text>
-        {refused && <Button label="Naar de instellingen" variant="secondary" onPress={() => Linking.openSettings()} />}
+        {refused && Platform.OS === "web" && <Text style={[type.body, { color: colors.onInk }]}>Zet de camera aan bij Instellingen, Apps, Safari, Camera. Een foto kiezen kan ook altijd.</Text>}
+        {refused && Platform.OS !== "web" && <Button label="Naar de instellingen" variant="secondary" onPress={() => Linking.openSettings()} />}
         <Button label="Kies uit galerij" icon="library" variant="secondary" onPress={onLibrary} />
         <Pressable accessibilityRole="button" onPress={onClose} style={styles.plain}>
           <Text style={[type.h3, { color: colors.onInk, textDecorationLine: "underline" }]}>Terug</Text>

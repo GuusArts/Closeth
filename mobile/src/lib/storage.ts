@@ -1,20 +1,51 @@
 import { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import { supabase } from "./supabase";
 
 export type Bucket = "wardrobe" | "photos";
 
-const TTL_SECONDS = 60 * 60; // signed URL geldig 1 uur
-const REFRESH_AFTER_MS = 50 * 60 * 1000; // na 50 min opnieuw ondertekenen
+// Op een telefoon onthoudt de app foto's op hun pad (cacheKey). Een browser onthoudt ze op hun adres, dus daar
+// moet het adres hetzelfde blijven: anders haalt hij je hele kast bij elke start opnieuw op.
+const BROWSER = Platform.OS === "web";
+const TTL_SECONDS = BROWSER ? 30 * 24 * 60 * 60 : 60 * 60;
+const REFRESH_AFTER_MS = TTL_SECONDS * 1000 * 0.8;
+const STORE = "closeth.adressen";
 
 interface Entry {
   url: string;
   createdAt: number;
 }
 
-const cache = new Map<string, Entry>();
+const cache = new Map<string, Entry>(remembered());
 const inflight = new Map<string, Promise<void>>();
 
 const key = (bucket: Bucket, path: string) => `${bucket}/${path}`;
+
+function remembered(): [string, Entry][] {
+  if (!BROWSER || typeof localStorage === "undefined") return [];
+  try {
+    const all = JSON.parse(localStorage.getItem(STORE) ?? "[]") as [string, Entry][];
+    return all.filter(([, e]) => Date.now() - e.createdAt < REFRESH_AFTER_MS);
+  } catch {
+    return [];
+  }
+}
+
+function remember() {
+  if (!BROWSER) return;
+  try {
+    localStorage.setItem(STORE, JSON.stringify([...cache]));
+  } catch {
+    // Opslag vol of uit: dan maar alleen voor nu.
+  }
+}
+
+/** Bij uitloggen: de adressen van je foto's horen niet achter te blijven. */
+supabase.auth.onAuthStateChange((event) => {
+  if (event !== "SIGNED_OUT") return;
+  cache.clear();
+  remember();
+});
 
 function fresh(bucket: Bucket, path: string): string | undefined {
   const entry = cache.get(key(bucket, path));
@@ -36,6 +67,7 @@ async function sign(bucket: Bucket, paths: string[]): Promise<void> {
     for (const row of data ?? []) {
       if (row.path && row.signedUrl) cache.set(key(bucket, row.path), { url: row.signedUrl, createdAt: now });
     }
+    remember();
   })();
   missing.forEach((p) => inflight.set(key(bucket, p), job));
   try {
@@ -89,4 +121,5 @@ function collect(bucket: Bucket, paths: string[]): Record<string, string> {
 
 export function forgetSignedUrl(bucket: Bucket, path: string) {
   cache.delete(key(bucket, path));
+  remember();
 }

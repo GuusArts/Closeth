@@ -1,12 +1,13 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ItemImage } from "@/components/ItemImage";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Alert } from "@/lib/alert";
 import { errorMessage, replaceBodyPhoto, type PickSource } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { useProfile, useTryOns } from "@/lib/data";

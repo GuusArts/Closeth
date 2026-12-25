@@ -1,7 +1,8 @@
 // Zoekt de herkenningspunten van een kledingstuk: hals, schouders, boorden, zoom, taille en pijpen.
 // Hetzelfde kleine netwerk als de 3D-kleermaker gebruikt (ml/tailor), op de rekenkern van de herkenner.
 import { bank, type Conv, conv, dense, type Tensor } from "./net.ts";
-import { POINTS_CONV, POINTS_FLOATS, POINTS_INT8, POINTS_NAMES } from "./points_weights.ts";
+// Van GitHub en niet uit deze map: te groot om te uploaden. Opnieuw getraind? Zie ml/README.md, "Online zetten".
+import { POINTS_CONV, POINTS_FLOATS, POINTS_INT8, POINTS_NAMES } from "https://raw.githubusercontent.com/GuusArts/Closeth/c498c406f347bbbebff72de23fdb0a442ed78e25/supabase/functions/_shared/cnn/points_weights.ts";
 
 export type Point = [x: number, y: number];
 export interface Found {

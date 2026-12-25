@@ -1,5 +1,5 @@
-import * as Linking from "expo-linking";
 import { StyleSheet, Text, View } from "react-native";
+import { openOutside } from "@/lib/outside";
 import { space, type } from "@/lib/theme";
 import { Button } from "./Button";
 
@@ -9,7 +9,7 @@ export function ShopWindow({ url }: { url: string; onPage?: unknown; onLoading?:
     <View style={styles.root}>
       <Text style={type.display}>Bladeren in de winkel kan op je telefoon</Text>
       <Text style={type.body}>Hier in de browser open je de winkel in een nieuw tabblad. Kopieer de link van wat je leuk vindt en plak hem bij Winkel.</Text>
-      <Button label="Open de winkel" icon="external" onPress={() => Linking.openURL(url)} />
+      <Button label="Open de winkel" icon="external" onPress={() => openOutside(url)} />
     </View>
   );
 }

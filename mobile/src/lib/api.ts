@@ -1,8 +1,8 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
-import { decode } from "base64-arraybuffer";
 import { randomUUID } from "expo-crypto";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { Platform } from "react-native";
+import { shrink } from "./shrink";
 import type { Bucket } from "./storage";
 import { supabase } from "./supabase";
 import type { Category, Season } from "./taxonomy";
@@ -30,7 +30,8 @@ export async function pickImage(source: PickSource): Promise<string | undefined>
 
 /** Als pickImage, maar uit de galerij kun je er meerdere tegelijk kiezen. Leeg bij annuleren. */
 export async function pickImages(source: PickSource, max: number): Promise<string[]> {
-  if (source === "camera") {
+  // In een browser opent de tik zelf de camera; eerst iets vragen kost de tik zijn geldigheid.
+  if (source === "camera" && Platform.OS !== "web") {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) throw new AppError("Geef Closeth toegang tot je camera in de instellingen.");
   }
@@ -54,23 +55,25 @@ export async function uploadImage(opts: {
   folder: string; // bv. `${uid}` of `${uid}/body`
   maxWidth: number;
 }): Promise<string> {
-  let ref = await ImageManipulator.manipulate(opts.uri).renderAsync();
-  // Alleen verkleinen: een kleine foto opblazen maakt hem niet scherper.
-  if (ref.width > opts.maxWidth) ref = await ImageManipulator.manipulate(ref).resize({ width: opts.maxWidth }).renderAsync();
-  const saved = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.8, base64: true });
-  if (!saved.base64) throw new AppError("Kon de foto niet verwerken");
+  const photo = await shrink(opts.uri, opts.maxWidth);
+  if (!photo) throw new AppError("Kon de foto niet verwerken");
 
   const path = `${opts.folder}/${randomUUID()}.jpg`;
   const { error } = await supabase.storage
     .from(opts.bucket)
-    .upload(path, decode(saved.base64), { contentType: "image/jpeg", upsert: false });
+    .upload(path, photo, { contentType: "image/jpeg", upsert: false });
   if (error) throw new AppError(`Uploaden mislukt: ${error.message}`);
   return path;
 }
 
 /** Roept een edge function aan en zet foutresponses om naar een AppError met leesbare melding. */
 export async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke<T>(name, { body });
+  let { data, error } = await supabase.functions.invoke<T>(name, { body });
+  // 546: de gratis server was even door zijn rekentijd heen. Vlak daarna is er weer ruimte.
+  for (let turn = 1; turn <= 2 && error instanceof FunctionsHttpError && (error.context as Response).status === 546; turn++) {
+    await new Promise((r) => setTimeout(r, turn * (600 + Math.random() * 900)));
+    ({ data, error } = await supabase.functions.invoke<T>(name, { body }));
+  }
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const res = error.context as Response;

@@ -1,5 +1,6 @@
 import { router } from "expo-router";
-import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Alert } from "@/lib/alert";
 import { formatPrice } from "@/lib/api";
 import { EXTRA_ROW, GROUPS, hangUp, LABELS, rackGrid, SPOTS } from "@/lib/rack";
 import { colors, fonts, PAGE, space, type } from "@/lib/theme";

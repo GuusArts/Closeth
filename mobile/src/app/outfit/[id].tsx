@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { FitCard } from "@/components/FitCard";
 import { IconButton } from "@/components/IconButton";
 import { OutfitRack } from "@/components/OutfitRack";
 import { VerdictRow } from "@/components/VerdictRow";
+import { Alert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api";
 import { localDay, unwear, wear } from "@/lib/daily";
 import { useOutfit, useTaste } from "@/lib/data";

@@ -11,9 +11,10 @@ gebruikers) en **zonder herbouw doorschaalt** naar tienduizenden gebruikers.
 │  iOS · Android · (web)   │──JWT──▶│  Auth  ·  Postgres + RLS  ·  Storage │
 │                          │        │                                      │
 │  - foto's verkleinen op  │        │  Edge Functions (Deno)               │
-│    het toestel (≤1080px) │──────▶ │   classify-item   (eigen CNN)        │
-│  - uploaden naar Storage │        │   rate-outfit     (eigen pasmodel)   │
-│  - winkelpagina's lezen  │        │   find-product, shop-suggestions     │
+│    het toestel (≤1280px) │──────▶ │   classify-item   (eigen CNN)        │
+│  - uploaden naar Storage │        │     └▶ cut-photo  (knippen, strijken)│
+│  - winkelpagina's lezen  │        │   rate-outfit     (eigen pasmodel)   │
+│                          │        │   find-product, shop-suggestions     │
 │                          │        │   try-on          ──▶ FASHN          │
 └──────────────────────────┘        └──────────────────────────────────────┘
 ```
@@ -60,11 +61,24 @@ Zo ligt het volgende voorstel altijd klaar.
 verkleinen en uploaden, regel aanmaken, `classify-item` aanroepen. Sluit je de app halverwege, dan staat het stuk nog op
 `pending` en gaat het de volgende keer verder.
 
+## In de browser en op het beginscherm
+
+Dezelfde code draait als webapp (`npx expo export -p web`, instellingen in `mobile/vercel.json`). Wat daar anders is,
+staat in de bestanden die eindigen op `.web.ts` of `.web.tsx`:
+
+- `alert.web.ts` en `AlertHost.web.tsx`: vragen en meldingen als lade van onderen; `Alert` van React Native doet in een browser niets.
+- `camera.web.ts`: vraagt een scherp beeld, want Safari geeft uit zichzelf 640 bij 480.
+- `shrink.web.ts`: verkleint een foto in één keer, want een grote iPhonefoto past in Safari niet op een canvas.
+- `storage.ts` onthoudt de adressen van foto's 30 dagen, zodat de browser je kast niet steeds opnieuw ophaalt.
+- Trillen en bladeren in een winkel binnen de app kan een browser niet; winkels gaan ernaast open.
+
 ## AI-providers en terugval
 
-Herkennen, uitknippen, strijken en recht hangen gebeurt in één verzoek (samen ongeveer een seconde rekentijd; de gratis
-server staat er twee toe): `classify-item` bewaart naast de kenmerken een PNG met doorzichtige achtergrond (`cutout_path`) en een korte getallenrij voor het pasmodel
-(`fit_vector`). `rate-outfit` vult dat aan voor oudere stukken en beoordeelt outfits.
+Een foto gaat door twee functies, want de gratis server stopt een functie na twee seconden rekentijd en alles samen
+paste daar niet betrouwbaar in. `classify-item` herkent het stuk en vindt de omtrek; die stuurt hij naar `cut-photo`,
+die knipt, strijkt en recht hangt. Je krijgt de kenmerken, een PNG met doorzichtige achtergrond (`cutout_path`) en een
+korte getallenrij voor het pasmodel (`fit_vector`). Raakt de rekentijd toch op (status 546), dan proberen de functie en
+de app het vanzelf opnieuw. `rate-outfit` vult dit aan voor oudere stukken en beoordeelt outfits.
 
 Kleding herkennen doet een eigen neuraal netwerk in `classify-item`, zonder externe
 dienst (zie `ml/README.md`). Alleen de tips voor wat er in je kast mist kunnen een taalmodel gebruiken

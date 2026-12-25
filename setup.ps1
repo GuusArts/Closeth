@@ -34,7 +34,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 $GitHubRepo   = 'GuusArts/Closeth'
 $GitHubBranch = 'claude/focused-allen-d7w19i'
 $Migration    = '20261120000000'
-$Functions    = @('classify-item', 'find-product', 'try-on', 'shop-suggestions', 'rate-outfit')
+$Functions    = @('classify-item', 'cut-photo', 'find-product', 'try-on', 'shop-suggestions', 'rate-outfit')
 
 # ---------------------------------------------------------------------------
 # Hulpfuncties

@@ -1,16 +1,17 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Linking from "expo-linking";
 import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { ItemStage } from "@/components/ItemStage";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Alert } from "@/lib/alert";
 import { errorMessage, formatPrice, markOwned, removeSuggestion } from "@/lib/api";
 import { wardrobeChanged } from "@/lib/changes";
 import { useItem } from "@/lib/data";
 import { done } from "@/lib/feel";
+import { openOutside } from "@/lib/outside";
 import { hangOnRack } from "@/lib/rack-request";
 import { colors, PAGE, space, type } from "@/lib/theme";
 
@@ -53,7 +54,7 @@ export default function ShopItem() {
     }
   }
 
-  const visit = () => (Platform.OS === "web" ? Linking.openURL(item.shop_url!) : router.push({ pathname: "/shop/browse", params: { url: item.shop_url! } }));
+  const visit = () => (Platform.OS === "web" ? openOutside(item.shop_url!) : router.push({ pathname: "/shop/browse", params: { url: item.shop_url! } }));
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ paddingHorizontal: PAGE, paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.xxxl, gap: space.md }}>
       <IconButton icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />

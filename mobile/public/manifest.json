@@ -1,0 +1,18 @@
+{
+  "name": "Closeth",
+  "short_name": "Closeth",
+  "description": "Al je kleren aan één rek, en elke dag een outfit die klopt.",
+  "lang": "nl",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "icons": [
+    { "src": "/icoon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icoon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icoon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

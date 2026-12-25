@@ -21,6 +21,7 @@
       "package": "com.closeth.app"
     },
     "web": {
+      "output": "single",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [

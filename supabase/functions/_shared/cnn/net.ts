@@ -1,7 +1,8 @@
 // Kleine rekenkern voor de eigen kledingherkenner (MobileNetV3), zonder
 // afhankelijkheden. Voert de lagenlijst uit die ml/export.py wegschrijft.
 import { pointwiseFast, spatialFast } from "./kernel.ts";
-import { FLOATS, SPEC, WEIGHTS_INT8 } from "./weights.ts";
+// Van GitHub en niet uit deze map: te groot om te uploaden. Opnieuw getraind? Zie ml/README.md, "Online zetten".
+import { FLOATS, SPEC, WEIGHTS_INT8 } from "https://raw.githubusercontent.com/GuusArts/Closeth/c498c406f347bbbebff72de23fdb0a442ed78e25/supabase/functions/_shared/cnn/weights.ts";
 
 type WeightRef = [offset: number, size: number, scale: number];
 export interface Dense { in: number; out: number; act: string; w: WeightRef; b: number }

@@ -150,7 +150,7 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
                     <Hanger kind={kind} width={step * HANGER[kind]} />
                   </View>
                 )}
-                {item && <Cutout item={item} width={step * 0.94} height={height - bodyTop - (kind === "shelf" ? 1 : 8)} align={kind === "shelf" ? "bottom" : "top"} style={{ marginTop: bodyTop }} />}
+                {item && <Cutout item={item} width={step * 0.94} height={height - bodyTop - (kind === "shelf" ? 1 : 8)} align={kind === "shelf" ? "bottom" : "top"} later={Math.abs(i - index) > 1} style={{ marginTop: bodyTop }} />}
                 {!item && <Text style={[styles.count, { marginTop: height / 2 - 9 }]}>geen</Text>}
               </Animated.View>
             </Pressable>

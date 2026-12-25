@@ -1,10 +1,11 @@
 import { router } from "expo-router";
 import { useMemo } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Cutout } from "@/components/Cutout";
 import { EmptyState } from "@/components/EmptyState";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
+import { Alert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api";
 import { dayLabel, localDay, unwear } from "@/lib/daily";
 import { useItems, useWears } from "@/lib/data";

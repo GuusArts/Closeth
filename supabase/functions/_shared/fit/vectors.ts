@@ -1,8 +1,8 @@
 // Bekijkt foto's een keer en bewaart wat de rest van de app nodig heeft:
 // de getallen voor het pasmodel en het uitgeknipte kledingstuk.
 import type { SupabaseClient } from "../deps.ts";
-import { cutout } from "../cnn/cutout.ts";
-import { refine } from "../cnn/refine.ts";
+import { HttpError } from "../http.ts";
+import { packMask } from "../cnn/mask.ts";
 import { interpret, look } from "../cnn/recognize.ts";
 import { FIT_VERSION, type FitItem, fitVector } from "./score.ts";
 
@@ -12,29 +12,32 @@ export const PER_REQUEST = 1;
 export interface Photo { path: string; cutout_path?: string | null; cutout_ratio?: number | null; quality?: number }
 export interface Seen { fit_vector: number[]; fit_version: number; cutout_path: string | null; cutout_ratio: number | null }
 
-/** Knipt het kledingstuk uit een foto en bewaart de uitsnede naast het origineel. */
-export async function cutPhoto(supabase: SupabaseClient, path: string, seen: ReturnType<typeof look>, category?: string | null): Promise<Omit<Photo, "path">> {
-  // Alleen stof strijken en recht hangen: bij schoenen en tassen horen schaduw en houding bij de vorm.
+type Cut = Omit<Photo, "path">;
+
+/** Laat cut-photo het kledingstuk uitknippen, namens dezelfde gebruiker (auth = de Authorization-kop van het verzoek). */
+export async function requestCut(auth: string, path: string, seen: ReturnType<typeof look>, category?: string | null): Promise<Cut> {
   const guess = interpret(seen), kind = category ?? guess.category;
-  const cloth = kind === "shoes" || kind === "accessory" ? undefined : kind === "bottom" ? "bottom" : "top";
   // Twijfelt het netwerk over de soort, dan wel strijken maar de vorm met rust laten.
   const hang = !guess.uncertain.includes("category") && guess.category === kind;
-  const cut = await cutout(seen.photo, refine(seen.photo, seen.mask), cloth, hang);
-  const none = { cutout_path: null, cutout_ratio: null, quality: 0 };
-  if (!cut) return none;
-  const [folder, ...rest] = path.split("/");
-  const target = `${folder}/cutout/${rest.at(-1)!.replace(/\.\w+$/, "")}.png`;
-  const { error } = await supabase.storage.from("wardrobe").upload(target, cut.png, { contentType: "image/png", upsert: true });
-  if (error) {
-    console.error("uitknippen niet bewaard", path, error.message);
-    return none;
+  const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/cut-photo?${new URLSearchParams({ path, kind, hang: hang ? "1" : "0" })}`;
+  const headers = { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY")!, "Content-Type": "application/octet-stream" };
+  const body = packMask(seen.mask);
+  // Als twee foto's toevallig op dezelfde server landen kan de rekentijd op raken; even later gaat het wel.
+  for (let turn = 0; turn < 4; turn++) {
+    if (turn) await new Promise((r) => setTimeout(r, 300 + Math.random() * 900 * turn));
+    const res = await fetch(url, { method: "POST", headers, body });
+    if (res.ok) return await res.json();
+    const why = await res.text();
+    console.error("uitknippen mislukt", res.status, path, why.slice(0, 200));
+    if (res.status < 500 && res.status !== 429) break;
   }
-  return { cutout_path: target, cutout_ratio: cut.ratio, quality: cut.quality };
+  throw new HttpError(503, "Uitknippen lukte niet. Probeer het zo nog eens");
 }
 
 /** Vult aan wat ontbreekt. Geeft terug hoeveel stukken nog moeten in een volgend verzoek. */
 export async function ensureVectors(
   supabase: SupabaseClient,
+  auth: string,
   items: (FitItem & { id: string; image_path: string | null })[],
   limit = PER_REQUEST,
 ): Promise<number> {
@@ -46,9 +49,10 @@ export async function ensureVectors(
     if (data?.type === "image/jpeg") {
       try {
         const looked = look(new Uint8Array(await data.arrayBuffer()));
-        const { quality: _, ...cut } = await cutPhoto(supabase, item.image_path!, looked, item.category);
+        const { quality: _, ...cut } = await requestCut(auth, item.image_path!, looked, item.category);
         seen = { ...cut, fit_vector: fitVector(looked), fit_version: FIT_VERSION } as Seen;
       } catch (err) {
+        if (err instanceof HttpError) throw err; // de server was te druk; aan de foto ligt het niet
         console.error("foto niet te lezen", item.id, err instanceof Error ? err.message : err);
       }
     }

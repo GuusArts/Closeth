@@ -26,6 +26,9 @@ enable_confirmations = false
 [functions.classify-item]
 verify_jwt = true
 
+[functions.cut-photo]
+verify_jwt = true
+
 [functions.rate-outfit]
 verify_jwt = true
 

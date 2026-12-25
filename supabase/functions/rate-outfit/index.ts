@@ -23,7 +23,7 @@ const uuids = (list: unknown, max: number): string[] =>
 
 serve(async (req) => {
   const body = await req.json().catch(() => ({}));
-  const { supabase } = await userClient(req);
+  const { supabase } = await userClient(req), auth = req.headers.get("Authorization")!;
 
   if (body.prepare === true) {
     const { data, error } = await supabase
@@ -31,7 +31,7 @@ serve(async (req) => {
       .not("image_path", "is", null).or(`fit_version.is.null,fit_version.neq.${FIT_VERSION}`).limit(50);
     if (error) throw error;
     const items = (data ?? []) as Row[];
-    return { pending: await ensureVectors(supabase, items), done: Math.min(items.length, PER_REQUEST) };
+    return { pending: await ensureVectors(supabase, auth, items), done: Math.min(items.length, PER_REQUEST) };
   }
 
   if (body.suggest === true) {
@@ -76,7 +76,7 @@ serve(async (req) => {
   const { data, error } = await supabase.from("clothing_items").select(FIELDS).in("id", ids);
   if (error) throw error;
   const items = (data ?? []) as Row[];
-  const pending = await ensureVectors(supabase, items);
+  const pending = await ensureVectors(supabase, auth, items);
   if (pending > 0) return { pending };
 
   const rated = items.filter(canRate);

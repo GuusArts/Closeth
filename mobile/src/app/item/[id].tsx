@@ -1,7 +1,8 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ItemStage } from "@/components/ItemStage";
+import { Alert } from "@/lib/alert";
 import { dayLabel } from "@/lib/daily";
 import { Button } from "@/components/Button";
 import { ItemEditor, fieldsFrom, type ItemFields } from "@/components/ItemEditor";

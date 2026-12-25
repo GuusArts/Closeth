@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <!-- cover: de app loopt door achter de balk onderin. maximum-scale: iPhone zoomt niet in op een invoerveld. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <meta name="description" content="Al je kleren aan één rek, en elke dag een outfit die klopt." />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="color-scheme" content="light" />
+    <meta name="format-detection" content="telephone=no" />
+    <!-- Zet op beginscherm: opent zonder adresbalk, met eigen icoon. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Closeth" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #ffffff;
+      }
+      body {
+        overflow: hidden;
+        overscroll-behavior: none;
+        -webkit-text-size-adjust: 100%;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      input,
+      textarea {
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      #laden {
+        margin: auto;
+        animation: hang 1.6s ease-in-out infinite alternate;
+        transform-origin: 50% 0;
+      }
+      @keyframes hang {
+        from {
+          transform: rotate(-4deg);
+        }
+        to {
+          transform: rotate(4deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #laden {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>Zet JavaScript aan om Closeth te gebruiken.</noscript>
+    <div id="root">
+      <svg id="laden" width="104" height="46" viewBox="0 0 130 58" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M65 26V15a7 7 0 1 1 7-7M65 26L10 50H120Z" />
+      </svg>
+    </div>
+  </body>
+</html>

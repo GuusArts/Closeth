@@ -5,9 +5,13 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { Platform } from "react-native";
+import { AlertHost } from "@/components/AlertHost";
 import { IconButton } from "@/components/IconButton";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { colors, fonts } from "@/lib/theme";
+
+// Ook als je op een stuk begint (link, of opnieuw geladen in de browser) kun je terug naar het rek.
+export const unstable_settings = { anchor: "(tabs)" };
 
 SplashScreen.preventAutoHideAsync();
 
@@ -77,6 +81,7 @@ export default function RootLayout() {
     <AuthProvider>
       <StatusBar style="dark" />
       <RootNavigator />
+      <AlertHost />
     </AuthProvider>
   );
 }

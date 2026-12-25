@@ -1,6 +1,5 @@
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
-import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
@@ -20,6 +19,7 @@ import { findProducts, readLink } from "@/lib/find";
 import { hangProduct, type Job, useIntake } from "@/lib/intake";
 import { CATEGORY_ICONS } from "@/lib/icons";
 import { useTabBarSpace } from "@/lib/layout";
+import { openOutside } from "@/lib/outside";
 import { linkIn, type Product } from "@/lib/product";
 import { SHOPS, useIdeas } from "@/lib/shop";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
@@ -42,7 +42,7 @@ export default function Shop() {
   const half = (width - PAGE * 2 - space.md) / 2, third = (width - PAGE * 2 - space.lg * 2) / 3;
 
   /** Opent een winkel in de app; in een browser kan dat niet en gaat hij ernaast open. */
-  const visit = (url: string) => (Platform.OS === "web" ? Linking.openURL(url) : router.push({ pathname: "/shop/browse", params: { url } }));
+  const visit = (url: string) => (Platform.OS === "web" ? openOutside(url) : router.push({ pathname: "/shop/browse", params: { url } }));
 
   async function go(input: string) {
     const value = input.trim();
@@ -72,8 +72,9 @@ export default function Shop() {
       else if (res.ready) setFound({ kind: "note", text: `Niets gevonden voor "${value}".`, url: res.searchUrl });
       else {
         // Zonder zoeksleutel zoek je bij Google Shopping; van daaruit hang je het net zo op.
-        setFound(Platform.OS === "web" ? { kind: "note", text: "De resultaten staan in een nieuw tabblad. Kopieer daar een productlink en plak hem hier.", url: res.searchUrl } : { kind: "none" });
-        visit(res.searchUrl);
+        const opened = visit(res.searchUrl);
+        const where = opened ? "De resultaten staan ernaast." : "Zoek verder bij Google Shopping.";
+        setFound(Platform.OS === "web" ? { kind: "note", text: `${where} Kopieer daar een productlink en plak hem hier.`, url: res.searchUrl } : { kind: "none" });
       }
     } catch (err) {
       setFound({ kind: "note", text: errorMessage(err) });
@@ -187,7 +188,9 @@ export default function Shop() {
             )}
 
             {!loading && jobs.length === 0 && wishes.length === 0 && (
-              <Text style={[type.body, { color: colors.muted }]}>Open een winkel en tik bij iets moois op Op proef. Het komt hier te hangen, en je probeert het aan het rek bij je eigen kleren.</Text>
+              <Text style={[type.body, { color: colors.muted }]}>
+                {Platform.OS === "web" ? "Open een winkel, kopieer de link van iets moois en tik hier op Plak." : "Open een winkel en tik bij iets moois op Op proef."} Het komt hier te hangen, en je probeert het aan het rek bij je eigen kleren.
+              </Text>
             )}
             {(ideas || thinking || error) && <Text style={styles.heading}>Dit mist nog in je kast</Text>}
             {thinking && !ideas && (

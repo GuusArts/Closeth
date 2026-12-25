@@ -77,7 +77,16 @@ venv/bin/python evaluate.py run data && venv/bin/python export.py run
 ```
 
 `train.py` duurt ongeveer een uur op vier processorkernen. `export.py` schrijft
-`supabase/functions/_shared/cnn/weights.ts`; daarna de functie opnieuw uploaden.
+`supabase/functions/_shared/cnn/weights.ts`. Zet het daarna online (hieronder).
+
+## Online zetten
+
+De getallen van de netwerken zijn samen 10 MB en Supabase neemt zonder Docker maar 5 MB per upload aan. Daarom gaan ze
+niet mee: `net.ts`, `scissors.ts` en `points.ts` halen hun getallen van GitHub, op een vaste commit. Na het trainen:
+
+1. Commit en push het nieuwe `weights.ts`, `scissors_weights.ts` of `points_weights.ts`.
+2. Zet de code van die commit in de importregel bovenin het bijbehorende bestand.
+3. Upload de functies opnieuw (zie de hoofd-README).
 
 ## Hoe het werkt
 

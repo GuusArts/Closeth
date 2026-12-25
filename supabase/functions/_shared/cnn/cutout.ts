@@ -179,7 +179,22 @@ const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
   return c;
 });
 
-async function png(raw: Uint8Array, width: number, height: number): Promise<Uint8Array> {
+/**
+ * Bewaart per rij het verschil met de rij erboven (PNG-filter 2) en rondt kleuren af op vieren. Dat zie je
+ * niet, maar de uitsnede wordt ruim twee keer zo klein, en je hele rek staat dus sneller op je scherm.
+ */
+function byRow(raw: Uint8Array, width: number): Uint8Array {
+  const line = 1 + width * 4, out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) if ((i % line) % 4) raw[i] = raw[i] > 253 ? 255 : (raw[i] + 2) & 252;
+  for (let a = 0; a < raw.length; a += line) {
+    out[a] = 2;
+    for (let i = a + 1; i < a + line; i++) out[i] = raw[i] - (a ? raw[i - line] : 0);
+  }
+  return out;
+}
+
+async function png(pixels: Uint8Array, width: number, height: number): Promise<Uint8Array> {
+  const raw = byRow(pixels, width);
   const packed = new Uint8Array(await new Response(new Blob([raw as BlobPart]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
   const chunk = (type: string, body: Uint8Array) => {
     const out = new Uint8Array(body.length + 12), view = new DataView(out.buffer);

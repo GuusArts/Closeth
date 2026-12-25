@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AddSheet } from "@/components/AddSheet";
@@ -14,6 +14,7 @@ import { RackThread } from "@/components/RackThread";
 import { Rail } from "@/components/Rail";
 import { fitWord, SCORE_DOT, ScoreDot } from "@/components/ScoreDot";
 import { TodaySheet } from "@/components/TodaySheet";
+import { Alert } from "@/lib/alert";
 import { errorMessage, prepareItems, type Wish } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { useWardrobeChanges } from "@/lib/changes";

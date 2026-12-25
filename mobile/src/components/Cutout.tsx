@@ -10,11 +10,13 @@ interface Props {
   height: number;
   /** Waar het stuk tegenaan zit: bovenaan (hanger) of onderaan (plank). */
   align?: "top" | "center" | "bottom";
+  /** Niet meteen in beeld: eerst de andere foto's ophalen. */
+  later?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
 /** Je eigen kledingstuk, uitgeknipt. Lukte dat niet, dan de foto zelf met ronde hoeken. */
-export function Cutout({ item, width, height, align = "center", style }: Props) {
+export function Cutout({ item, width, height, align = "center", later, style }: Props) {
   const url = useSignedUrl("wardrobe", item.cutout_path);
   const justify = align === "top" ? "flex-start" : align === "bottom" ? "flex-end" : "center";
   if (item.cutout_path) {
@@ -26,6 +28,7 @@ export function Cutout({ item, width, height, align = "center", style }: Props) 
           contentFit="contain"
           contentPosition={align === "center" ? "center" : align}
           transition={150}
+          priority={later ? "low" : "high"}
           accessible={false}
         />
       </View>

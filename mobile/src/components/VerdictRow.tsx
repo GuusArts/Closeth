@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api";
 import { setVerdict, type Verdict } from "@/lib/daily";
 import { colors, space, type } from "@/lib/theme";
