@@ -1,10 +1,11 @@
 // Gegenereerd door ml/wasm/build.mjs uit kernel.wat. Niet met de hand aanpassen.
-const CODE = "AGFzbQEAAAABFgJgB39/f39/f38AYAh/f39/f39/fwADAwIAAQUDAQAQByADBm1lbW9yeQIACXBvaW50d2lzZQAAB3NwYXRpYWwAAQqMBQLyAgINfwR7IAZBAnQhEwJAA0AgByAGTw0BIAYgB2shCCAIQYAISwRAQYAIIQgLIAhBAnQhDUEAIQkCQANAIAkgBU8NASADIAkgE2wgB0ECdGpqIQ4gAiAJQQJ0av0JAgAhFEEAIQsDQCAOIAtqIBT9CwQAIAtBEGoiCyANSQ0ACyABIAkgBGxBAnRqIQwgACAHQQJ0aiEPQQAhCgJAA0AgCiAETw0BIAz9CQIAIRQgDP0JAgQhFSAM/QkCCCEWIAz9CQIMIRcgDyATaiEQIBAgE2ohESARIBNqIRJBACELA0AgDiALaiAOIAtq/QAEACAUIA8gC2r9AAQA/eYBIBUgECALav0ABAD95gH95AEgFiARIAtq/QAEAP3mASAXIBIgC2r9AAQA/eYB/eQB/eQB/eQB/QsEACALQRBqIgsgDUkNAAsgEiATaiEPIAxBEGohDCAKQQRqIQoMAAsLIAlBAWohCQwACwsgByAIaiEHDAALCwuVAgMHfwF7An8gA0ECdCEQIBAgBWwhEQNAQQAhCSAAIQwDQCAC/QAEACEPIAEhDiAMIQ1BACEKA0BBACELIAVBAUYEQANAIA8gDv0JAgAgDSALQQJ0av0ABAD95gH95AEhDyAOQQRqIQ4gC0EBaiILIARJDQALBQNAIA8gDv0JAgAgDSALQQJ0av0ABAAgDSALQQJ0av0ABBD9DQABAgMICQoLEBESExgZGhv95gH95AEhDyAOQQRqIQ4gC0EBaiILIARJDQALCyANIBBqIQ0gCkEBaiIKIARJDQALIAIgD/0LBAAgAkEQaiECIAwgBUEEdGohDCAJQQRqIgkgB0kNAAsgACARaiEAIAhBAWoiCCAGSQ0ACws=";
+const CODE = "AGFzbQEAAAABHwNgB39/f39/f38AYAh/f39/f39/fwBgBn9/f39/fwADBAMAAQIFAwEAEAcoBAZtZW1vcnkCAAlwb2ludHdpc2UAAAdzcGF0aWFsAAEFdGhyZWUAAgrEBwPyAgINfwR7IAZBAnQhEwJAA0AgByAGTw0BIAYgB2shCCAIQYAISwRAQYAIIQgLIAhBAnQhDUEAIQkCQANAIAkgBU8NASADIAkgE2wgB0ECdGpqIQ4gAiAJQQJ0av0JAgAhFEEAIQsDQCAOIAtqIBT9CwQAIAtBEGoiCyANSQ0ACyABIAkgBGxBAnRqIQwgACAHQQJ0aiEPQQAhCgJAA0AgCiAETw0BIAz9CQIAIRQgDP0JAgQhFSAM/QkCCCEWIAz9CQIMIRcgDyATaiEQIBAgE2ohESARIBNqIRJBACELA0AgDiALaiAOIAtq/QAEACAUIA8gC2r9AAQA/eYBIBUgECALav0ABAD95gH95AEgFiARIAtq/QAEAP3mASAXIBIgC2r9AAQA/eYB/eQB/eQB/eQB/QsEACALQRBqIgsgDUkNAAsgEiATaiEPIAxBEGohDCAKQQRqIQoMAAsLIAlBAWohCQwACwsgByAIaiEHDAALCwuVAgMHfwF7An8gA0ECdCEQIBAgBWwhEQNAQQAhCSAAIQwDQCAC/QAEACEPIAEhDiAMIQ1BACEKA0BBACELIAVBAUYEQANAIA8gDv0JAgAgDSALQQJ0av0ABAD95gH95AEhDyAOQQRqIQ4gC0EBaiILIARJDQALBQNAIA8gDv0JAgAgDSALQQJ0av0ABAAgDSALQQJ0av0ABBD9DQABAgMICQoLEBESExgZGhv95gH95AEhDyAOQQRqIQ4gC0EBaiILIARJDQALCyANIBBqIQ0gCkEBaiIKIARJDQALIAIgD/0LBAAgAkEQaiECIAwgBUEEdGohDCAJQQRqIgkgB0kNAAsgACARaiEAIAhBAWoiCCAGSQ0ACwu2AgIGfwl7IANBAnQhCyAB/QkCACEMIAH9CQIEIQ0gAf0JAgghDiAB/QkCDCEPIAH9CQIQIRAgAf0JAhQhESAB/QkCGCESIAH9CQIcIRMgAf0JAiAhFANAQQAhByAAIQggCCALaiEJIAkgC2ohCgNAIAIgAv0ABAAgDCAI/QAEAP3mASANIAj9AAQE/eYB/eQBIA4gCP0ABAj95gEgDyAJ/QAEAP3mAf3kAf3kASAQIAn9AAQE/eYBIBEgCf0ABAj95gH95AEgEiAK/QAEAP3mASATIAr9AAQE/eYBIBQgCv0ABAj95gH95AH95AH95AH95AH95AH9CwQAIAJBEGohAiAIQRBqIQggCUEQaiEJIApBEGohCiAHQQRqIgcgBUkNAAsgACALaiEAIAZBAWoiBiAESQ0ACws=";
 
 interface Core {
   memory: WebAssembly.Memory;
   pointwise(x: number, w: number, b: number, y: number, inn: number, out: number, size: number): void;
   spatial(x: number, w: number, y: number, wide: number, k: number, s: number, rows: number, cols: number): void;
+  three(x: number, w: number, y: number, wide: number, rows: number, cols: number): void;
 }
 let core: Core | null | undefined;
 
@@ -50,7 +51,7 @@ export function spatialFast(
   X: Float32Array, w: Float32Array, b: Float32Array, inn: number, out: number, n: number, k: number, s: number, m: number, dw: boolean,
 ): Float32Array | undefined {
   const pad = k >> 1, wide = n + 2 * pad + 12, cols = (m + 3) & ~3, image = wide * (n + 2 * pad + 1);
-  const px = 4, pw = px + image * (dw ? 1 : inn), py = pw + ((k * k + 3) & ~3);
+  const px = 4, pw = px + image * (dw ? 1 : inn), py = pw + ((w.length + 3) & ~3);
   const kern = open(py + cols * m);
   if (!kern) return undefined;
   const { core, f } = kern, y = new Float32Array(out * m * m);
@@ -59,13 +60,14 @@ export function spatialFast(
     for (let r = 0; r < n; r++) f.set(X.subarray((c * n + r) * n, (c * n + r + 1) * n), at + (r + pad) * wide + pad);
   };
   if (!dw) for (let c = 0; c < inn; c++) place(c, px + c * image);
+  f.set(w, pw);
   for (let o = 0; o < out; o++) {
     f.fill(b[o], py, py + cols * m);
     if (dw) place(o, px);
     for (let c = 0; c < (dw ? 1 : inn); c++) {
-      const from = (dw ? o : o * inn + c) * k * k;
-      f.set(w.subarray(from, from + k * k), pw);
-      core.spatial((px + c * image) * 4, pw * 4, py * 4, wide, k, s, m, cols);
+      const from = pw + (dw ? o : o * inn + c) * k * k, at = px + c * image;
+      if (k === 3 && s === 1) core.three(at * 4, from * 4, py * 4, wide, m, cols);
+      else core.spatial(at * 4, from * 4, py * 4, wide, k, s, m, cols);
     }
     for (let r = 0; r < m; r++) y.set(f.subarray(py + r * cols, py + r * cols + m), (o * m + r) * m);
   }

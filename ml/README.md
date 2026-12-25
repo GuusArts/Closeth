@@ -1,7 +1,8 @@
 # Eigen modellen
 
 Drie kleine netwerken: **herkennen** wat het is, **uitknippen** voor aan de rail en **passen** (hoe goed
-stukken bij elkaar horen). Een vierde, de **kleermaker** voor 3D, staat op pauze en zit niet in de app.
+stukken bij elkaar horen). Een vierde, de **kleermaker**, wijst hals, boorden en zoom aan. Dat gebruikt de app om kleding
+recht te hangen; de rest van de 3D staat op pauze.
 
 # 1. Herkennen
 
@@ -86,6 +87,21 @@ venv/bin/python evaluate.py run data && venv/bin/python export.py run
 - **Eerlijke test:** de telefoonfoto's zijn gesplitst per inzender, dus het netwerk heeft nooit iets van de testpersonen gezien.
 - **Klein genoeg voor de server:** gewichten zijn afgerond naar 8 bits en `cnn/net.ts` rekent alles uit zonder externe bibliotheek. Het zware rekenwerk zit in een kleine WebAssembly-kern (`ml/wasm`), die twee tot vijf keer zo snel is als gewone code.
 
+## Een bibliotheek om mee te vergelijken: geprobeerd, niet gebruikt
+
+Het idee: vergelijk een nieuwe foto met duizenden kledingstukken waarvan we alles al weten, en laat de stukken die er het
+meest op lijken meestemmen. Getest met 18.500 stukken uit het tweedehands-archief, op foto's die niemand kende.
+
+| | Netwerk op zijn best | Met bibliotheek op zijn best |
+|---|---|---|
+| Patroon goed | 71,1% | 70,4% (verschil valt binnen de ruis) |
+| Patroon, elke soort even zwaar | 60,9% | 62,1% |
+| Materiaal goed / elke soort even zwaar | 64,7% / 53,4% | 64,3% / 54,7% |
+
+Eerst leek het 3 punten te winnen. Dat kwam doordat de bibliotheek vaker "effen" en "katoen" zei, de meest voorkomende
+antwoorden; prints herkende hij juist minder vaak (45% werd 28%). Bij de soort kledingstuk hielp het ook niet. Daarom zit
+dit niet in de app. Voor de **vorm** werkt een bibliotheek wel, zie Recht hangen.
+
 # 2. Uitknippen
 
 Een apart netwerk (`distill.py`) zegt per beeldpunt of het bij het kledingstuk hoort. Het kijkt op
@@ -143,8 +159,41 @@ Daarna, in de app:
 - Een tiende van de vorm blijft staan, anders lijkt het van karton. Schoenen en accessoires worden niet gestreken.
 
 Een getraind strijkmodel is ook geprobeerd; dat voegde niets toe. Wat niet lukt: scherpe, diepe vouwen met een
-harde schaduwrand blijven deels zichtbaar, en een kledingstuk dat scheef ligt wordt niet rechtgetrokken.
-De gewone foto blijft altijd bewaard en is in de app met een tik te zien.
+harde schaduwrand blijven deels zichtbaar. De gewone foto blijft altijd bewaard en is in de app met een tik te zien.
+
+## Recht hangen
+
+`straighten.ts` maakt van een scheef neergelegd stuk een stuk dat netjes hangt, met je eigen stof:
+
+1. Het puntennetwerk van de kleermaker (zie 4) wijst hals, schouders, boorden, zoom, taille en pijpen aan. Zo krijgt elk punt
+   van de rand een vaste betekenis.
+2. Links en rechts worden gemiddeld. Zit een mouw aan een kant tegen het lijf geplakt, dan komt de kier van de andere kant.
+3. De **vormenbibliotheek** (`shapes.py`, `shapes.ts`) trekt de rand een klein beetje (30%) naar de vijf nette stukken die er
+   het meest op lijken. Die bibliotheek is gemaakt van 4.623 bestaande kledingstukken, samengevoegd tot 214 voorbeeldvormen.
+4. De stof wordt zacht in de nieuwe rand getrokken. Punten mogen langs de rand schuiven, zodat een print rustig blijft.
+
+Het stuk blijft zoals het was als het netwerk twijfelt, als de stof te veel zou rekken, als de vorm nergens op lijkt of als er
+een groot gat in de uitsnede zit. Schoenen en accessoires doen niet mee.
+
+Gemeten door 200 nette productfoto's scheef, golvend en rafelig te maken en ze daarna recht te hangen, met een bibliotheek
+waar deze stukken niet in zaten:
+
+| | Scheef | Recht gehangen |
+|---|---|---|
+| Overlap met het origineel | 86,1% | 93,4% |
+| Links en rechts ongelijk (deel van de maat) | 5,0% | 2,2% |
+| Afwijking van het 3D-patroon van de kleermaker | 5,5% | 4,7% |
+
+Bij 80% van de stukken durft hij het aan; bij 3% daarvan werd de overlap iets slechter, hoogstens 1,7 punt. De bibliotheek zelf
+maakt de rand maar 4 tot 5% nauwkeuriger; hij is vooral nuttig om vreemde vormen te herkennen en met rust te laten. Echt
+asymmetrische kleding (een schuine zoom, een schouder bloot) wordt te symmetrisch als de grenzen dat niet tegenhouden.
+
+De productfoto's komen uit Polyvore (zie Trainingsdata). In de app zitten alleen omtrekken die elk het gemiddelde zijn van
+minstens drie stukken: geen foto's en geen herkenbaar product.
+
+```bash
+venv/bin/python shapes.py data punten.pt
+```
 
 # 3. Passen
 
@@ -210,7 +259,7 @@ python train.py b.pt 800 0.003 && python teach.py b.pt real1
 ```
 
 ```bash
-python train.py c.pt 2000 0.0028 b.pt real1 && python export.py c.pt ../../tailor/src/net.json
+python train.py c.pt 2000 0.0028 b.pt real1 && python export.py c.pt ../../tailor/src/net.json ../../supabase/functions/_shared/cnn/points_weights.ts
 ```
 
 # Alles opnieuw trainen

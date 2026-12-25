@@ -14,9 +14,12 @@ export interface Seen { fit_vector: number[]; fit_version: number; cutout_path: 
 
 /** Knipt het kledingstuk uit een foto en bewaart de uitsnede naast het origineel. */
 export async function cutPhoto(supabase: SupabaseClient, path: string, seen: ReturnType<typeof look>, category?: string | null): Promise<Omit<Photo, "path">> {
-  // Alleen stof strijken: bij schoenen en tassen hoort de schaduw bij de vorm.
-  const kind = category ?? interpret(seen).category;
-  const cut = await cutout(seen.photo, refine(seen.photo, seen.mask), kind !== "shoes" && kind !== "accessory");
+  // Alleen stof strijken en recht hangen: bij schoenen en tassen horen schaduw en houding bij de vorm.
+  const guess = interpret(seen), kind = category ?? guess.category;
+  const cloth = kind === "shoes" || kind === "accessory" ? undefined : kind === "bottom" ? "bottom" : "top";
+  // Twijfelt het netwerk over de soort, dan wel strijken maar de vorm met rust laten.
+  const hang = !guess.uncertain.includes("category") && guess.category === kind;
+  const cut = await cutout(seen.photo, refine(seen.photo, seen.mask), cloth, hang);
   const none = { cutout_path: null, cutout_ratio: null, quality: 0 };
   if (!cut) return none;
   const [folder, ...rest] = path.split("/");

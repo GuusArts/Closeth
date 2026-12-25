@@ -62,8 +62,8 @@ verkleinen en uploaden, regel aanmaken, `classify-item` aanroepen. Sluit je de a
 
 ## AI-providers en terugval
 
-Herkennen, uitknippen en strijken gebeurt in één verzoek: `classify-item` bewaart naast de kenmerken een
-PNG met doorzichtige achtergrond (`cutout_path`) en een korte getallenrij voor het pasmodel
+Herkennen, uitknippen, strijken en recht hangen gebeurt in één verzoek (samen ongeveer een seconde rekentijd; de gratis
+server staat er twee toe): `classify-item` bewaart naast de kenmerken een PNG met doorzichtige achtergrond (`cutout_path`) en een korte getallenrij voor het pasmodel
 (`fit_vector`). `rate-outfit` vult dat aan voor oudere stukken en beoordeelt outfits.
 
 Kleding herkennen doet een eigen neuraal netwerk in `classify-item`, zonder externe

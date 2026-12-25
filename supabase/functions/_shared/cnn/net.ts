@@ -22,7 +22,7 @@ export interface Tensor { data: Float32Array; c: number; n: number }
 
 export const spec: Spec = JSON.parse(SPEC);
 
-function bytes(b64: string): Uint8Array {
+export function bytes(b64: string): Uint8Array {
   // Ingebouwd waar dat kan; anders zelf, in blokken van vier tekens (sneller dan atob bij megabytes).
   const native = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
   if (native) return native.call(Uint8Array, b64);
@@ -65,7 +65,7 @@ function activate(x: Float32Array, act: string) {
   }
 }
 
-function dense(x: Float32Array, d: Dense, from: Bank): Float32Array {
+export function dense(x: Float32Array, d: Dense, from: Bank): Float32Array {
   const { w, b } = from(d);
   const y = new Float32Array(d.out);
   for (let o = 0, k = 0; o < d.out; o++) {
@@ -133,7 +133,7 @@ function spatial(x: Tensor, l: Conv, source: Bank): Tensor {
 }
 
 /** Een convolutie met de activatie erna. */
-function conv(x: Tensor, l: Conv, from: Bank): Tensor {
+export function conv(x: Tensor, l: Conv, from: Bank): Tensor {
   const y = l.k === 1 ? pointwise(x, l, from) : spatial(x, l, from);
   activate(y.data, l.act);
   return y;

@@ -2,6 +2,7 @@
 import type { Pixels } from "./image.ts";
 import { iron } from "./iron.ts";
 import type { Mask } from "./net.ts";
+import { straighten } from "./straighten.ts";
 
 const MAX_SIDE = 960;
 
@@ -117,8 +118,11 @@ function cleanRim(raw: Uint8Array, w: number, h: number) {
   }
 }
 
-/** pressed: ook strijken. undefined als het masker niet te vertrouwen is; de app toont dan gewoon de foto. */
-export async function cutout(photo: Pixels, mask: Mask, pressed = false): Promise<CutoutResult | undefined> {
+/**
+ * cloth: het is kleding (geen schoen of tas), dus strijken; "bottom" is een broek of rok. hang: ook recht hangen.
+ * undefined als het masker niet te vertrouwen is; de app toont dan gewoon de foto.
+ */
+export async function cutout(photo: Pixels, mask: Mask, cloth?: "top" | "bottom", hang = false): Promise<CutoutResult | undefined> {
   const n = mask.n, scale = n / Math.max(photo.width, photo.height);
   const w = photo.width * scale, h = photo.height * scale, left = (n - w) / 2, top = (n - h) / 2;
   const keep = mainParts(Uint8Array.from(mask.data, (v) => (v > 0 ? 1 : 0)), n);
@@ -160,10 +164,11 @@ export async function cutout(photo: Pixels, mask: Mask, pressed = false): Promis
     }
   }
   cleanRim(raw, ow, oh);
-  if (pressed) iron(raw, ow, oh, 1);
+  if (cloth) iron(raw, ow, oh, 1);
+  const flat = { raw, width: ow, height: oh }, neat = (cloth && hang && straighten(flat, cloth === "bottom")) || flat;
   return {
-    png: await png(raw, ow, oh),
-    ratio: Math.round(ow / oh * 1000) / 1000,
+    png: await png(neat.raw, neat.width, neat.height),
+    ratio: Math.round(neat.width / neat.height * 1000) / 1000,
     quality: judge(photo, mask, keep, area, share, { l: left, r: left + w, t: top, b: top + h }),
   };
 }
