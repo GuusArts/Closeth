@@ -7,7 +7,7 @@ import { useUserId } from "@/lib/auth";
 import { click, done } from "@/lib/feel";
 import { openOutside } from "@/lib/outside";
 import { readPasted } from "@/lib/pasted";
-import { canSearch, type Found, lensUrl, type Match, photosBehind, searchByPhoto, takePhoto } from "@/lib/photo-search";
+import { type Found, lensUrl, type Match, photosBehind, searchByPhoto, takePhoto } from "@/lib/photo-search";
 import { colors, PAGE, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Button } from "./Button";
@@ -43,14 +43,12 @@ function Finder({ item, onClose, onTaken }: Props) {
   const [picked, setPicked] = useState(0);
   // Een browser opent alleen direct na een tik een venster, dus het adres ligt al klaar. Na tien minuten verloopt het.
   const [lens, setLens] = useState<string>();
-  const [inApp, setInApp] = useState<boolean>();
   const path = item.image_path;
   useEffect(() => {
     if (!path) return;
     let gone = false;
     const renew = () => lensUrl(path).then((url) => !gone && setLens(url), (err) => !gone && setNote(errorMessage(err)));
     renew();
-    canSearch().then((can) => !gone && setInApp(can));
     const timer = setInterval(renew, 8 * 60 * 1000);
     return () => {
       gone = true;
@@ -75,17 +73,19 @@ function Finder({ item, onClose, onTaken }: Props) {
   }
 
   function search() {
+    if (!path) return;
     click();
-    if (inApp && path) {
-      return during("Zoeken met je foto…", { at: "paste" }, async () => {
-        const matches = await searchByPhoto(path);
-        if (matches.length) setStep({ at: "matches", matches });
-        else {
-          setNote("Niets gevonden dat hierop lijkt.");
-          setStep({ at: "paste" });
-        }
-      });
-    }
+    during("Zoeken bij alle winkels…", { at: "start" }, async () => {
+      const matches = await searchByPhoto(path);
+      if (matches.length) setStep({ at: "matches", matches });
+      else {
+        setNote("Niets gevonden dat hierop lijkt. Google kijkt bij nog meer winkels.");
+        setStep({ at: "start" });
+      }
+    });
+  }
+  function google() {
+    click();
     if (!lens) return;
     setNote(openOutside(lens) ? "" : "Je browser hield het venster tegen. Tik op Google openen.");
     setStep({ at: "paste" });
@@ -131,10 +131,11 @@ function Finder({ item, onClose, onTaken }: Props) {
 
       {step.at === "start" && (
         <>
-          <Text style={type.body}>Google zoekt met jouw foto hetzelfde stuk bij winkels. Een productfoto knipt bijna altijd mooier uit.</Text>
-          <Button label="Zoek met Google" icon="search" onPress={search} loading={inApp === undefined || (!inApp && !lens && !note)} />
+          <Text style={type.body}>Closeth zoekt met jouw foto hetzelfde stuk bij winkels. Een productfoto knipt bijna altijd mooier uit, en staat ook in 3D beter.</Text>
+          <Button label="Zoek bij winkels" icon="search" onPress={search} disabled={!path} />
+          <Button label="Zoek met Google" icon="external" variant="secondary" onPress={google} disabled={!lens} />
           <Button label="Ik heb al een foto of link" variant="secondary" onPress={() => setStep({ at: "paste" })} />
-          <Text style={styles.fine}>Alleen deze foto gaat naar Google, en pas na je tik.</Text>
+          <Text style={styles.fine}>Alleen deze foto gaat naar de productzoeker van Shopify of naar Google, en pas na je tik.</Text>
         </>
       )}
 
@@ -176,6 +177,7 @@ function Finder({ item, onClose, onTaken }: Props) {
       )}
 
       {step.at === "matches" && (
+        <>
         <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>
           {step.matches.map((m) => (
             <Pressable key={m.imageUrl} accessibilityRole="button" accessibilityLabel={`${m.title}, ${m.source ?? "winkel"}`} onPress={() => show({ images: [m.imageUrl] })} style={{ width: third, gap: 4 }}>
@@ -186,6 +188,8 @@ function Finder({ item, onClose, onTaken }: Props) {
             </Pressable>
           ))}
         </ScrollView>
+        <Button label="Staat hij er niet bij? Zoek met Google" icon="external" variant="secondary" onPress={google} disabled={!lens} />
+        </>
       )}
 
       {step.at === "choose" && (

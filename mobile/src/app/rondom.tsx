@@ -16,6 +16,7 @@ import { useItems, useShopItems } from "@/lib/data";
 import { click } from "@/lib/feel";
 import { saveOutfit } from "@/lib/outfits";
 import { hangOnRack } from "@/lib/rack-request";
+import { openQuick } from "@/lib/quick";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
@@ -215,7 +216,7 @@ export default function Around() {
             );
           })}
           {options.length === 0 && !loading && (
-            <Pressable accessibilityRole="button" onPress={() => router.push("/add-item")} style={styles.none}>
+            <Pressable accessibilityRole="button" onPress={() => openQuick()} style={styles.none}>
               <Icon name="add" size={18} color={colors.ink} weight="bold" />
               <Text style={[type.bodyMedium, { color: colors.ink }]}>Hang iets op voor deze plek</Text>
             </Pressable>

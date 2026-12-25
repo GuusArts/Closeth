@@ -1,16 +1,16 @@
 import type { BottomTabBarProps } from "expo-router/tabs";
-import { router } from "expo-router";
 import { Fragment, useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { click } from "@/lib/feel";
 import { useIntake } from "@/lib/intake";
+import { openQuick } from "@/lib/quick";
 import { colors, fonts, radius, TAB_BAR } from "@/lib/theme";
 import { Icon, type IconName } from "./Icon";
 
 const ICONS: Record<string, IconName> = { index: "wardrobe", outfits: "stack", shop: "shop", profile: "profile" };
 
-/** Tabbalk met in het midden de knop om iets nieuws op te hangen. */
+/** Tabbalk met in het midden de knop om overal snel iets op te hangen of te passen. */
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const busy = useIntake().filter((j) => j.state === "busy" || j.state === "waiting").length;
   return (
@@ -25,10 +25,10 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
                 <View style={styles.tab}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={busy ? `Kleding ophangen, ${busy} bezig` : "Kleding ophangen"}
+                    accessibilityLabel={busy ? `Snel iets ophangen of passen, ${busy} bezig` : "Snel iets ophangen of passen"}
                     onPress={() => {
                       click();
-                      router.push("/add-item");
+                      openQuick();
                     }}
                     style={({ pressed }) => [styles.add, pressed && { transform: [{ scale: 0.92 }] }]}
                   >

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
+import { flatOf } from "@/lib/fabric";
 import { useSignedUrls } from "@/lib/storage";
 import type { ClothingItem } from "@/lib/types";
 
@@ -17,7 +18,7 @@ export interface StagePiece {
   id: string;
   key: string;
   url: string;
-  meta: { category: string | null; subcategory: string | null; name: string | null; pattern: string | null; materials: string[]; over?: boolean };
+  meta: { category: string | null; subcategory: string | null; name: string | null; pattern: string | null; materials: string[]; fabric: string | null; over?: boolean };
 }
 
 export interface Stage3DProps {
@@ -71,12 +72,13 @@ export function readMessage(data: unknown): StageMessage | null {
 /** Kledingstukken klaarleggen voor het podium. Leeg zolang nog niet alle uitsneden binnen zijn. */
 export function usePieces(items: ClothingItem[], over?: string): StagePiece[] {
   const cut = items.filter((i) => i.cutout_path);
-  const urls = useSignedUrls("wardrobe", cut.map((i) => i.cutout_path));
-  if (cut.some((i) => !urls[i.cutout_path!])) return [];
+  // Aan het rek hangen de mouwen; om te naaien moeten ze wijd liggen.
+  const urls = useSignedUrls("wardrobe", cut.map((i) => flatOf(i.cutout_path!)));
+  if (cut.some((i) => !urls[flatOf(i.cutout_path!)])) return [];
   return cut.map((i) => ({
     id: i.id,
     key: `${i.cutout_path}/${i.fit_version ?? 0}`,
-    url: urls[i.cutout_path!],
-    meta: { category: i.category, subcategory: i.subcategory, name: i.name, pattern: i.pattern, materials: i.materials ?? [], over: i.id === over },
+    url: urls[flatOf(i.cutout_path!)],
+    meta: { category: i.category, subcategory: i.subcategory, name: i.name, pattern: i.pattern, materials: i.materials ?? [], fabric: i.fabric ?? null, over: i.id === over },
   }));
 }

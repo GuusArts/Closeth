@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import { AlertHost } from "@/components/AlertHost";
 import { IconButton } from "@/components/IconButton";
+import { QuickAdd } from "@/components/QuickAdd";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { colors, fonts, PAGE } from "@/lib/theme";
 
@@ -35,6 +36,7 @@ function RootNavigator() {
   const loggedIn = Boolean(session);
 
   return (
+    <>
     <Stack
       screenOptions={{
         headerStyle: { backgroundColor: colors.bg },
@@ -74,6 +76,8 @@ function RootNavigator() {
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
+    {loggedIn && <QuickAdd />}
+    </>
   );
 }
 

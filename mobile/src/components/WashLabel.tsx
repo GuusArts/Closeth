@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { UncertainField } from "@/lib/api";
+import { FABRIC_LABELS } from "@/lib/fabric";
 import { SEASON_ICONS } from "@/lib/icons";
 import { CATEGORY_SINGULAR, PATTERN_LABELS, SEASONS, SEASON_LABELS, type Season } from "@/lib/taxonomy";
 import { colors, radius, space, type } from "@/lib/theme";
@@ -21,8 +22,9 @@ export function WashLabel({ item: i, unsure = [], onEdit, onSeasons }: Props) {
     ["Soort", i.subcategory ?? (i.category ? CATEGORY_SINGULAR[i.category].toLowerCase() : null), doubt("category", "subcategory")],
     ["Kleur", i.colors.join(", ") || i.primary_color, doubt("primary_color")],
     ["Patroon", i.pattern ? (PATTERN_LABELS[i.pattern]?.toLowerCase() ?? i.pattern) : null, doubt("pattern")],
-    ["Stof", i.materials.join(", ") || null, doubt("materials")],
+    ["Materiaal", i.materials.join(", ") || null, doubt("materials")],
   ];
+  if (i.fabric) rows.push(["Stof", FABRIC_LABELS[i.fabric], false]);
   if (i.brand) rows.push(["Merk", i.brand, false]);
   return (
     <View style={styles.label}>

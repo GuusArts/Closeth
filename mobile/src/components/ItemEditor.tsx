@@ -13,6 +13,7 @@ import {
   type Formality,
   type Season,
 } from "@/lib/taxonomy";
+import { FABRIC_LABELS, FABRICS } from "@/lib/fabric";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { CATEGORY_ICONS, SEASON_ICONS } from "@/lib/icons";
@@ -29,6 +30,8 @@ export type ItemFields = Pick<
   | "colors"
   | "pattern"
   | "materials"
+  | "fabric"
+  | "fabric_by_hand"
   | "seasons"
   | "formality"
   | "warmth"
@@ -44,6 +47,8 @@ export function fieldsFrom(item: ClothingItem): ItemFields {
     colors: item.colors,
     pattern: item.pattern,
     materials: item.materials,
+    fabric: item.fabric,
+    fabric_by_hand: item.fabric_by_hand,
     seasons: item.seasons,
     formality: item.formality,
     warmth: item.warmth,
@@ -113,6 +118,17 @@ export function ItemEditor({ value, onChange }: Props) {
       <Field label="Materiaal">
         <TagInput values={value.materials} onChange={(v) => set("materials", v)} placeholder="Materiaal toevoegen" />
       </Field>
+
+      {value.category !== "shoes" && value.category !== "accessory" && (
+        <Field label="Stof">
+          <Text style={[type.small, { marginTop: -space.xs }]}>Hiermee strijkt Closeth het stuk en weet het hoe het beweegt.</Text>
+          <ChipRow wrap>
+            {FABRICS.map((f) => (
+              <Chip key={f} label={FABRIC_LABELS[f]} selected={value.fabric === f} onPress={() => onChange({ ...value, fabric: f, fabric_by_hand: true })} />
+            ))}
+          </ChipRow>
+        </Field>
+      )}
 
       <Field label="Kleuren">
         <TagInput

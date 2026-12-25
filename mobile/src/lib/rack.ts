@@ -4,12 +4,12 @@ import type { ClothingItem } from "./types";
 export const SPOTS = ["coat", "top", "bottom", "shoes", "acc"] as const;
 export type Spot = (typeof SPOTS)[number];
 
-export const GROUPS: Record<Spot, { label: string; categories: readonly string[]; hang: "shoulders" | "clips" | "shelf" | "hook"; /** Deel van de hoogte. */ share: number; /** Wat je er kunt ophangen. */ empty: string }> = {
-  coat: { label: "Jassen", categories: ["outerwear"], hang: "shoulders", share: 1.2, empty: "Jas" },
-  top: { label: "Boven", categories: ["top", "dress"], hang: "shoulders", share: 1.2, empty: "Trui of shirt" },
-  bottom: { label: "Onder", categories: ["bottom"], hang: "clips", share: 1.34, empty: "Broek of rok" },
-  shoes: { label: "Schoenen", categories: ["shoes"], hang: "shelf", share: 0.76, empty: "Schoenen" },
-  acc: { label: "Accessoires", categories: ["accessory"], hang: "hook", share: 0.74, empty: "Muts of tas" },
+export const GROUPS: Record<Spot, { label: string; categories: readonly string[]; hang: "shoulders" | "clips" | "shelf" | "hook"; /** Deel van de hoogte. */ share: number; /** Wat er staat als er nog niets hangt. */ empty: string }> = {
+  coat: { label: "Jassen", categories: ["outerwear"], hang: "shoulders", share: 1.2, empty: "Nog geen jas. Hang er een bij" },
+  top: { label: "Boven", categories: ["top", "dress"], hang: "shoulders", share: 1.2, empty: "Nog geen trui of shirt. Hang er een op" },
+  bottom: { label: "Onder", categories: ["bottom"], hang: "clips", share: 1.34, empty: "Nog geen broek of rok. Hang er een bij" },
+  shoes: { label: "Schoenen", categories: ["shoes"], hang: "shelf", share: 0.76, empty: "Nog op blote voeten. Zet er iets neer" },
+  acc: { label: "Accessoires", categories: ["accessory"], hang: "hook", share: 0.74, empty: "Nog geen muts of tas. Maak het af" },
 };
 
 /** Meer dan dit wordt niet samen beoordeeld. */

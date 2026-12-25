@@ -1,5 +1,6 @@
-// Een betere foto van een stuk dat je al hebt: zoeken met je eigen foto (Google Lens) of iets plakken dat je zelf vond.
+// Een betere foto van een stuk dat je al hebt: zoeken met je eigen foto of iets plakken dat je zelf vond.
 import { AppError, addPhotos, choosePhoto, invoke, MAX_PHOTOS } from "./api";
+import { filesOf } from "./fabric";
 import { fetchPhoto, readLink } from "./find";
 import { linkIn, type Product } from "./product";
 import { supabase } from "./supabase";
@@ -28,8 +29,7 @@ export async function lensUrl(path: string): Promise<string> {
   return `https://lens.google.com/uploadbyurl?hl=nl&url=${encodeURIComponent(data.signedUrl)}`;
 }
 
-/** Kan de app zelf zoeken? Alleen met een sleutel voor de zoekdienst; anders openen we Google. */
-export const canSearch = () => invoke<{ ready: boolean }>("find-product", { check: true }).then((r) => r.ready, () => false);
+/** Zoekt met deze foto bij alle winkels van de productzoeker. */
 export const searchByPhoto = (path: string) => invoke<{ matches: Match[] }>("find-product", { photo: path }).then((r) => r.matches);
 
 /** Google zet zijn eigen adres om een foto heen; hier halen we het echte adres eruit. */
@@ -76,7 +76,7 @@ export async function takePhoto(userId: string, item: ClothingItem, uri: string,
     // Vol: de minst nette foto maakt plaats, maar nooit de foto die nu aan de rail hangt.
     const worst = photos.filter((p) => p.path !== item.image_path).reduce((a, b) => ((b.quality ?? 0) < (a.quality ?? 0) ? b : a));
     photos = photos.filter((p) => p !== worst);
-    await supabase.storage.from("wardrobe").remove([worst.path, worst.cutout_path].filter((p): p is string => Boolean(p)));
+    await supabase.storage.from("wardrobe").remove(filesOf([worst.path, worst.cutout_path]));
   }
   const known = new Set(photos.map((p) => p.path));
   await addPhotos(userId, { ...item, photos }, [local], { keepFields: true });

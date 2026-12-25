@@ -14,12 +14,13 @@ import { Alert } from "@/lib/alert";
 import { errorMessage, MAX_PHOTOS, pickImages } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { clearDone, hangPhotos, useIntake } from "@/lib/intake";
+import { openQuick } from "@/lib/quick";
 import { colors, PAGE, radius, space, type } from "@/lib/theme";
 
 /** Zoveel kies je er in een keer uit je galerij. */
 const AT_A_TIME = 20;
 
-/** Ophangen: maak foto's achter elkaar door, kies er een stapel, of haal iets uit een winkel. De rest gaat vanzelf. */
+/** Eigen foto's: maak er een paar achter elkaar of kies er een stapel. De rest gaat vanzelf. Uit een winkel gaat het sneller en mooier (QuickAdd). */
 export default function AddItem() {
   const userId = useUserId();
   const insets = useSafeAreaInsets();
@@ -54,7 +55,7 @@ export default function AddItem() {
   const title = picked
     ? `${picked.length} foto's`
     : jobs.length === 0
-      ? "Wat hang je op?"
+      ? "Je eigen foto's"
       : busy > 0
         ? "Closeth knipt en strijkt"
         : jobs.some((j) => j.state === "failed")
@@ -106,11 +107,11 @@ export default function AddItem() {
           </Animated.View>
         ) : (
           <>
-            {jobs.length === 0 && <Text style={[type.body, { color: colors.muted }]}>Leg het plat neer en klik door: elke foto is een nieuw stuk. Uitknippen, strijken en herkennen gaat vanzelf.</Text>}
+            {jobs.length === 0 && <Text style={[type.body, { color: colors.muted }]}>Handig voor iets dat geen winkel meer heeft. Leg het plat neer en klik door: elke foto is een nieuw stuk.</Text>}
             <Button label={jobs.length ? "Nog meer fotograferen" : "Camera"} icon="camera" onPress={() => setCamera(true)} />
             <View style={styles.row}>
               <Button variant="secondary" icon="library" label="Galerij" onPress={library} style={styles.choice} />
-              <Button variant="secondary" icon="shop" label="Winkel" onPress={() => router.dismissTo("/(tabs)/shop")} style={styles.choice} />
+              <Button variant="secondary" icon="search" label="Zoek liever" onPress={() => openQuick()} style={styles.choice} />
             </View>
           </>
         )}

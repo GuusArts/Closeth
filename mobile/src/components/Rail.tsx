@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, Platform, Pressable, type ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { click, tick } from "@/lib/feel";
+import { swayOf } from "@/lib/fabric";
 import { GROUPS, type RackGrid, type Spot } from "@/lib/rack";
 import { colors, fonts, PAGE, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
@@ -51,6 +52,23 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
   const seen = useRef(index);
   const count = useRef(items.length);
   const moved = useRef(0);
+  const list = useRef(items);
+  useEffect(() => {
+    list.current = items;
+  }, [items]);
+  const [wave] = useState(() => new Animated.Value(0));
+  const after = wave.interpolate({ inputRange: [-10, 10], outputRange: ["-10deg", "10deg"] });
+  /** Net in het midden komen te hangen: het stuk zwaait nog even na, zoals zijn stof dat doet. */
+  const flutter = useCallback(
+    (item: ClothingItem | null, way: number) => {
+      if (!item || kind === "shelf") return;
+      const { deg, stiffness, damping } = swayOf(item.fabric);
+      // Een zetje vanuit stilstand, zodat het vloeiend begint.
+      wave.setValue(0);
+      Animated.spring(wave, { toValue: 0, velocity: way * deg * Math.sqrt(stiffness), stiffness, damping, mass: 1, useNativeDriver: Platform.OS !== "web" }).start();
+    },
+    [wave, kind],
+  );
 
   // Op het web telt contentOffset niet mee; daar meteen naar het gekozen stuk. Ook als het scherm van maat verandert.
   useEffect(() => {
@@ -63,11 +81,14 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
     const grown = count.current !== items.length;
     count.current = items.length;
     if (seen.current === index) return;
+    const way = index > seen.current ? 1 : -1;
+    let settling: ReturnType<typeof setTimeout> | undefined;
     seen.current = index;
     if (grown) return scroller.current?.scrollTo({ x: index * step, animated: false });
     const timer = setTimeout(() => {
       scroller.current?.scrollTo({ x: index * step, animated: true });
       tick();
+      settling = setTimeout(() => flutter(list.current[index], way), 330);
     }, delay);
     // Gleed het rek buiten beeld (bijvoorbeeld achter het 3D-scherm), dan kan het schuiven halverwege zijn blijven steken.
     const check = setTimeout(() => {
@@ -75,9 +96,10 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
     }, delay + 900);
     return () => {
       clearTimeout(timer);
+      clearTimeout(settling);
       clearTimeout(check);
     };
-  }, [index, step, items.length, delay]);
+  }, [index, step, items.length, delay, flutter]);
 
   // Zodra de rail stilhangt, telt het stuk in het midden.
   useEffect(() => {
@@ -88,16 +110,18 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
       timer = setTimeout(() => {
         const next = Math.max(0, Math.min(items.length - 1, Math.round(value / step)));
         if (next === seen.current) return;
+        const from = seen.current;
         seen.current = next;
         tick();
         onPick(items[next]);
+        flutter(items[next], next > from ? 1 : -1);
       }, 110);
     });
     return () => {
       clearTimeout(timer);
       x.removeListener(id);
     };
-  }, [x, items, step, onPick]);
+  }, [x, items, step, onPick, flutter]);
 
   const bodyTop = BODY_TOP[kind];
   const current = items[index], real = items.filter(Boolean), nth = current ? real.indexOf(current) + 1 : 0;
@@ -107,7 +131,7 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
       <View style={{ width, height }}>
         <View style={styles.rod} />
         {onFill ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${empty.toLowerCase()} toevoegen`} onPress={onFill} style={({ pressed }) => [styles.bare, pressed && { opacity: 0.55 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${empty}`} onPress={onFill} style={({ pressed }) => [styles.bare, pressed && { opacity: 0.55 }]}>
             <Text style={[type.tag, styles.bareName]} maxFontSizeMultiplier={1.1}>
               {label}
             </Text>
@@ -148,9 +172,11 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
         onScroll={onScroll}
       >
         {items.map((item, i) => {
+          // Satijn zwaait ver en lang na, leer beweegt nauwelijks.
+          const sway = swayOf(item?.fabric);
           const range = [(i - 1) * step, (i - 0.5) * step, i * step, (i + 0.5) * step, (i + 1) * step], ends = [range[0], range[2], range[4]];
           // Zwaait onderweg even mee en hangt daarna weer recht.
-          const turn = x.interpolate({ inputRange: range, outputRange: ["0deg", "-5deg", "0deg", "5deg", "0deg"], extrapolate: "clamp" });
+          const turn = x.interpolate({ inputRange: range, outputRange: ["0deg", `-${sway.deg}deg`, "0deg", `${sway.deg}deg`, "0deg"], extrapolate: "clamp" });
           const scale = x.interpolate({ inputRange: ends, outputRange: [SMALL, 1, SMALL], extrapolate: "clamp" });
           const opacity = x.interpolate({ inputRange: ends, outputRange: [0.36, 1, 0.36], extrapolate: "clamp" });
           const shift = x.interpolate({ inputRange: ends, outputRange: [-step * 0.07, 0, step * 0.07], extrapolate: "clamp" });
@@ -170,7 +196,7 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
               style={[{ width: step, height }, SNAP.item]}
             >
               <Animated.View
-                style={{ width: step, height, alignItems: "center", opacity, transform: [{ translateX: shift }, { translateY: low }, { rotate: turn }, { scale }], transformOrigin: kind === "shelf" ? "50% 100%" : "50% 0%" }}
+                style={{ width: step, height, alignItems: "center", opacity, transform: [{ translateX: shift }, { translateY: low }, { rotate: turn }, ...(i === index ? [{ rotate: after }] : []), { scale }], transformOrigin: kind === "shelf" ? "50% 100%" : "50% 0%" }}
               >
                 {drop > 0 && (item || kind !== "hook") && <Animated.View style={[styles.cord, { left: step / 2 - 0.75, top: -drop / SMALL, height: drop / SMALL + 1, transform: [{ scaleY: cord }] }]} />}
                 {kind !== "shelf" && (item || kind !== "hook") && (

@@ -1,0 +1,472 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Alert } from "@/lib/alert";
+import { errorMessage, formatPrice, pickImages, type PickSource } from "@/lib/api";
+import { useUserId } from "@/lib/auth";
+import { useWardrobeChanges } from "@/lib/changes";
+import { click } from "@/lib/feel";
+import { findProducts, type Gender, readLink, thumb } from "@/lib/find";
+import { hangPhotos, hangProduct, type Job, retryJob, useIntake } from "@/lib/intake";
+import { basics, nudge } from "@/lib/nudge";
+import { openOutside } from "@/lib/outside";
+import { readPasted } from "@/lib/pasted";
+import { linkIn, type Product } from "@/lib/product";
+import { closeQuick, useQuick } from "@/lib/quick";
+import { hangOnRack } from "@/lib/rack-request";
+import { supabase } from "@/lib/supabase";
+import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
+import { Button } from "./Button";
+import { Chip } from "./Chip";
+import { ChipRow } from "./ChipRow";
+import { Icon, type IconName } from "./Icon";
+import { IconButton } from "./IconButton";
+import { JobTile } from "./JobTile";
+import { Sheet } from "./Sheet";
+
+type Found =
+  | { kind: "start" }
+  | { kind: "busy" }
+  | { kind: "list"; products: Product[]; searchUrl: string }
+  | { kind: "note"; text: string; url?: string; label?: string };
+
+const KEY = "snel.keuze", COLS = 3;
+/** Even wachten tot je klaar bent met typen. */
+const PAUSE = 650;
+/** Zo lang mag je het gestreken stuk zien voor het naar het rek gaat. */
+const ADMIRE = 900;
+const GENDERS: { key: Gender | undefined; label: string }[] = [{ key: undefined, label: "Alles" }, { key: "heren", label: "Heren" }, { key: "dames", label: "Dames" }];
+
+/** De lade achter de plus: zoek, plak of fotografeer iets, tik erop, en het hangt. Passen gaat meteen door naar het rek. */
+export function QuickAdd() {
+  const { open, query, turn } = useQuick();
+  const { height } = useWindowDimensions();
+  return (
+    <Sheet open={open} onClose={closeQuick} style={{ height: Math.round(height * 0.9), paddingBottom: 0, paddingTop: space.lg }}>
+      {turn > 0 && <Quick key={turn} first={query} open={open} />}
+    </Sheet>
+  );
+}
+
+/** Alleen de groepen van wat je hebt, om te weten wat er mist. */
+function useCloset() {
+  const [items, setItems] = useState<{ category: string | null }[]>();
+  const load = useCallback(() => {
+    supabase
+      .from("clothing_items")
+      .select("category")
+      .eq("owned", true)
+      .then(({ data }) => data && setItems(data));
+  }, []);
+  useEffect(load, [load]);
+  useWardrobeChanges(load);
+  return items;
+}
+
+function Quick({ first, open }: { first?: string; open: boolean }) {
+  const userId = useUserId();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const closet = useCloset();
+  const jobs = useIntake();
+  const [text, setText] = useState(first ?? "");
+  const [found, setFound] = useState<Found>(first ? { kind: "busy" } : { kind: "start" });
+  /** true: het hangt al in je kast. false: eerst passen. */
+  const [choice, setChoice] = useState<boolean>();
+  const [gender, setGender] = useState<Gender>();
+  /** De foto waarmee je zoekt. */
+  const [snap, setSnap] = useState<string>();
+  /** Wat je hier al ophing: het adres of de foto, en de plek in de ophangrij. */
+  const [taken, setTaken] = useState<Record<string, string>>({});
+  const [trying, setTrying] = useState<string>();
+  const asked = useRef(0), typed = useRef(first ?? "");
+  // Met een lege kast heb je niets om bij te passen; dan hang je eerst op wat je al hebt.
+  const own = choice ?? (closet !== undefined && closet.length < 3);
+
+  useEffect(() => {
+    AsyncStorage.getItem(KEY)
+      .then((kept) => {
+        const { own: o, gender: g } = JSON.parse(kept ?? "{}") as { own?: boolean; gender?: Gender };
+        setChoice(o);
+        setGender(g);
+        if (first) search({ query: first, gender: g });
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const remember = (next: { own?: boolean; gender?: Gender }) => AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => undefined);
+
+  async function search(ask: { query?: string; photo?: string; gender?: Gender }) {
+    const nth = ++asked.current;
+    setFound({ kind: "busy" });
+    try {
+      const { products, searchUrl } = await findProducts(ask);
+      if (nth !== asked.current) return;
+      if (products.length) setFound({ kind: "list", products, searchUrl });
+      else if (ask.photo) setFound({ kind: "note", text: "Dit stuk vind ik niet bij de winkels. Je eigen foto kan ook, die knip en strijk ik voor je." });
+      else setFound({ kind: "note", text: `Niets gevonden voor "${ask.query}". Probeer het met minder woorden, of met een foto.`, url: searchUrl, label: "Zoek verder bij Google" });
+    } catch (err) {
+      if (nth === asked.current) setFound({ kind: "note", text: errorMessage(err) });
+    }
+  }
+
+  function clear() {
+    asked.current++;
+    typed.current = "";
+    setText("");
+    setSnap(undefined);
+    setFound({ kind: "start" });
+  }
+
+  // Zoekt vanzelf zodra je even stopt met typen.
+  const settle = useEffectEvent((value: string) => {
+    if (value === typed.current) return;
+    typed.current = value;
+    if (/^https?:\/\//i.test(value)) return follow(value);
+    if (value.length >= 3) search({ query: value, gender });
+  });
+  useEffect(() => {
+    const value = text.trim(), timer = setTimeout(() => settle(value), PAUSE);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  function onType(value: string) {
+    setSnap(undefined);
+    setText(value);
+    if (!value.trim()) clear();
+  }
+  function submit(value: string) {
+    const v = value.trim();
+    if (!v) return;
+    typed.current = v;
+    setSnap(undefined);
+    setText(v);
+    if (linkIn(v)) follow(v);
+    else search({ query: v, gender });
+  }
+
+  /** Een link is al een keuze: dat stuk gaat meteen aan de hanger. */
+  async function follow(value: string) {
+    const link = linkIn(value);
+    if (!link) return;
+    const nth = ++asked.current;
+    typed.current = value.trim();
+    setText(value.trim());
+    setFound({ kind: "busy" });
+    const product = await readLink(link);
+    if (nth !== asked.current) return;
+    if (product) {
+      setFound({ kind: "list", products: [product], searchUrl: link });
+      return take(product);
+    }
+    if (Platform.OS !== "web") {
+      // Deze winkel wil een echte browser: dan bladeren we er gewoon heen, met de ophangknop eronder.
+      closeQuick();
+      return router.push({ pathname: "/shop/browse", params: { url: link } });
+    }
+    setFound({ kind: "note", text: "Deze winkel laat zich niet uitlezen. Maak een schermafdruk van de productfoto en kies die hier bij Foto." });
+  }
+
+  async function paste() {
+    click();
+    let copied;
+    try {
+      copied = await readPasted();
+    } catch {
+      return setFound({ kind: "note", text: "Plakken mag niet van je browser. Houd het zoekveld ingedrukt en kies Plak." });
+    }
+    if (copied.image) return look(copied.image);
+    if (copied.text?.trim()) return submit(copied.text.trim().slice(0, 1500));
+    setFound({ kind: "note", text: "Er is nog niets gekopieerd. Kopieer een link of een foto uit een winkel en tik nog eens." });
+  }
+
+  function look(photo: string) {
+    typed.current = "";
+    setText("");
+    setSnap(photo);
+    search({ photo });
+  }
+  async function pick(source: PickSource) {
+    try {
+      const [photo] = await pickImages(source, 1);
+      if (photo) look(photo);
+    } catch (err) {
+      setFound({ kind: "note", text: errorMessage(err) });
+    }
+  }
+  function photograph() {
+    click();
+    // Een telefoonbrowser vraagt zelf al of je de camera of je foto's wilt.
+    if (Platform.OS === "web") return pick("library");
+    Alert.alert("Zoek met een foto", "Van het stuk zelf, of een schermafdruk uit een winkel.", [
+      { text: "Camera", onPress: () => pick("camera") },
+      { text: "Galerij", onPress: () => pick("library") },
+      { text: "Annuleren", style: "cancel" },
+    ]);
+  }
+
+  function hang(key: string, id: string) {
+    click();
+    setTaken((v) => ({ ...v, [key]: id }));
+    if (!own) setTrying(id);
+  }
+  const take = (product: Product) => {
+    if (own && taken[product.url]) return;
+    hang(product.url, hangProduct(userId, product, own));
+  };
+  const takeSnap = () => snap && !taken[snap] && hang(snap, hangPhotos(userId, [[snap]], own)[0]);
+
+  const job = jobs.find((j) => j.id === trying), tried = open && job?.state === "done" ? job.item : undefined;
+  useEffect(() => {
+    if (!tried) return;
+    const timer = setTimeout(() => {
+      closeQuick();
+      hangOnRack([tried], true);
+    }, ADMIRE);
+    return () => clearTimeout(timer);
+  }, [tried]);
+
+  const cell = (width - PAGE * 2 - space.sm * (COLS - 1)) / COLS, tip = closet && nudge(closet), added = own ? Object.keys(taken).length : 0;
+  return (
+    <>
+      <View style={styles.head}>
+        <Text style={[type.display, { flex: 1 }]} accessibilityRole="header">
+          {trying ? "Even strijken" : own ? "Wat heb je al?" : "Wat wil je passen?"}
+        </Text>
+        <IconButton icon="close" accessibilityLabel="Sluiten" onPress={closeQuick} />
+      </View>
+
+      {trying ? (
+        <Fitting job={job} onMore={() => setTrying(undefined)} />
+      ) : (
+        <>
+          <View role="tablist" style={styles.switch}>
+            {[false, true].map((mine) => (
+              <Pressable
+                key={String(mine)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: own === mine }}
+                onPress={() => {
+                  click();
+                  setChoice(mine);
+                  remember({ own: mine, gender });
+                }}
+                style={[styles.side, own === mine && styles.sideOn]}
+              >
+                <Text style={[type.h3, own !== mine && { color: colors.muted }]}>{mine ? "Heb ik al" : "Eerst passen"}</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <View style={styles.field}>
+            {snap ? <Image source={{ uri: snap }} style={styles.snap} contentFit="cover" /> : <Icon name="search" size={20} color={colors.muted} weight="regular" />}
+            <TextInput
+              style={styles.input}
+              value={text}
+              onChangeText={onType}
+              onSubmitEditing={() => submit(text)}
+              placeholder={snap ? "Gezocht met je foto" : "Merk en soort, of een link"}
+              placeholderTextColor={colors.muted}
+              returnKeyType="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+              accessibilityLabel="Zoek kleding bij winkels, of plak een link"
+            />
+            {(text || snap) && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Zoeken wissen" onPress={clear} style={styles.inField}>
+                <Icon name="close" size={18} color={colors.ink} weight="regular" />
+              </Pressable>
+            )}
+            {!text && !snap && found.kind !== "start" && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Zoek met een foto" onPress={photograph} style={styles.inField}>
+                <Icon name="camera" size={21} color={colors.ink} weight="regular" />
+              </Pressable>
+            )}
+          </View>
+
+          <ScrollView style={styles.body} contentContainerStyle={{ gap: space.lg, paddingBottom: insets.bottom + (added ? 96 : space.xl) }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+            {found.kind === "start" && (
+              <Animated.View entering={FadeIn.duration(200)} style={{ gap: space.lg }}>
+                <View style={{ flexDirection: "row", gap: space.md }}>
+                  <Way icon="camera" label="Foto" hint="van het stuk of je scherm" onPress={photograph} />
+                  <Way icon="paste" label="Plak" hint="een link uit een winkel" onPress={paste} />
+                </View>
+                {tip && (
+                  <View style={{ gap: 3, marginTop: space.xs }}>
+                    <Text style={type.h2}>{tip.title}</Text>
+                    <Text style={[type.body, { color: colors.muted }]}>{tip.text}</Text>
+                  </View>
+                )}
+                <ChipRow wrap>
+                  {closet && basics(closet).map((b) => <Chip key={b} label={b} onPress={() => submit(b.toLowerCase())} />)}
+                </ChipRow>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    closeQuick();
+                    router.push("/add-item");
+                  }}
+                  style={styles.plain}
+                >
+                  <Text style={type.link}>Zelf foto&apos;s maken van je kleren</Text>
+                </Pressable>
+              </Animated.View>
+            )}
+
+            {found.kind !== "start" && !snap && !/^https?:/i.test(text) && (
+              <ChipRow>
+                {GENDERS.map((g) => (
+                  <Chip
+                    key={g.label}
+                    label={g.label}
+                    selected={gender === g.key}
+                    onPress={() => {
+                      setGender(g.key);
+                      remember({ own: choice, gender: g.key });
+                      if (text.trim()) search({ query: text.trim(), gender: g.key });
+                    }}
+                  />
+                ))}
+              </ChipRow>
+            )}
+            {snap && found.kind !== "start" && (
+              <View style={styles.mine}>
+                <Text style={[type.body, { flex: 1 }]}>{found.kind === "busy" ? "Zoeken met je foto…" : taken[snap] ? "Je eigen foto wordt gestreken" : found.kind === "list" ? "Staat hij er niet tussen?" : "Hang hem op met je eigen foto"}</Text>
+                {found.kind !== "busy" && !taken[snap] && (
+                  <Pressable accessibilityRole="button" onPress={takeSnap} style={({ pressed }) => [styles.small, pressed && { transform: [{ scale: 0.96 }] }]}>
+                    <Text style={[type.h3, { color: colors.onInk }]}>Gebruik mijn foto</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
+            {found.kind === "busy" && <Waiting cell={cell} />}
+            {found.kind === "note" && (
+              <View style={styles.note}>
+                <Text style={type.body}>{found.text}</Text>
+                {found.url && (
+                  <Pressable accessibilityRole="link" onPress={() => openOutside(found.url!)} style={styles.plain}>
+                    <Text style={type.link}>{found.label}</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+            {found.kind === "list" && (
+              <View style={styles.grid}>
+                {found.products.map((p, i) => (
+                  <Animated.View key={p.url + i} entering={FadeInDown.delay(Math.min(i, 9) * 32).duration(240)}>
+                    <Tile product={p} width={cell} job={jobs.find((j) => j.id === taken[p.url])} taken={own && Boolean(taken[p.url])} onPress={() => take(p)} />
+                  </Animated.View>
+                ))}
+              </View>
+            )}
+          </ScrollView>
+
+          {added > 0 && (
+            <Animated.View entering={FadeInDown.springify().damping(18).stiffness(170).mass(1)} exiting={FadeOut.duration(120)} style={[styles.foot, { bottom: insets.bottom + space.md }]}>
+              <Text style={[type.h3, { flex: 1, color: colors.onInk }]}>{added === 1 ? "1 stuk hangt zo in je kast" : `${added} stukken hangen zo in je kast`}</Text>
+              <Pressable accessibilityRole="button" onPress={closeQuick} style={({ pressed }) => [styles.ready, pressed && { transform: [{ scale: 0.96 }] }]}>
+                <Text style={type.h3}>Klaar</Text>
+              </Pressable>
+            </Animated.View>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+/** Het gekozen stuk aan een hanger: eerst de winkelfoto, dan springt het uitgeknipte stuk tevoorschijn. */
+function Fitting({ job, onMore }: { job?: Job; onMore: () => void }) {
+  const failed = job?.state === "failed";
+  return (
+    <View style={styles.fitting}>
+      <View pointerEvents="none" style={{ flex: 1, justifyContent: "center" }}>
+        {job && <JobTile job={job} width={210} />}
+      </View>
+      <Text style={[type.body, { textAlign: "center", color: colors.muted }]}>{failed ? "Dat ging niet goed." : job?.state === "done" ? "Mooi. Op naar je rek." : "Hij hangt zo aan je rek, tussen je eigen kleren."}</Text>
+      {failed && job && !job.item && <Button label="Nog eens proberen" icon="reanalyse" onPress={() => retryJob(job.id)} />}
+      <Button label="Verder zoeken" variant="secondary" onPress={onMore} />
+    </View>
+  );
+}
+
+function Tile({ product, width, job, taken, onPress }: { product: Product; width: number; job?: Job; taken: boolean; onPress: () => void }) {
+  const price = formatPrice({ price: product.price ?? null, currency: product.currency ?? null }), height = Math.round(width * 1.28);
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: taken }} accessibilityLabel={[product.title, price, product.source].filter(Boolean).join(", ")} onPress={onPress} style={({ pressed }) => [{ width, gap: 5 }, pressed && { transform: [{ scale: 0.96 }] }]}>
+      <View style={[styles.tile, { height }]}>
+        <Image source={{ uri: thumb(product.images[0], 420) }} style={StyleSheet.absoluteFill} contentFit="contain" transition={160} />
+        {taken && (
+          <Animated.View entering={ZoomIn.springify().damping(12).stiffness(190).mass(1)} style={styles.check}>
+            {job && (job.state === "busy" || job.state === "waiting") ? <ActivityIndicator size="small" color={colors.onInk} /> : <Icon name={job?.state === "failed" ? "warning" : "check"} size={20} color={colors.onInk} weight="bold" />}
+          </Animated.View>
+        )}
+      </View>
+      <View>
+        <Text style={[type.small, { color: colors.ink }]} numberOfLines={1}>
+          {product.title}
+        </Text>
+        <Text style={type.tag} numberOfLines={1}>
+          {[price, product.source].filter(Boolean).join(" · ")}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function Way({ icon, label, hint, onPress }: { icon: IconName; label: string; hint: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${hint}`} onPress={onPress} style={({ pressed }) => [styles.way, pressed && { transform: [{ scale: 0.97 }] }]}>
+      <Icon name={icon} size={24} color={colors.ink} weight="regular" />
+      <View>
+        <Text style={type.h3}>{label}</Text>
+        <Text style={[type.small, { fontSize: 12, lineHeight: 16 }]}>{hint}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Lege vakken die rustig ademen tot de winkels antwoorden. */
+function Waiting({ cell }: { cell: number }) {
+  const glow = useSharedValue(1);
+  useEffect(() => {
+    glow.set(withRepeat(withTiming(0.45, { duration: 620 }), -1, true));
+  }, [glow]);
+  const style = useAnimatedStyle(() => ({ opacity: glow.value }));
+  return (
+    <Animated.View style={[styles.grid, style]} accessibilityLabel="Zoeken bij winkels">
+      {Array.from({ length: 9 }, (_, i) => (
+        <View key={i} style={[styles.tile, { width: cell, height: Math.round(cell * 1.28), marginBottom: 38 }]} />
+      ))}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: -space.xs },
+  switch: { flexDirection: "row", padding: 4, borderRadius: radius.card, backgroundColor: colors.surface },
+  side: { flex: 1, height: 40, borderRadius: radius.card - 4, alignItems: "center", justifyContent: "center" },
+  sideOn: { backgroundColor: colors.bg, boxShadow: "0 1px 4px rgba(17,17,17,0.12)" },
+  field: { height: 54, flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: space.lg, paddingRight: 5, borderRadius: radius.card, borderWidth: 1, borderColor: colors.ink },
+  input: { flex: 1, minWidth: 0, height: "100%", fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.ink },
+  snap: { width: 34, height: 40, borderRadius: 6, marginLeft: -6 },
+  inField: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  // Schuift door tot de randen van de lade.
+  body: { flex: 1, marginHorizontal: -PAGE, paddingHorizontal: PAGE },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: space.sm, rowGap: space.lg },
+  tile: { borderRadius: radius.card, backgroundColor: colors.surface, overflow: "hidden" },
+  check: { position: "absolute", right: 8, bottom: 8, width: 38, height: 38, borderRadius: 19, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" },
+  way: { flex: 1, minHeight: 104, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, justifyContent: "space-between", gap: space.md },
+  note: { padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, gap: space.xs },
+  plain: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+  mine: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
+  small: { height: 44, paddingHorizontal: space.lg, borderRadius: radius.card, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" },
+  foot: { position: "absolute", left: PAGE, right: PAGE, minHeight: 60, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.lg, paddingRight: 8, borderRadius: radius.card, backgroundColor: colors.ink, boxShadow: "0 8px 24px rgba(17,17,17,0.24)" },
+  ready: { height: 44, paddingHorizontal: space.lg, borderRadius: radius.card - 4, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
+  fitting: { flex: 1, alignItems: "stretch", gap: space.md, paddingBottom: space.xxl },
+});

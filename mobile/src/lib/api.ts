@@ -2,6 +2,7 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { randomUUID } from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
+import { filesOf } from "./fabric";
 import { shrink } from "./shrink";
 import type { Bucket } from "./storage";
 import { supabase } from "./supabase";
@@ -132,6 +133,9 @@ export async function classifyItem(itemId: string, opts: { keepFields?: boolean;
 /** Draait de gekozen foto een kwartslag verder en knipt hem opnieuw uit. */
 export const turnItem = (itemId: string) => invoke<{ ok: boolean }>("classify-item", { item_id: itemId, turn: true });
 
+/** Strijkt de gekozen foto opnieuw, bijvoorbeeld omdat je een andere stof koos. */
+export const ironItem = (itemId: string) => invoke<{ ok: boolean }>("classify-item", { item_id: itemId, iron: true });
+
 /** Uploadt extra foto's bij een stuk en laat alles opnieuw samen bekijken. */
 export async function addPhotos(
   userId: string,
@@ -194,9 +198,14 @@ export async function markOwned(itemId: string): Promise<void> {
   if (error) throw new AppError(`Opslaan mislukt: ${error.message}`);
 }
 
+/** Alle bestanden van een stuk: foto's, uitsneden en wat daarbij hoort. */
+export const filesOfItem = (item: Pick<ClothingItem, "image_path" | "cutout_path" | "photos">) =>
+  filesOf([item.image_path, item.cutout_path, ...(item.photos ?? []).flatMap((p) => [p.path, p.cutout_path])]);
+
 /** Verwijdert een winkelsuggestie, inclusief productfoto. */
-export async function removeSuggestion(item: Pick<ClothingItem, "id" | "image_path">): Promise<void> {
-  if (item.image_path) await supabase.storage.from("wardrobe").remove([item.image_path]);
+export async function removeSuggestion(item: Pick<ClothingItem, "id" | "image_path" | "cutout_path" | "photos">): Promise<void> {
+  const files = filesOfItem(item);
+  if (files.length) await supabase.storage.from("wardrobe").remove(files);
   const { error } = await supabase.from("clothing_items").delete().eq("id", item.id);
   if (error) throw new AppError(`Verwijderen mislukt: ${error.message}`);
 }

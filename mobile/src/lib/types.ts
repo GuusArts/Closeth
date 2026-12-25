@@ -1,3 +1,4 @@
+import type { Fabric } from "./fabric";
 import type { Category, Formality, Season } from "./taxonomy";
 
 export type AiStatus = "pending" | "processing" | "done" | "failed";
@@ -8,6 +9,8 @@ export interface ItemPhoto {
   cutout_ratio?: number | null;
   /** 0-1: hoe netjes de uitsnede is. */
   quality?: number;
+  /** De foto komt van een winkel: die is al gestreken en goed belicht. */
+  shop?: boolean;
   /** Zoveel kwartslagen met de klok mee staat het stuk op deze foto rechtop. */
   turn?: number;
 }
@@ -27,6 +30,10 @@ export interface ClothingItem {
   seasons: Season[];
   formality: Formality | null;
   warmth: number | null;
+  /** De stof: bepaalt hoe strak het gestreken wordt en hoe het beweegt (lib/fabric.ts). */
+  fabric?: Fabric | null;
+  /** true: zelf gekozen, dus daar komt het herkennen niet meer aan. */
+  fabric_by_hand?: boolean;
   style_tags: string[];
   brand: string | null;
   notes: string | null;

@@ -8,6 +8,8 @@ export interface Product {
   brand?: string;
   price?: number;
   currency?: string;
+  /** Waar het vooral van gemaakt is, als de winkel dat zegt. */
+  material?: string;
   /** Naam van de winkel. */
   source?: string;
   url: string;

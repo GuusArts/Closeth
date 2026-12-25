@@ -18,8 +18,11 @@ import { ChipRow } from "@/components/ChipRow";
 import { EmptyState } from "@/components/EmptyState";
 import { Cutout } from "@/components/Cutout";
 import { ItemImage } from "@/components/ItemImage";
+import { NudgeCard } from "@/components/NudgeCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useItems } from "@/lib/data";
+import { nudge } from "@/lib/nudge";
+import { openQuick } from "@/lib/quick";
 import { GROUPS, SPOTS } from "@/lib/rack";
 import { SEASONS, SEASON_LABELS, type Season } from "@/lib/taxonomy";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
@@ -64,6 +67,8 @@ export default function Wardrobe() {
       ]);
   }, [filtered]);
 
+  // Hangt er nog weinig, dan staat hier wat er mist.
+  const tip = loading ? null : nudge(items);
   const header = (
     <View style={styles.header}>
       <View style={styles.search}>
@@ -83,6 +88,7 @@ export default function Wardrobe() {
           <Chip key={s} icon={SEASON_ICONS[s]} label={SEASON_LABELS[s]} selected={season === s} onPress={() => setSeason(season === s ? null : s)} />
         ))}
       </ChipRow>
+      {tip && items.length > 0 && !query && !season && <NudgeCard nudge={tip} style={{ marginTop: space.xs }} />}
     </View>
   );
 
@@ -116,9 +122,9 @@ export default function Wardrobe() {
           ) : items.length === 0 ? (
             <EmptyState
               icon="wardrobe"
-              title="Je kast is nog leeg"
-              text="Begin met het ophangen van je kleding."
-              action={<Button label="Hang je eerste stuk op" icon="wardrobe" onPress={() => router.push("/add-item")} />}
+              title={tip!.title}
+              text={tip!.text}
+              action={<Button label={tip!.label} icon="search" onPress={() => openQuick()} />}
             />
           ) : (
             <EmptyState icon="noResults" title="Niets gevonden" text="Pas je filters of zoekterm aan." />
@@ -126,7 +132,7 @@ export default function Wardrobe() {
         }
       />
       {items.length > 0 && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Kleding ophangen" onPress={() => router.push("/add-item")} style={({ pressed }) => [styles.fab, { bottom: insets.bottom + space.xl }, pressed && { transform: [{ scale: 0.94 }] }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Kleding ophangen" onPress={() => openQuick()} style={({ pressed }) => [styles.fab, { bottom: insets.bottom + space.xl }, pressed && { transform: [{ scale: 0.94 }] }]}>
           <Icon name="add" size={24} color={colors.onInk} weight="bold" />
         </Pressable>
       )}

@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import Animated, { FadeOut, interpolate, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { dismissJob, type Job, retryJob } from "@/lib/intake";
 import { GOOD_CUTOUT } from "@/lib/api";
+import { thumb } from "@/lib/find";
 import { colors, fonts, radius, type } from "@/lib/theme";
 import { Cutout } from "./Cutout";
 import { Hanger, type HangerKind } from "./Hanger";
@@ -57,7 +58,7 @@ export function JobTile({ job, width }: { job: Job; width: number }) {
             <Hanger width={width * 0.62} kind={(ready && KIND[job.item?.category ?? ""]) || "shoulders"} />
           </View>
           <Animated.View style={[styles.layer, { top: width * 0.2 }, photo]}>
-            <Image source={{ uri: job.photos[0] }} style={[styles.print, { width: width * 0.66, height: width * 0.82 }, failed && { opacity: 0.55 }]} contentFit="cover" transition={120} />
+            <Image source={{ uri: job.photos[0] && thumb(job.photos[0], 480) }} style={[styles.print, { width: width * 0.66, height: width * 0.82 }, failed && { opacity: 0.55 }]} contentFit="cover" transition={120} />
             {job.photos.length > 1 && (
               <View style={styles.count}>
                 <Text style={styles.countText}>{job.photos.length}</Text>

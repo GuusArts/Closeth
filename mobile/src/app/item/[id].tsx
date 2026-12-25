@@ -9,18 +9,22 @@ import { ItemEditor, fieldsFrom, type ItemFields } from "@/components/ItemEditor
 import { Screen } from "@/components/Screen";
 import { StatusBadge } from "@/components/StatusBadge";
 import { WashLabel } from "@/components/WashLabel";
-import { addPhotos, choosePhoto, classifyItem, errorMessage, MAX_PHOTOS, pickImages, type PickSource, turnItem } from "@/lib/api";
+import { addPhotos, choosePhoto, classifyItem, errorMessage, filesOfItem, ironItem, MAX_PHOTOS, pickImages, type PickSource, turnItem } from "@/lib/api";
 import { PhotoFinder } from "@/components/PhotoFinder";
 import { PhotoStrip, photosOf } from "@/components/PhotoStrip";
 import { useUserId } from "@/lib/auth";
 import { wardrobeChanged } from "@/lib/changes";
 import { useItem } from "@/lib/data";
 import { click } from "@/lib/feel";
+import { fabricOf } from "@/lib/fabric";
 import { hangOnRack } from "@/lib/rack-request";
 import { forgetSignedUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { FORMALITY_LABELS, type Season } from "@/lib/taxonomy";
 import { colors, fonts, PAGE, space, type } from "@/lib/theme";
+
+/** Zijn de woorden waar de stof uit volgt hetzelfde gebleven? */
+const sameWords = (a: ItemFields, b: ItemFields | null) => Boolean(b) && (["category", "subcategory", "name", "materials"] as const).every((k) => JSON.stringify(a[k]) === JSON.stringify(b![k]));
 
 export default function ItemDetail() {
   const { id, unsure, zoek } = useLocalSearchParams<{ id: string; unsure?: string; zoek?: string }>();
@@ -39,9 +43,16 @@ export default function ItemDetail() {
     if (!fields) return;
     setBusy("save");
     // Zelf ingevuld is ook herkend.
-    const { error } = await supabase.from("clothing_items").update({ ...fields, ...(fields.category && { ai_status: "done", ai_error: null }) }).eq("id", id);
+    // Ander materiaal of een ander soort stuk is een andere stof, tenzij je die zelf koos.
+    const next = fields.fabric_by_hand ? fields : { ...fields, fabric: sameWords(fields, item) ? fields.fabric : fabricOf(fields) };
+    const { error } = await supabase.from("clothing_items").update({ ...next, ...(fields.category && { ai_status: "done", ai_error: null }) }).eq("id", id);
+    if (error) {
+      setBusy(null);
+      return Alert.alert("Opslaan mislukt", error.message);
+    }
+    // Leer strijk je anders dan een T-shirt: dan gaat hij nog een keer onder het strijkijzer.
+    if ((next.fabric ?? null) !== (item?.fabric ?? null)) await ironItem(id).catch((err) => Alert.alert("Strijken mislukt", errorMessage(err)));
     setBusy(null);
-    if (error) return Alert.alert("Opslaan mislukt", error.message);
     setEditing(false);
     router.setParams({ unsure: undefined });
     wardrobeChanged();
@@ -120,9 +131,7 @@ export default function ItemDetail() {
             return Alert.alert("Verwijderen mislukt", error.message);
           }
           if (item.image_path) {
-            await supabase.storage.from("wardrobe").remove(
-              [...new Set([item.image_path, item.cutout_path, ...photosOf(item).flatMap((p) => [p.path, p.cutout_path])])].filter((p): p is string => Boolean(p)),
-            );
+            await supabase.storage.from("wardrobe").remove(filesOfItem(item));
             forgetSignedUrl("wardrobe", item.image_path);
           }
           router.back();

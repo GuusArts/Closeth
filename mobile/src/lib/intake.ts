@@ -8,10 +8,10 @@ import { useSyncExternalStore } from "react";
 import { AppError, classifyItem, errorMessage, MAX_PHOTOS, type UncertainField, uploadImage } from "./api";
 import { wardrobeChanged } from "./changes";
 import { done as buzz } from "./feel";
-import { fetchPhoto } from "./find";
+import { fetchPhoto, keepPhoto, shotsOf } from "./find";
 import type { Product } from "./product";
 import { supabase } from "./supabase";
-import type { ClothingItem } from "./types";
+import type { ClothingItem, ItemPhoto } from "./types";
 
 export interface Job {
   id: string;
@@ -31,6 +31,8 @@ export interface Job {
 }
 
 const AT_ONCE = 2;
+/** Vanaf hier staat het stuk los op een rustige achtergrond: die ene foto is dan genoeg. */
+const CLEAN = 0.7;
 let jobs: Job[] = [];
 let user: string | undefined;
 const listeners = new Set<() => void>();
@@ -42,17 +44,28 @@ function set(next: Job[]) {
 const patch = (id: string, change: Partial<Job>) => set(jobs.map((j) => (j.id === id ? { ...j, ...change } : j)));
 const find = (id: string) => jobs.find((j) => j.id === id);
 
+/** Zet een foto in je opslag. Van een winkel gaat dat rechtstreeks; lukt dat niet, dan via het toestel. */
+async function store(uri: string, shop: boolean): Promise<ItemPhoto> {
+  const kept = shop && /^https:/.test(uri) ? await keepPhoto(uri) : undefined;
+  const path = kept ?? (await uploadImage({ uri: await fetchPhoto(uri), bucket: "wardrobe", folder: user!, maxWidth: 1280 }));
+  return shop ? { path, shop } : { path };
+}
+
 async function work(id: string) {
   patch(id, { state: "busy", error: undefined });
   try {
     let job = find(id);
+    if (job?.product && !job.item && job.sent === 0) {
+      // Het zoekresultaat heeft een foto; op de productpagina staat vaak een mooiere, zonder iemand erin.
+      const product = job.product, more = await shotsOf(product);
+      if (more) patch(id, { photos: more.images.slice(0, more.clean >= CLEAN ? 1 : 3), product: { ...product, brand: product.brand ?? more.brand, material: more.material } });
+      job = find(id);
+    }
     // Er kan onder het werken nog een foto bij komen; daarom een rondje.
     do {
       if (!job || !user) return;
       const fresh = job.photos.slice(job.sent, MAX_PHOTOS);
-      const photos = await Promise.allSettled(
-        fresh.map(async (uri) => ({ path: await uploadImage({ uri: await fetchPhoto(uri), bucket: "wardrobe", folder: user!, maxWidth: 1280 }) })),
-      );
+      const shop = Boolean(job.product), photos = await Promise.allSettled(fresh.map((uri) => store(uri, shop)));
       const ready = photos.flatMap((p) => (p.status === "fulfilled" ? [p.value] : []));
       const failed = photos.find((p) => p.status === "rejected");
       // Van een winkel mag er best een foto ontbreken, van jezelf niet.
@@ -68,7 +81,7 @@ async function work(id: string) {
             image_path: ready[0].path,
             photos: ready,
             owned: job.owned,
-            ...(p && { shop_title: p.title, shop_url: p.url, shop_source: p.source ?? null, brand: p.brand ?? null, price: p.price ?? null, currency: p.currency ?? null }),
+            ...(p && { shop_title: p.title, shop_url: p.url, shop_source: p.source ?? null, brand: p.brand ?? null, price: p.price ?? null, currency: p.currency ?? null, ...(p.material && { materials: [p.material] }) }),
           })
           .select()
           .single();
@@ -110,10 +123,10 @@ function push(added: Omit<Job, "id" | "sent" | "state" | "uncertain">[]): string
   return fresh.map((j) => j.id);
 }
 
-/** Hangt eigen foto's op; elke binnenste lijst is een kledingstuk. Geeft de id's terug. */
-export function hangPhotos(userId: string, pieces: string[][]): string[] {
+/** Hangt eigen foto's op; elke binnenste lijst is een kledingstuk. Geeft de id's terug. owned: false is eerst passen. */
+export function hangPhotos(userId: string, pieces: string[][], owned = true): string[] {
   user = userId;
-  return push(pieces.map((photos) => ({ photos: photos.slice(0, MAX_PHOTOS), owned: true })));
+  return push(pieces.map((photos) => ({ photos: photos.slice(0, MAX_PHOTOS), owned })));
 }
 
 /** Hangt een product uit een winkel op: in je kast, of eerst op proef. */
