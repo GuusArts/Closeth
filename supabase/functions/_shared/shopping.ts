@@ -19,6 +19,44 @@ export interface Product {
   imageUrl?: string;
 }
 
+/** Een foto die op jouw stuk lijkt, met waar hij vandaan komt. */
+export interface Match {
+  title: string;
+  source?: string;
+  url: string;
+  imageUrl: string;
+  /** Klein, om snel te laten zien. */
+  thumbUrl: string;
+}
+
+interface LensResult { title?: string; link?: string; source?: string; thumbnail?: string; image?: string; image_width?: number; image_height?: number }
+
+/** Uit het antwoord van Google Lens: alleen wat een bruikbare, grote foto heeft, en elke foto maar een keer. */
+export function readMatches(results: LensResult[] | undefined, max: number): Match[] {
+  const seen = new Set<string>(), out: Match[] = [];
+  for (const r of results ?? []) {
+    const imageUrl = r.image ?? r.thumbnail;
+    if (!r.link || !imageUrl?.startsWith("https:") || seen.has(imageUrl)) continue;
+    if (r.image && Math.min(r.image_width ?? 999, r.image_height ?? 999) < 300) continue;
+    seen.add(imageUrl);
+    out.push({ title: r.title ?? "", source: r.source, url: r.link, imageUrl, thumbUrl: r.thumbnail?.startsWith("https:") ? r.thumbnail : imageUrl });
+    if (out.length === max) break;
+  }
+  return out;
+}
+
+/** Zoekt met een foto in plaats van woorden (Google Lens). image: een adres waar de foto even te zien is. */
+export async function searchByPhoto(image: string, max = 18): Promise<Match[]> {
+  if (!SERPAPI_KEY) return [];
+  const params = new URLSearchParams({ engine: "google_lens", type: "visual_matches", url: image, country: COUNTRY, hl: LANGUAGE, api_key: SERPAPI_KEY });
+  const res = await fetch(`https://serpapi.com/search.json?${params}`);
+  if (!res.ok) {
+    console.error("serpapi lens", res.status, (await res.text()).slice(0, 200));
+    return [];
+  }
+  return readMatches(((await res.json()) as { visual_matches?: LensResult[] }).visual_matches, max);
+}
+
 export function shoppingSearchUrl(query: string): string {
   return `https://www.google.com/search?tbm=shop&hl=${LANGUAGE}&gl=${COUNTRY}&q=${encodeURIComponent(query)}`;
 }

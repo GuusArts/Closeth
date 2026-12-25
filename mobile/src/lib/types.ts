@@ -8,6 +8,8 @@ export interface ItemPhoto {
   cutout_ratio?: number | null;
   /** 0-1: hoe netjes de uitsnede is. */
   quality?: number;
+  /** Zoveel kwartslagen met de klok mee staat het stuk op deze foto rechtop. */
+  turn?: number;
 }
 
 export interface ClothingItem {

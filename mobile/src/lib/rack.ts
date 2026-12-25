@@ -4,18 +4,20 @@ import type { ClothingItem } from "./types";
 export const SPOTS = ["coat", "top", "bottom", "shoes", "acc"] as const;
 export type Spot = (typeof SPOTS)[number];
 
-export const GROUPS: Record<Spot, { label: string; categories: readonly string[]; hang: "shoulders" | "clips" | "shelf" | "hook"; /** Deel van de hoogte. */ share: number; empty: string }> = {
-  coat: { label: "Jassen", categories: ["outerwear"], hang: "shoulders", share: 1.2, empty: "Hang een jas op" },
-  top: { label: "Boven", categories: ["top", "dress"], hang: "shoulders", share: 1.2, empty: "Hang een trui of shirt op" },
-  bottom: { label: "Onder", categories: ["bottom"], hang: "clips", share: 1.34, empty: "Hang een broek of rok op" },
-  shoes: { label: "Schoenen", categories: ["shoes"], hang: "shelf", share: 0.76, empty: "Zet schoenen neer" },
-  acc: { label: "Accessoires", categories: ["accessory"], hang: "hook", share: 0.74, empty: "Hang een muts of tas op" },
+export const GROUPS: Record<Spot, { label: string; categories: readonly string[]; hang: "shoulders" | "clips" | "shelf" | "hook"; /** Deel van de hoogte. */ share: number; /** Wat je er kunt ophangen. */ empty: string }> = {
+  coat: { label: "Jassen", categories: ["outerwear"], hang: "shoulders", share: 1.2, empty: "Jas" },
+  top: { label: "Boven", categories: ["top", "dress"], hang: "shoulders", share: 1.2, empty: "Trui of shirt" },
+  bottom: { label: "Onder", categories: ["bottom"], hang: "clips", share: 1.34, empty: "Broek of rok" },
+  shoes: { label: "Schoenen", categories: ["shoes"], hang: "shelf", share: 0.76, empty: "Schoenen" },
+  acc: { label: "Accessoires", categories: ["accessory"], hang: "hook", share: 0.74, empty: "Muts of tas" },
 };
 
 /** Meer dan dit wordt niet samen beoordeeld. */
 export const MAX_PIECES = 12;
 /** Hoogte van de rij met extra stukken onder het rek. */
-export const EXTRA_ROW = 54;
+export const EXTRA_ROW = 50;
+/** Een groep zonder kleren is een smalle rij: de ruimte is voor wat er wel hangt. */
+const BARE_ROW = 44;
 export interface RackGrid {
   /** Linkerrand en breedte van de baan met je outfit. */
   x: number;
@@ -26,13 +28,15 @@ export interface RackGrid {
   height: number;
 }
 
-/** Het vaste raster: wat je aanhebt hangt precies in het midden, met links de naam van de groep en rechts hoeveel je er hebt. */
-export function rackGrid(width: number, height: number): RackGrid {
-  const col = Math.min(150, Math.round(width * 0.29)), total = SPOTS.reduce((sum, spot) => sum + GROUPS[spot].share, 0);
+/** Het vaste raster: wat je aanhebt hangt precies in het midden, met klein aan de randen de naam van de groep en hoeveel je er hebt. */
+export function rackGrid(width: number, height: number, bare: Spot[] = []): RackGrid {
+  // Even breed als de rest van het scherm even is: dan vallen beide randen precies op een beeldpunt.
+  const col = Math.min(176, Math.round(width * 0.2) * 2 + (width % 2)), full = SPOTS.filter((spot) => !bare.includes(spot));
+  const total = full.reduce((sum, spot) => sum + GROUPS[spot].share, 0), room = height - bare.length * BARE_ROW;
   const rows = {} as RackGrid["rows"];
   let y = 0;
   for (const spot of SPOTS) {
-    const h = Math.round((height * GROUPS[spot].share) / total);
+    const h = bare.includes(spot) ? BARE_ROW : Math.round((room * GROUPS[spot].share) / total);
     rows[spot] = { y, height: h };
     y += h;
   }

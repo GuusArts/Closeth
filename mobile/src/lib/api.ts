@@ -115,6 +115,8 @@ interface Classified {
   item?: ClothingItem;
   reason?: string;
   uncertain?: UncertainField[];
+  /** 0-1: hoe netjes de gekozen uitsnede is. */
+  quality?: number;
 }
 
 /** Bekijkt alle foto's van een stuk, een per verzoek. keepFields: alleen de foto's bijwerken. */
@@ -126,6 +128,9 @@ export async function classifyItem(itemId: string, opts: { keepFields?: boolean;
   }
   throw new AppError("Het bekijken van de foto's duurt te lang. Probeer het later nog eens.");
 }
+
+/** Draait de gekozen foto een kwartslag verder en knipt hem opnieuw uit. */
+export const turnItem = (itemId: string) => invoke<{ ok: boolean }>("classify-item", { item_id: itemId, turn: true });
 
 /** Uploadt extra foto's bij een stuk en laat alles opnieuw samen bekijken. */
 export async function addPhotos(

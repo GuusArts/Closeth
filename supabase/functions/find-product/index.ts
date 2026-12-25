@@ -1,15 +1,18 @@
 // Haalt kleding van buiten de app: zoeken op naam, een winkelpagina lezen of een productfoto ophalen.
 //
 // POST { query: string }  -> { products: Product[], shopping: "serpapi" | "links", search_url }
+// POST { check: true }    -> { ready }: is er een SERPAPI_KEY?
 // POST { page: string }   -> { url, html }: alleen de productgegevens uit de kop van die pagina
 // POST { image: string }  -> { type, base64 }
+// POST { photo: string }  -> { matches: Match[], ready }: zoekt met een eigen foto (pad in de opslag) naar dezelfde kleding.
+//   Dat gaat via Google Lens en werkt alleen met een SERPAPI_KEY; zonder sleutel is ready false en opent de app Google zelf.
 //
 // De telefoon leest pagina's en foto's zelf; page en image zijn er voor de webversie en als
 // reserve, want een browser mag niet zomaar bij andere sites. Weigert een winkel ons, dan
 // laten we dat zo: de app opent dan gewoon de winkel zelf.
 import { Buffer } from "node:buffer";
 import { HttpError, serve } from "../_shared/http.ts";
-import { searchProducts, shoppingConfigured, shoppingSearchUrl } from "../_shared/shopping.ts";
+import { searchByPhoto, searchProducts, shoppingConfigured, shoppingSearchUrl } from "../_shared/shopping.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 
 const DAILY_FIND_LIMIT = Number(Deno.env.get("DAILY_FIND_LIMIT") ?? "30");
@@ -75,6 +78,18 @@ serve(async (req) => {
     const products = await searchProducts(query, 20);
     if (shoppingConfigured) await logUsage(supabase, userId, "find");
     return { products, shopping: shoppingConfigured ? "serpapi" : "links", search_url: shoppingSearchUrl(query) };
+  }
+
+  if (body.check === true) return { ready: shoppingConfigured };
+  const photo = text(body.photo, 300);
+  if (photo) {
+    if (!shoppingConfigured) return { matches: [], ready: false };
+    if ((await usageLast24h(supabase, "find")) >= DAILY_FIND_LIMIT) throw new HttpError(429, "Je hebt vandaag al vaak gezocht. Morgen kan het weer.");
+    // Alleen je eigen foto's: de opslag geeft geen adres voor die van een ander. Na tien minuten werkt het adres niet meer.
+    const { data } = await supabase.storage.from("wardrobe").createSignedUrl(photo, 600);
+    if (!data?.signedUrl) throw new HttpError(404, "Foto niet gevonden");
+    await logUsage(supabase, userId, "find");
+    return { matches: await searchByPhoto(data.signedUrl), ready: true };
   }
 
   const page = text(body.page, 2000);

@@ -6,7 +6,10 @@ Slimme kledingkast voor iOS en Android, met drie dingen die hij goed doet:
   accessoires. Er hangt meteen een voorstel voor het weer en waar je heen gaat. Zet vast wat moet blijven, schuif
   zelf, of tik op Verras me. De rode draad en de score laten zien hoe goed het past.
 - **Kleding ophangen.** Klik door met de camera, of kies een stapel foto's: elke foto is een nieuw stuk. Uitknippen,
-  strijken en herkennen gaat op de achtergrond, met een eigen neuraal netwerk.
+  strijken en herkennen gaat op de achtergrond, met een eigen neuraal netwerk. Ligt een stuk op zijn kant, dan draait
+  Closeth het rechtop; met de draaiknop bij het stuk kan het ook zelf.
+- **Een betere foto.** Is een foto niet mooi genoeg, tik dan bij het stuk op Zoek. Google zoekt met je foto hetzelfde
+  stuk bij winkels; kopieer daar de foto of de link en plak hem in de app.
 - **Kleding van buiten.** Blader in de app door een webwinkel, plak een link of zoek op naam. Wat je mooi vindt hangt
   met een tik op proef, tussen je eigen kleren.
 
@@ -58,6 +61,7 @@ Closeth draait voor eigen gebruik volledig gratis:
 | Outfits beoordelen | **Eigen pasmodel** in de serverfunctie | Score, uitleg en een ruiltip uit je eigen kast. Zie `ml/README.md`. |
 | Outfits bedenken | **Eigen pasmodel**, op dezelfde plek | Kijkt naar weer, gelegenheid, seizoen, wat je net droeg en je smaak. Een voorstel duurt een tiende seconde. |
 | Winkels en links | Je telefoon opent de winkel zelf | De app leest alleen naam, merk, prijs en foto's van de productpagina die je bekijkt. |
+| Zoeken met een foto | Google Lens, in je eigen browser | Gratis en zonder sleutel. Google krijgt pas na je tik een link naar die ene foto, die tien minuten werkt. Met een `SERPAPI_KEY` staan de resultaten in de app zelf. |
 | Zoeken op naam | SerpApi (gratis: 250 zoekopdrachten per maand) | Zonder sleutel opent zoeken Google Shopping in de app; ook daar kun je kleding ophangen. |
 | Tips voor wat er mist | Rekenregels op je eigen kast, of Gemini | |
 | Virtueel passen | Publieke FASHN VTON 1.5 Space op Hugging Face, met IDM-VTON als reserve | Bovenstukken, jassen, broeken, rokken en jurken. Maak een gratis `HF_TOKEN` aan, want zonder is het tegoed vrijwel meteen op. De reserve kan alleen bovenstukken en jassen, en is alleen voor niet-commercieel gebruik. |
@@ -142,7 +146,7 @@ Alle opties staan met uitleg in `supabase/functions/.env.example`. De belangrijk
 | `OPENROUTER_API_KEY` | leeg | Gratis reserve als het Gemini-quotum op is |
 | `ANTHROPIC_API_KEY` | leeg | Betaald (Claude), hoogste kwaliteit |
 | `AI_PROVIDERS` | `gemini,openrouter,claude` | Volgorde waarin de AI-providers geprobeerd worden |
-| `SERPAPI_KEY` | leeg | Echte producten zoeken (gratis: 250 per maand) |
+| `SERPAPI_KEY` | leeg | Echte producten zoeken, op naam en met een foto, in de app zelf (gratis: samen 250 per maand) |
 | `TRYON_PROVIDER` | `hf` (gratis) | `fal` voor betaald FASHN v1.6, zonder wachtrij of quotum |
 | `HF_TOKEN` | leeg | Gratis Hugging Face-token; nodig om meer dan een enkele keer te passen |
 | `DAILY_SHOP_LIMIT` | `10` | Max. keer nieuwe tips per 24 uur |

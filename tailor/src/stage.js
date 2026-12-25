@@ -344,9 +344,10 @@ export class Stage {
   aim(jump) {
     const v = this.v,
       keep = [v.mid.clone(), v.dist];
-    v.frame(this.o.pad ?? 1.12);
-    const b = new THREE.Box3().setFromObject(v.root),
-      s = b.getSize(new THREE.Vector3()),
+    v.frame(this.o.pad ?? 1.12, !!this.mate);
+    const b = new THREE.Box3().setFromObject(v.root);
+    if (this.mate) b.max.x = -(b.min.x = -Math.max(-b.min.x, b.max.x));
+    const s = b.getSize(new THREE.Vector3()),
       c = b.getCenter(new THREE.Vector3());
     this.goal = { mid: v.mid.clone(), dist: v.dist };
     const w = Math.max(s.x, 26) * 1.25,
@@ -747,7 +748,11 @@ export class Stage {
     else if (/tas|rugzak/.test(s)) {
       const h = body.point(1, 56);
       g.position.set(h[0] + 6, h[1] - q.size[1] / 2, h[2] + 4);
-    } else g.position.set(-46, 40, 0);
+    } else {
+      // niet te naaien: hij houdt het stuk voor zich, op de plek waar het hoort
+      const legs = m.p.meta.category === "bottom";
+      g.position.set(0, (legs ? 104 : 143) - q.size[1] / 2, legs ? 15 : 17);
+    }
   }
   shot(yaw = 0, pitch = 0.04) {
     this.v.yaw = yaw;

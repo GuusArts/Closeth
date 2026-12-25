@@ -29,14 +29,14 @@ import { OCCASIONS, useToday } from "@/lib/today";
 import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
 
-const HEADER = 72;
+const HEADER = 66;
 /** Bovenaan steekt de rode draad iets boven de eerste rail uit; die ruimte gaat van de kop af. */
 const PEEK = 12;
 /** De balk met Verras me, de score en Bewaar. */
-const ACTIONS = 78;
+const ACTIONS = 74;
 const HINT = 26;
 /** Zoveel zakt de score onder de rij met extra stukken. */
-const DOT_TOP = 9;
+const DOT_TOP = 7;
 /** Deze twee mogen ook wegblijven: hun rail begint met een lege hanger. */
 const OPTIONAL: Spot[] = ["coat", "acc"];
 /** Bij een nieuw voorstel schuiven de rails een voor een, van boven naar beneden. */
@@ -126,7 +126,8 @@ export default function RailScreen() {
   const empty = !loading && items.length === 0;
   // Rek, extra's en knoppen vullen samen precies het scherm.
   const rack = Math.max(370, height - insets.top - insets.bottom - TAB_BAR.height - HEADER - EXTRA_ROW - ACTIONS - HINT);
-  const grid = useMemo(() => rackGrid(width, empty ? rack - 40 : rack), [width, rack, empty]);
+  const bare = empty ? "" : SPOTS.filter((spot) => rails[spot].length === 0).join();
+  const grid = useMemo(() => rackGrid(width, empty ? rack - 40 : rack, SPOTS.filter((spot) => bare.split(",").includes(spot))), [width, rack, empty, bare]);
   const full = chosen.length >= MAX_PIECES;
 
   // De beste aanvulling, zolang die de outfit echt vooruit helpt.
@@ -389,13 +390,13 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   header: { height: HEADER - PEEK, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: PAGE },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  title: { flexShrink: 1, fontSize: 28, lineHeight: 34 },
+  title: { flexShrink: 1, fontSize: 25, lineHeight: 30 },
   lane: { position: "absolute", top: 0, backgroundColor: colors.surface },
   free: { justifyContent: "center", alignItems: "center", borderTopWidth: 1, borderColor: colors.ink },
   floor: { height: 1, backgroundColor: colors.ink },
   begin: { paddingHorizontal: PAGE, paddingVertical: space.lg, gap: space.lg },
   actions: { height: ACTIONS },
-  action: { position: "absolute", top: 14, height: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: radius.card, backgroundColor: colors.surface },
+  action: { position: "absolute", top: 12, height: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: radius.card, backgroundColor: colors.surface },
   main: { backgroundColor: colors.ink },
   hint: { height: HINT, alignSelf: "stretch", alignItems: "center", paddingHorizontal: PAGE },
 });

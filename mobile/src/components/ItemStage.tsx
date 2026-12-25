@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { click } from "@/lib/feel";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Cutout } from "./Cutout";
 import { Hanger, type HangerKind } from "./Hanger";
+import { IconButton } from "./IconButton";
 import { ItemImage } from "./ItemImage";
 import { Stage3D } from "./Stage3D";
 import { usePieces } from "./stage3d";
@@ -22,18 +23,19 @@ const DROP: Record<HangerKind, number> = { shoulders: 0.2, clips: 0.29, hook: 0.
 const FOOT = 58;
 
 /** Eén kledingstuk groot in beeld: gestreken aan de rail, rondom in 3D, of de foto zoals je hem maakte. */
-export function ItemStage({ item, width }: { item: ClothingItem; width: number }) {
+export function ItemStage({ item, width, onTurn, turning }: { item: ClothingItem; width: number; onTurn?: () => void; turning?: boolean }) {
   const height = (width * 5) / 4;
   const [look, setLook] = useState<Look>("hung");
   const name = item.name ?? "Kledingstuk";
   if (!item.cutout_path) {
     return <ItemImage path={item.image_path} color={item.primary_color} style={[styles.photo, { width, height }]} accessibilityLabel={name} />;
   }
+  const turn = item.photos?.find((p) => p.path === item.image_path)?.turn ?? 0;
   const kind = KIND[item.category ?? ""], hanger = width * (kind === "hook" ? 0.36 : 0.46), rod = 26;
   const drop = kind ? rod + hanger * DROP[kind] : 40;
   return (
     <View style={[styles.stage, { width, height }]}>
-      {look === "photo" && <ItemImage path={item.image_path} color={item.primary_color} style={{ width, height }} accessibilityLabel={name} />}
+      {look === "photo" && <ItemImage path={item.image_path} color={item.primary_color} style={{ width, height }} turn={{ by: turn, width, height }} accessibilityLabel={name} />}
       {look === "3d" && <Around item={item} width={width} height={height} name={name} />}
       {look === "hung" && (
         <View style={{ alignItems: "center" }} accessible accessibilityRole="image" accessibilityLabel={name}>
@@ -64,6 +66,17 @@ export function ItemStage({ item, width }: { item: ClothingItem; width: number }
           </Pressable>
         ))}
       </View>
+      {onTurn && look !== "3d" && (
+        <View style={styles.turn}>
+          {turning ? (
+            <View style={styles.turning}>
+              <ActivityIndicator color={colors.ink} />
+            </View>
+          ) : (
+            <IconButton icon="turn" variant="white" accessibilityLabel="Kwartslag draaien" onPress={onTurn} />
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -108,6 +121,8 @@ const styles = StyleSheet.create({
   solid: { ...StyleSheet.absoluteFill, bottom: FOOT },
   note: { ...type.small, position: "absolute", right: space.lg, bottom: space.md + 13, pointerEvents: "none" },
   switch: { position: "absolute", left: space.md, bottom: space.md, flexDirection: "row", padding: 3, borderRadius: radius.card, backgroundColor: colors.bg },
+  turn: { position: "absolute", right: space.md, bottom: space.md },
+  turning: { width: 44, height: 44, borderRadius: radius.card, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
   tab: { height: 38, minWidth: 56, paddingHorizontal: space.md, borderRadius: radius.card - 3, alignItems: "center", justifyContent: "center" },
   tabOn: { backgroundColor: colors.ink },
   tabText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink },

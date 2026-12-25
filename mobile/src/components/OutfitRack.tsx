@@ -10,7 +10,7 @@ import { Cutout } from "./Cutout";
 import { ExtraRow } from "./ExtraRow";
 import { Hanger } from "./Hanger";
 import { RackThread } from "./RackThread";
-import { BODY_TOP, HANGER } from "./Rail";
+import { BODY_TOP, FILL, HANGER } from "./Rail";
 import { fitWord, SCORE_DOT, ScoreDot } from "./ScoreDot";
 
 /** Ruimte tussen het rek en de score, waarin de twee draden naar elkaar toe lopen. */
@@ -21,7 +21,7 @@ export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitI
   const { width } = useWindowDimensions();
   const { feedback, loading } = useFit(items.map((i) => i.id), outfitId);
   const { spots, extras } = hangUp(items);
-  const full = rackGrid(width, 520), worn = SPOTS.filter((spot) => spots[spot]);
+  const full = rackGrid(width, 560), worn = SPOTS.filter((spot) => spots[spot]);
   // Alleen de groepen die meedoen krijgen een rij.
   let y = 0;
   const rows = { ...full.rows };
@@ -42,7 +42,7 @@ export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitI
         const { label, hang } = GROUPS[spot], { height } = grid.rows[spot];
         return (
           <Pressable key={spot} accessibilityRole="button" accessibilityLabel={`${label}: ${item.name ?? "kledingstuk"}`} onPress={() => open(item)} style={({ pressed }) => [styles.row, { height }, pressed && { opacity: 0.7 }]}>
-            <Text style={styles.label} maxFontSizeMultiplier={1.1}>
+            <Text style={[type.tag, styles.label]} maxFontSizeMultiplier={1.1}>
               {label}
             </Text>
             <View style={{ position: "absolute", left: grid.x, top: 0, width: grid.col, height, alignItems: "center" }}>
@@ -51,9 +51,9 @@ export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitI
                   <Hanger kind={hang} width={grid.col * HANGER[hang]} />
                 </View>
               )}
-              <Cutout item={item} width={grid.col * 0.94} height={height - BODY_TOP[hang] - (hang === "shelf" ? 1 : 8)} align={hang === "shelf" ? "bottom" : "top"} style={{ marginTop: BODY_TOP[hang] }} />
+              <Cutout item={item} width={grid.col * FILL[hang]} height={height - BODY_TOP[hang] - (hang === "shelf" ? 1 : 8)} align={hang === "shelf" ? "bottom" : "top"} style={{ marginTop: BODY_TOP[hang] }} />
             </View>
-            <View style={[styles.what, { left: grid.x + grid.col + space.lg }]}>
+            <View style={[styles.what, { left: grid.x + grid.col + space.md }]}>
               <Text style={styles.name} numberOfLines={2} maxFontSizeMultiplier={1.1}>
                 {item.name ?? "Kledingstuk"}
               </Text>
@@ -85,9 +85,9 @@ export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitI
 const styles = StyleSheet.create({
   lane: { position: "absolute", top: 0, backgroundColor: colors.surface },
   row: { borderTopWidth: 1, borderColor: colors.ink },
-  label: { position: "absolute", left: PAGE, top: 8, fontFamily: fonts.bodySemi, fontSize: 14, lineHeight: 19, color: colors.ink },
-  what: { position: "absolute", right: PAGE, top: 8, gap: 2 },
-  name: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, textAlign: "right", color: colors.inkSoft },
+  label: { position: "absolute", left: PAGE, top: 7 },
+  what: { position: "absolute", right: PAGE, top: 6, gap: 2 },
+  name: { fontFamily: fonts.body, fontSize: 13, lineHeight: 17, textAlign: "right", color: colors.inkSoft },
   floor: { height: 1, backgroundColor: colors.ink },
   score: { alignSelf: "center", alignItems: "center", gap: space.sm, marginTop: DROP },
 });

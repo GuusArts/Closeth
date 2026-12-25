@@ -45,6 +45,8 @@ export const type = {
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.ink },
   bodyMedium: { fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 21, color: colors.ink },
   small: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.muted },
+  /** Naam of aantal aan de rand van een rij: klein, want je kleren zijn waar het om gaat. */
+  tag: { fontFamily: fonts.bodyMedium, fontSize: 11, lineHeight: 15, color: colors.muted },
   /** Onderstreepte tekst waar je op kunt tikken. */
   link: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 21, color: colors.ink, textDecorationLine: "underline" },
 } satisfies Record<string, TextStyle>;

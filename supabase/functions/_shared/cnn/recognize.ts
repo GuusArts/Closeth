@@ -8,6 +8,8 @@ import { decode, type Pixels, toInput } from "./image.ts";
 import { type Mask, run, type Scores, spec } from "./net.ts";
 import { outline } from "./scissors.ts";
 import type { Hint } from "../title.ts";
+import { type Turn, turnMask, turnPhoto } from "./turn.ts";
+import { uprightChance } from "./upright.ts";
 
 type Category = (typeof CATEGORIES)[number];
 interface TypeInfo {
@@ -185,8 +187,46 @@ export function interpret(s: Scores & { chroma?: number }, hint: Hint = {}): Rec
   };
 }
 
-/** Alles wat het netwerk op een JPEG-foto ziet, plus de foto zelf (om uit te knippen). */
-export function look(jpeg: Uint8Array): Scores & { photo: Pixels; mask: Mask; chroma: number } {
-  const photo = decode(jpeg), seen = run(toInput(photo, spec.input)), mask = outline(photo);
-  return { ...seen, photo, mask, chroma: chroma(photo, mask) };
+export type Look = Scores & {
+  /** De foto en de omtrek, rechtop gezet. */
+  photo: Pixels; mask: Mask; chroma: number;
+  /** Zoveel kwartslagen met de klok mee is de foto daarvoor gedraaid. */
+  turn: Turn;
+  /** Wat het netwerk zag voordat de foto gedraaid werd. */
+  before?: Scores & { chroma: number };
+};
+
+/** Zo zeker moet het zijn voor we een foto draaien; gekozen op telefoonfoto's (zie ml/README.md). */
+const SURE = 0.8;
+/** Hoe waarschijnlijk is dit kleding die aan een hanger hoort? Schoenen, tassen en mutsen liggen op een foto alle kanten op. */
+function hangs(s: Scores): number {
+  const p = softmax(s.types);
+  return spec.types.reduce((n, t, i) => (["shoes", "accessory", undefined].includes(INFO[t]?.category) ? n : n + p[i]), 0);
 }
+
+/**
+ * Alles wat het netwerk op een JPEG-foto ziet, plus de foto zelf (om uit te knippen). Ligt het stuk op zijn kant of
+ * ondersteboven, dan draaien we de foto eerst: een gedraaide trui lijkt voor het netwerk op een jurk.
+ * turn: deze stand is met de hand gekozen.
+ */
+export function look(jpeg: Uint8Array, turn?: Turn): Look {
+  const photo = decode(jpeg), mask = outline(photo), seen = { ...run(toInput(photo, spec.input)), chroma: chroma(photo, mask) };
+  const flat: Look = { ...seen, photo, mask, turn: 0 };
+  let way = turn ?? 0, need = 0;
+  if (turn === undefined) {
+    const chance = uprightChance(photo, mask);
+    way = chance ? (best(chance) as Turn) : 0;
+    if (chance && chance[way] < SURE) way = 0;
+    // Een jas op zijn kant lijkt soms een tas. Is hij rechtop heel duidelijk een jas, dan klopt het draaien toch.
+    need = hangs(seen) > 0.3 ? 0.5 : 0.8;
+  }
+  if (!way) return flat;
+  const up = turnPhoto(photo, way as Turn), again = run(toInput(up, spec.input));
+  // Is het rechtop ineens geen kleding meer, dan was er niets te draaien.
+  if (hangs(again) < need) return flat;
+  return { ...again, chroma: seen.chroma, photo: up, mask: turnMask(mask, way as Turn), turn: way as Turn, before: seen };
+}
+
+/** De groep die bij een woord als "Hoodie" hoort, als het een van onze eigen woorden is. */
+export const categoryOf = (word: string | null | undefined): Category | undefined =>
+  Object.values(INFO).find((i) => i.label.toLowerCase() === word?.trim().toLowerCase())?.category;

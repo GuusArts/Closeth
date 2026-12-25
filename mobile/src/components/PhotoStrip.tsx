@@ -1,9 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { MAX_PHOTOS } from "@/lib/api";
-import { colors, radius, space } from "@/lib/theme";
+import { colors, radius, space, type } from "@/lib/theme";
 import type { ClothingItem, ItemPhoto } from "@/lib/types";
 import { Cutout } from "./Cutout";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
 /** Foto's van een stuk als ze los staan: oudere stukken hebben alleen image_path. */
 export function photosOf(item: ClothingItem): ItemPhoto[] {
@@ -15,11 +15,13 @@ interface Props {
   item: ClothingItem;
   onChoose: (photo: ItemPhoto) => void;
   onAdd: () => void;
+  /** Zoek op internet een nettere foto van hetzelfde stuk. */
+  onSearch: () => void;
   disabled?: boolean;
 }
 
 /** Rijtje foto's van een kledingstuk: tik om een andere definitief te maken, of voeg er een toe. */
-export function PhotoStrip({ item, onChoose, onAdd, disabled }: Props) {
+export function PhotoStrip({ item, onChoose, onAdd, onSearch, disabled }: Props) {
   const photos = photosOf(item);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} style={{ flexGrow: 0 }}>
@@ -40,18 +42,24 @@ export function PhotoStrip({ item, onChoose, onAdd, disabled }: Props) {
         );
       })}
       {photos.length < MAX_PHOTOS && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Foto toevoegen" disabled={disabled} onPress={onAdd} style={[styles.tile, styles.add]}>
-          <View>
-            <Icon name="camera" size={24} color={colors.ink} weight="regular" />
-          </View>
-        </Pressable>
+        <Add icon="camera" label="Foto" hint="Foto toevoegen" disabled={disabled} onPress={onAdd} />
       )}
+      {photos.length > 0 && <Add icon="search" label="Zoek" hint="Betere foto zoeken" disabled={disabled} onPress={onSearch} />}
     </ScrollView>
+  );
+}
+
+function Add({ icon, label, hint, disabled, onPress }: { icon: IconName; label: string; hint: string; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={hint} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.tile, styles.add, pressed && { opacity: 0.7 }]}>
+      <Icon name={icon} size={22} color={colors.ink} weight="regular" />
+      <Text style={[type.tag, { color: colors.ink }]}>{label}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: { gap: space.sm },
   tile: { width: 72, height: 72, borderRadius: radius.card, borderWidth: 2, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  add: { backgroundColor: colors.surface, borderColor: "transparent" },
+  add: { backgroundColor: colors.surface, borderColor: "transparent", gap: 3 },
 });

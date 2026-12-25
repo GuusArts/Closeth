@@ -40,7 +40,7 @@ export function ExtraRow({ grid, items, onPress, onAdd, tip }: Props) {
   return (
     <View style={styles.row}>
       {left.length === 0 && (!hint || alone) && (
-        <Text style={styles.name} maxFontSizeMultiplier={1.1}>
+        <Text style={[type.tag, { paddingLeft: PAGE }]} maxFontSizeMultiplier={1.1}>
           Erbij
         </Text>
       )}
@@ -77,8 +77,10 @@ export function ExtraRow({ grid, items, onPress, onAdd, tip }: Props) {
         </Animated.View>
       )}
       {onAdd && !hint && alone && (
-        <Pressable accessible={false} onPress={onAdd} style={[styles.beside, { left: grid.x + grid.col + GAP }]}>
-          <Text style={type.small}>sjaal, tas of vest</Text>
+        <Pressable accessible={false} onPress={onAdd} style={styles.beside}>
+          <Text style={type.tag} maxFontSizeMultiplier={1.1}>
+            sjaal, tas of vest
+          </Text>
         </Pressable>
       )}
     </View>
@@ -96,7 +98,6 @@ function Side({ width, mirror, children }: { width: number; mirror?: boolean; ch
 
 const styles = StyleSheet.create({
   row: { height: EXTRA_ROW, justifyContent: "center" },
-  name: { paddingLeft: PAGE, fontFamily: fonts.bodySemi, fontSize: 14, lineHeight: 19, color: colors.ink },
   plus: { position: "absolute", width: PLUS, height: PLUS, borderRadius: PLUS / 2, borderWidth: 2.5, borderColor: colors.thread, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center", zIndex: 1 },
   side: { position: "absolute", top: 0, height: EXTRA_ROW, flexGrow: 0 },
   mirror: { transform: [{ scaleX: -1 }] },
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
   tile: { width: TILE, height: TILE, borderRadius: radius.sm, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   tip: { position: "absolute", left: 0, alignItems: "flex-end" },
   tipLeft: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8, minHeight: 44, minWidth: 44 },
-  beside: { position: "absolute", right: 12, minHeight: 44, justifyContent: "center" },
-  tipName: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 18, color: colors.ink },
-  tipScore: { fontFamily: fonts.body, fontSize: 13, lineHeight: 17, color: colors.muted },
+  beside: { position: "absolute", right: PAGE, minHeight: 44, justifyContent: "center" },
+  tipName: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 17, textAlign: "right", color: colors.ink },
+  tipScore: { ...type.tag, textAlign: "right" },
 });

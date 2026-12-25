@@ -3,23 +3,29 @@
 import type { SupabaseClient } from "../deps.ts";
 import { HttpError } from "../http.ts";
 import { packMask } from "../cnn/mask.ts";
-import { interpret, look } from "../cnn/recognize.ts";
+import { categoryOf, interpret, type Look, look } from "../cnn/recognize.ts";
+import type { Turn } from "../cnn/turn.ts";
 import { FIT_VERSION, type FitItem, fitVector } from "./score.ts";
 
 /** Een foto kost ongeveer een halve seconde rekentijd. Een tegelijk: de grens is twee seconden, en die tijd kan optellen over verzoeken. */
 export const PER_REQUEST = 1;
 
-export interface Photo { path: string; cutout_path?: string | null; cutout_ratio?: number | null; quality?: number }
-export interface Seen { fit_vector: number[]; fit_version: number; cutout_path: string | null; cutout_ratio: number | null }
+export interface Photo {
+  path: string; cutout_path?: string | null; cutout_ratio?: number | null; quality?: number;
+  /** Zoveel kwartslagen met de klok mee staat het stuk op deze foto rechtop. */
+  turn?: Turn;
+  /** De stand is met de hand gekozen; daar komt het netwerk niet meer aan. */
+  fixed?: boolean;
+}
 
-type Cut = Omit<Photo, "path">;
+type Cut = Pick<Photo, "cutout_path" | "cutout_ratio" | "quality">;
 
 /** Laat cut-photo het kledingstuk uitknippen, namens dezelfde gebruiker (auth = de Authorization-kop van het verzoek). */
-export async function requestCut(auth: string, path: string, seen: ReturnType<typeof look>, category?: string | null): Promise<Cut> {
+export async function requestCut(auth: string, path: string, seen: Look, category?: string | null): Promise<Cut> {
   const guess = interpret(seen), kind = category ?? guess.category;
   // Twijfelt het netwerk over de soort, dan wel strijken maar de vorm met rust laten.
   const hang = !guess.uncertain.includes("category") && guess.category === kind;
-  const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/cut-photo?${new URLSearchParams({ path, kind, hang: hang ? "1" : "0" })}`;
+  const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/cut-photo?${new URLSearchParams({ path, kind, hang: hang ? "1" : "0", turn: String(seen.turn), mark: String(FIT_VERSION) })}`;
   const headers = { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY")!, "Content-Type": "application/octet-stream" };
   const body = packMask(seen.mask);
   // Als twee foto's toevallig op dezelfde server landen kan de rekentijd op raken; even later gaat het wel.
@@ -34,6 +40,60 @@ export async function requestCut(auth: string, path: string, seen: ReturnType<ty
   throw new HttpError(503, "Uitknippen lukte niet. Probeer het zo nog eens");
 }
 
+/** Ruimt uitsnedes op die door een nieuwe vervangen zijn. Pas doen als de nieuwe in de database staat. */
+export async function dropCuts(supabase: SupabaseClient, old: (string | null | undefined)[], keep: (string | null | undefined)[]) {
+  const gone = [...new Set(old)].filter((p): p is string => Boolean(p) && !keep.includes(p));
+  if (gone.length) await supabase.storage.from("wardrobe").remove(gone);
+}
+
+const KEEP = ["name", "category", "subcategory", "primary_color", "colors", "pattern", "materials", "seasons", "formality", "warmth"] as const;
+type Known = Partial<Record<(typeof KEEP)[number], unknown>> & { shop_title?: string | null };
+
+/**
+ * Welke kenmerken mogen opnieuw? Wat nog leeg is, en alles als de foto net rechtop is gezet en er nog precies staat wat
+ * het netwerk van de scheve foto maakte. Wat je zelf hebt ingevuld blijft staan.
+ */
+function renew(now: Known, seen: Look): Known {
+  const next = interpret(seen) as Known & ReturnType<typeof interpret>;
+  if (now.shop_title || !next.is_clothing) return {};
+  const was = seen.before && interpret(seen.before);
+  const untouched = was && was.name === now.name && was.category === now.category;
+  const category = now.category ?? categoryOf(now.subcategory as string) ?? (next.uncertain.includes("category") ? undefined : next.category);
+  if (!untouched && category !== next.category) return category && !now.category ? { category } : {};
+  const empty = (v: unknown) => v === null || v === undefined || (Array.isArray(v) && v.length === 0);
+  return Object.fromEntries(KEEP.filter((k) => untouched || empty(now[k])).map((k) => [k, next[k]]));
+}
+
+/** Bekijkt de gekozen foto van een stuk opnieuw en bewaart uitsnede en getallen. turn: zet hem met de hand in deze stand. */
+export async function relook(supabase: SupabaseClient, auth: string, id: string, path: string, turn?: (now: Turn) => Turn): Promise<Record<string, unknown>> {
+  const [{ data: file }, { data: now }] = await Promise.all([
+    supabase.storage.from("wardrobe").download(path),
+    supabase.from("clothing_items").select(`${KEEP.join(", ")}, shop_title, photos, cutout_path`).eq("id", id).single(),
+  ]);
+  // Leeg = foto niet te lezen (bv. webp uit een winkel, of verwijderd); niet steeds opnieuw proberen.
+  let seen: Record<string, unknown> = { fit_vector: [], fit_version: FIT_VERSION };
+  const row = (now ?? {}) as unknown as Known & { photos?: Photo[] | null; cutout_path?: string | null };
+  if (file?.type === "image/jpeg") {
+    try {
+      const photos: Photo[] = row.photos?.length ? row.photos : [{ path }], photo = photos.find((p) => p.path === path);
+      const looked = look(new Uint8Array(await file.arrayBuffer()), turn ? turn(photo?.turn ?? 0) : photo?.fixed ? photo.turn : undefined);
+      const fields = renew(row, looked);
+      const cut = await requestCut(auth, path, looked, (fields.category ?? row.category) as string | null);
+      seen = {
+        ...fields, cutout_path: cut.cutout_path, cutout_ratio: cut.cutout_ratio, fit_vector: fitVector(looked), fit_version: FIT_VERSION,
+        photos: photos.map((p) => (p === photo ? { ...p, ...cut, turn: looked.turn, ...(turn && { fixed: true }) } : p)),
+      };
+    } catch (err) {
+      if (err instanceof HttpError) throw err; // de server was te druk; aan de foto ligt het niet
+      console.error("foto niet te lezen", id, err instanceof Error ? err.message : err);
+    }
+  }
+  const { error } = await supabase.from("clothing_items").update(seen).eq("id", id);
+  if (error) throw error;
+  if ("cutout_path" in seen) await dropCuts(supabase, [row.cutout_path], [seen.cutout_path as string | null]);
+  return seen;
+}
+
 /** Vult aan wat ontbreekt. Geeft terug hoeveel stukken nog moeten in een volgend verzoek. */
 export async function ensureVectors(
   supabase: SupabaseClient,
@@ -42,22 +102,6 @@ export async function ensureVectors(
   limit = PER_REQUEST,
 ): Promise<number> {
   const missing = items.filter((i) => i.fit_version !== FIT_VERSION && i.image_path);
-  for (const item of missing.slice(0, limit)) {
-    const { data } = await supabase.storage.from("wardrobe").download(item.image_path!);
-    // Leeg = foto niet te lezen (bv. webp uit een winkel, of verwijderd); niet steeds opnieuw proberen.
-    let seen: Partial<Seen> = { fit_vector: [], fit_version: FIT_VERSION };
-    if (data?.type === "image/jpeg") {
-      try {
-        const looked = look(new Uint8Array(await data.arrayBuffer()));
-        const { quality: _, ...cut } = await requestCut(auth, item.image_path!, looked, item.category);
-        seen = { ...cut, fit_vector: fitVector(looked), fit_version: FIT_VERSION } as Seen;
-      } catch (err) {
-        if (err instanceof HttpError) throw err; // de server was te druk; aan de foto ligt het niet
-        console.error("foto niet te lezen", item.id, err instanceof Error ? err.message : err);
-      }
-    }
-    Object.assign(item, seen);
-    await supabase.from("clothing_items").update(seen).eq("id", item.id);
-  }
+  for (const item of missing.slice(0, limit)) Object.assign(item, await relook(supabase, auth, item.id, item.image_path!));
   return Math.max(0, missing.length - limit);
 }

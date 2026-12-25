@@ -9,11 +9,13 @@ import { ItemEditor, fieldsFrom, type ItemFields } from "@/components/ItemEditor
 import { Screen } from "@/components/Screen";
 import { StatusBadge } from "@/components/StatusBadge";
 import { WashLabel } from "@/components/WashLabel";
-import { addPhotos, choosePhoto, classifyItem, errorMessage, MAX_PHOTOS, pickImages, type PickSource } from "@/lib/api";
+import { addPhotos, choosePhoto, classifyItem, errorMessage, MAX_PHOTOS, pickImages, type PickSource, turnItem } from "@/lib/api";
+import { PhotoFinder } from "@/components/PhotoFinder";
 import { PhotoStrip, photosOf } from "@/components/PhotoStrip";
 import { useUserId } from "@/lib/auth";
 import { wardrobeChanged } from "@/lib/changes";
 import { useItem } from "@/lib/data";
+import { click } from "@/lib/feel";
 import { hangOnRack } from "@/lib/rack-request";
 import { forgetSignedUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
@@ -21,13 +23,14 @@ import { FORMALITY_LABELS, type Season } from "@/lib/taxonomy";
 import { colors, fonts, PAGE, space, type } from "@/lib/theme";
 
 export default function ItemDetail() {
-  const { id, unsure } = useLocalSearchParams<{ id: string; unsure?: string }>();
+  const { id, unsure, zoek } = useLocalSearchParams<{ id: string; unsure?: string; zoek?: string }>();
   const userId = useUserId();
   const { data: item, loading, reload } = useItem(id);
   const [editing, setEditing] = useState(false);
   const stage = useWindowDimensions().width - PAGE * 2;
   const [fields, setFields] = useState<ItemFields | null>(null);
-  const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo">(null);
+  const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo" | "turn">(null);
+  const [finding, setFinding] = useState(Boolean(zoek));
 
   if (loading && !item) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.ink} />;
   if (!item) return <Text style={[type.body, { padding: space.xl }]}>Kledingstuk niet gevonden.</Text>;
@@ -62,6 +65,18 @@ export default function ItemDetail() {
       await classifyItem(id);
     } catch (err) {
       Alert.alert("Herkennen mislukt", errorMessage(err));
+    }
+    setBusy(null);
+    reload();
+  }
+
+  async function turn() {
+    click();
+    setBusy("turn");
+    try {
+      await turnItem(id);
+    } catch (err) {
+      Alert.alert("Draaien mislukt", errorMessage(err));
     }
     setBusy(null);
     reload();
@@ -127,12 +142,13 @@ export default function ItemDetail() {
           ),
         }}
       />
-      <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={stage} />
+      <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={stage} onTurn={busy && busy !== "turn" ? undefined : turn} turning={busy === "turn"} />
       <View style={{ marginTop: space.md, gap: space.sm }}>
         <PhotoStrip
           item={item}
           disabled={busy !== null}
           onAdd={askPhoto}
+          onSearch={() => setFinding(true)}
           onChoose={async (p) => {
             try {
               await choosePhoto(id, p);
@@ -144,6 +160,16 @@ export default function ItemDetail() {
         />
         {busy === "photo" && <Text style={type.small}>Foto uitknippen, strijken en vergelijken…</Text>}
       </View>
+      <PhotoFinder
+        item={item}
+        open={finding}
+        onClose={() => setFinding(false)}
+        onTaken={() => {
+          setFinding(false);
+          reload();
+          wardrobeChanged();
+        }}
+      />
 
       {editing && fields ? (
         <View style={{ marginTop: space.xl }}>
@@ -182,5 +208,5 @@ export default function ItemDetail() {
 const styles = StyleSheet.create({
   facts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: space.sm, paddingTop: space.md },
   actions: { gap: space.md, marginTop: space.xxl },
-  headerAction: { marginRight: Platform.OS === "web" ? 16 : 0, fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink, textDecorationLine: "underline" },
+  headerAction: { marginRight: Platform.OS === "web" ? PAGE : 0, fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink, textDecorationLine: "underline" },
 });

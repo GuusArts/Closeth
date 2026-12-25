@@ -11,7 +11,9 @@ import { Icon } from "./Icon";
 /** Zoveel zakt het stuk onder de roede. */
 export const BODY_TOP = { shelf: 8, shoulders: 21, clips: 21, hook: 17 } as const;
 /** Breedte van de hanger, als deel van de baan. */
-export const HANGER = { shoulders: 0.6, clips: 0.56, hook: 0.5 } as const;
+export const HANGER = { shoulders: 0.56, clips: 0.46, hook: 0.42 } as const;
+/** Breedte die een stuk hoogstens krijgt, als deel van de baan. Schoenen blijven zo in verhouding met de broek erboven. */
+export const FILL = { shoulders: 0.92, clips: 0.92, hook: 0.7, shelf: 0.68 } as const;
 /** Zo klein hangt wat je niet gekozen hebt. */
 const SMALL = 0.76;
 
@@ -104,18 +106,27 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
     return (
       <View style={{ width, height }}>
         <View style={styles.rod} />
-        <View style={[styles.corner, styles.label]}>
-          <Text style={styles.name}>{label}</Text>
-        </View>
-        {kind !== "shelf" && (
-          <View style={{ position: "absolute", left: grid.x, width: step, alignItems: "center" }}>
-            <Hanger kind={kind} width={step * HANGER[kind]} color={colors.muted} />
-          </View>
-        )}
-        {onFill && (
-          <Pressable accessibilityRole="button" onPress={onFill} style={({ pressed }) => [styles.fill, { left: grid.x + step + 14 }, pressed && { opacity: 0.6 }]}>
-            <Text style={[type.link, { fontSize: 14, lineHeight: 19 }]}>{empty}</Text>
+        {onFill ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${empty.toLowerCase()} toevoegen`} onPress={onFill} style={({ pressed }) => [styles.bare, pressed && { opacity: 0.55 }]}>
+            <Text style={[type.tag, styles.bareName]} maxFontSizeMultiplier={1.1}>
+              {label}
+            </Text>
+            <Icon name="add" size={13} color={colors.ink} weight="bold" />
+            <Text style={styles.bareText} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+              {empty}
+            </Text>
           </Pressable>
+        ) : (
+          <>
+            <View style={[styles.corner, styles.label]}>
+              <Text style={[type.tag, styles.tag]}>{label}</Text>
+            </View>
+            {kind !== "shelf" && (
+              <View style={{ position: "absolute", left: grid.x, width: step, alignItems: "center" }}>
+                <Hanger kind={kind} width={step * HANGER[kind]} color={colors.muted} />
+              </View>
+            )}
+          </>
         )}
       </View>
     );
@@ -167,8 +178,8 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
                     <Hanger kind={kind} width={step * HANGER[kind]} />
                   </View>
                 )}
-                {item && <Cutout item={item} width={step * 0.94} height={height - bodyTop - (kind === "shelf" ? 1 : 8)} align={kind === "shelf" ? "bottom" : "top"} later={Math.abs(i - index) > 1} style={{ marginTop: bodyTop }} />}
-                {!item && <Text style={[styles.count, { marginTop: height / 2 - 9 }]}>geen</Text>}
+                {item && <Cutout item={item} width={step * FILL[kind]} height={height - bodyTop - (kind === "shelf" ? 1 : 8)} align={kind === "shelf" ? "bottom" : "top"} later={Math.abs(i - index) > 1} style={{ marginTop: bodyTop }} />}
+                {!item && <Text style={[type.small, { marginTop: height / 2 - 9 }]}>geen</Text>}
               </Animated.View>
             </Pressable>
           );
@@ -186,7 +197,7 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
         }}
         style={({ pressed }) => [styles.corner, styles.label, pressed && { opacity: 0.55 }]}
       >
-        <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+        <Text style={[type.tag, styles.tag]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
           {label}
         </Text>
       </Pressable>
@@ -199,10 +210,12 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
         }}
         style={({ pressed }) => [styles.corner, styles.state, pressed && { opacity: 0.55 }]}
       >
-        <Text style={[styles.count, pinned && { fontFamily: fonts.bodySemi, color: colors.threadText }]} maxFontSizeMultiplier={1.1}>
-          {pinned ? "vast" : current ? `${nth}/${real.length}` : "geen"}
-        </Text>
-        {current && <Icon name="pin" size={15} color={pinned ? colors.thread : colors.muted} weight={pinned ? "fill" : "regular"} />}
+        <View style={[styles.tag, styles.count]}>
+          <Text style={[type.tag, pinned && { fontFamily: fonts.bodySemi, color: colors.threadText }]} maxFontSizeMultiplier={1.1}>
+            {pinned ? "vast" : current ? `${nth}/${real.length}` : "geen"}
+          </Text>
+          {current && <Icon name="pin" size={13} color={pinned ? colors.thread : colors.muted} weight={pinned ? "fill" : "regular"} />}
+        </View>
       </Pressable>
     </View>
   );
@@ -212,10 +225,13 @@ const styles = StyleSheet.create({
   rod: { position: "absolute", left: 0, right: 0, top: 0, height: 1, backgroundColor: colors.ink },
   hanger: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" },
   cord: { position: "absolute", width: 1.5, backgroundColor: colors.ink, transformOrigin: "50% 100%" },
-  corner: { position: "absolute", top: 0, width: 104, height: 44, paddingTop: 9 },
-  label: { left: 0, paddingLeft: PAGE },
-  name: { fontFamily: fonts.bodySemi, fontSize: 14, lineHeight: 19, color: colors.ink },
-  state: { right: 0, paddingRight: PAGE, flexDirection: "row", alignItems: "flex-start", justifyContent: "flex-end", gap: 4 },
-  count: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.muted },
-  fill: { position: "absolute", right: 12, top: 0, bottom: 0, justifyContent: "center" },
+  corner: { position: "absolute", top: 1, width: 92, height: 44 },
+  label: { left: 0, paddingLeft: PAGE - 3, alignItems: "flex-start" },
+  state: { right: 0, paddingRight: PAGE - 3, alignItems: "flex-end" },
+  // Wit erachter, tot aan de roede: het koordje van een stuk dat lager hangt loopt er dan achterlangs.
+  tag: { paddingTop: 5, paddingHorizontal: 3, backgroundColor: colors.bg },
+  count: { flexDirection: "row", alignItems: "center", gap: 3 },
+  bare: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
+  bareName: { position: "absolute", left: PAGE },
+  bareText: { fontFamily: fonts.bodySemi, fontSize: 13, lineHeight: 18, color: colors.ink },
 });

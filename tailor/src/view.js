@@ -660,9 +660,11 @@ export class Viewer {
     this.root.add(grp);
     return grp;
   }
-  frame(pad = 1.12) {
-    const b = new THREE.Box3().setFromObject(this.root),
-      c = b.getCenter(new THREE.Vector3()),
+  /** Zet alles net passend in beeld. even: het midden van de wereld blijft het midden van het beeld, ook met een tas aan een kant. */
+  frame(pad = 1.12, even = false) {
+    const b = new THREE.Box3().setFromObject(this.root);
+    if (even) b.max.x = -(b.min.x = -Math.max(-b.min.x, b.max.x));
+    const c = b.getCenter(new THREE.Vector3()),
       s = b.getSize(new THREE.Vector3()),
       t = Math.tan((this.cam.fov * Math.PI) / 360);
     this.mid.copy(c);

@@ -8,6 +8,7 @@ import { CalendarCheckIcon } from "phosphor-react-native/src/icons/CalendarCheck
 import { CloudRainIcon } from "phosphor-react-native/src/icons/CloudRain";
 import { ShuffleIcon } from "phosphor-react-native/src/icons/Shuffle";
 import { StackIcon } from "phosphor-react-native/src/icons/Stack";
+import { ArrowClockwiseIcon } from "phosphor-react-native/src/icons/ArrowClockwise";
 import { ArrowsClockwiseIcon } from "phosphor-react-native/src/icons/ArrowsClockwise";
 import { BarbellIcon } from "phosphor-react-native/src/icons/Barbell";
 import { BriefcaseIcon } from "phosphor-react-native/src/icons/Briefcase";
@@ -113,6 +114,7 @@ const ICONS = {
   delete: TrashIcon,
   edit: PencilSimpleIcon,
   reanalyse: ArrowsClockwiseIcon,
+  turn: ArrowClockwiseIcon,
   shuffle: ShuffleIcon,
   stack: StackIcon,
   pin: PushPinIcon,

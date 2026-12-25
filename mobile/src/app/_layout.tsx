@@ -8,7 +8,7 @@ import { Platform } from "react-native";
 import { AlertHost } from "@/components/AlertHost";
 import { IconButton } from "@/components/IconButton";
 import { AuthProvider, useAuth } from "@/lib/auth";
-import { colors, fonts } from "@/lib/theme";
+import { colors, fonts, PAGE } from "@/lib/theme";
 
 // Ook als je op een stuk begint (link, of opnieuw geladen in de browser) kun je terug naar het rek.
 export const unstable_settings = { anchor: "(tabs)" };
@@ -16,7 +16,7 @@ export const unstable_settings = { anchor: "(tabs)" };
 SplashScreen.preventAutoHideAsync();
 
 // iOS en Android geven kopbalkknoppen zelf marge, de webversie niet.
-const headerInset = Platform.OS === "web" ? { marginLeft: 16 } : undefined;
+const headerInset = Platform.OS === "web" ? { marginLeft: PAGE } : undefined;
 
 function RootNavigator() {
   const { session, loading } = useAuth();

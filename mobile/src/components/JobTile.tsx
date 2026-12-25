@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeOut, interpolate, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { dismissJob, type Job, retryJob } from "@/lib/intake";
+import { GOOD_CUTOUT } from "@/lib/api";
 import { colors, fonts, radius, type } from "@/lib/theme";
 import { Cutout } from "./Cutout";
 import { Hanger, type HangerKind } from "./Hanger";
@@ -35,6 +36,8 @@ export function JobTile({ job, width }: { job: Job; width: number }) {
   const unsure = ready && job.uncertain.length > 0;
   const label = failed ? (job.item ? "Wat is dit?" : "Nog eens proberen") : ready || job.state === "done" ? (job.item?.name ?? "Hangt") : job.state === "waiting" ? "in de rij" : job.sent === 0 ? "ophangen…" : "knippen…";
   const height = width * 1.16;
+  /** Niet netjes uitgeknipt: dan is een productfoto van hetzelfde stuk vaak beter. */
+  const rough = ready && !job.product && (job.quality ?? 1) < GOOD_CUTOUT;
   const open = () => {
     if (failed && !job.item) return retryJob(job.id);
     if (!job.item || (!failed && job.state !== "done")) return;
@@ -81,6 +84,11 @@ export function JobTile({ job, width }: { job: Job; width: number }) {
           </Text>
         )}
       </Pressable>
+      {rough && job.item && (
+        <Pressable accessibilityRole="button" hitSlop={6} onPress={() => router.push({ pathname: "/item/[id]", params: { id: job.item!.id, zoek: "1" } })} style={styles.better}>
+          <Text style={[type.link, { fontSize: 13, lineHeight: 18 }]}>Betere foto</Text>
+        </Pressable>
+      )}
       {failed && (
         <Pressable accessibilityRole="button" accessibilityLabel="Uit de rij halen" hitSlop={8} onPress={() => dismissJob(job.id)} style={styles.drop}>
           <Icon name="close" size={14} color={colors.ink} weight="bold" />
@@ -99,5 +107,6 @@ const styles = StyleSheet.create({
   countText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.onInk },
   caption: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 2 },
   unsure: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.thread },
+  better: { minHeight: 32, alignItems: "center", justifyContent: "center", marginTop: -8 },
   drop: { position: "absolute", right: 2, top: 14, width: 30, height: 30, borderRadius: 15, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
 });

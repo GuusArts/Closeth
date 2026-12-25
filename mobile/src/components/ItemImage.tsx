@@ -11,10 +11,12 @@ interface Props {
   accessibilityLabel?: string;
   /** Kleur van het lapje stof als er geen foto is (bv. winkelsuggestie zonder productfoto). */
   color?: string | null;
+  /** Kwartslagen met de klok mee; dan zijn breedte en hoogte van het vak nodig. */
+  turn?: { by: number; width: number; height: number };
 }
 
 /** Toont een afbeelding uit een privé bucket via een (gecachte) signed URL. */
-export function ItemImage({ path, bucket = "wardrobe", style, contentFit = "cover", accessibilityLabel, color }: Props) {
+export function ItemImage({ path, bucket = "wardrobe", style, contentFit = "cover", accessibilityLabel, color, turn }: Props) {
   const url = useSignedUrl(bucket, path);
   if (!path) {
     return (
@@ -27,12 +29,18 @@ export function ItemImage({ path, bucket = "wardrobe", style, contentFit = "cove
     <Image
       // cacheKey = pad: de signed URL wisselt, het bestand niet.
       source={url ? { uri: url, cacheKey: `${bucket}/${path}` } : undefined}
-      style={[styles.image, style]}
+      style={[styles.image, style, turn && turn.by % 4 !== 0 && turned(turn)]}
       contentFit={contentFit}
       transition={150}
       accessibilityLabel={accessibilityLabel}
     />
   );
+}
+
+/** Een gedraaid beeld krijgt eerst het vak op zijn kant, zodat het na het draaien precies past. */
+function turned({ by, width, height }: { by: number; width: number; height: number }): ImageStyle {
+  const flat = by % 2 === 1, w = flat ? height : width, h = flat ? width : height;
+  return { position: "absolute", width: w, height: h, left: (width - w) / 2, top: (height - h) / 2, transform: [{ rotate: `${by * 90}deg` }] };
 }
 
 const FABRIC: [RegExp, string][] = [

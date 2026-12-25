@@ -170,6 +170,29 @@ Daarna, in de app:
 Een getraind strijkmodel is ook geprobeerd; dat voegde niets toe. Wat niet lukt: scherpe, diepe vouwen met een
 harde schaduwrand blijven deels zichtbaar. De gewone foto blijft altijd bewaard en is in de app met een tik te zien.
 
+## Welke kant is boven
+
+Wie een trui op bed fotografeert, houdt zijn telefoon vaak dwars. Zo'n trui hing eerst op zijn kant aan het rek, en het
+herkenningsnetwerk zag hem aan voor een jurk of een broek. `upright.py` leert daarom een heel klein netwerk (24.000 gewichten)
+welke kant boven is. Het kijkt alleen naar het uitgeknipte stuk, in vier standen, en neemt het gemiddelde. De foto wordt
+gedraaid voordat hij wordt herkend en geknipt, maar alleen als het netwerk meer dan 80% zeker is en het stuk er rechtop ook
+echt uitziet als kleding. Schoenen, tassen en mutsen blijven liggen zoals ze liggen.
+
+| Stukken die niet in de training zaten, bij die grens | Ten onrechte gedraaid | Goed rechtgezet |
+|---|---|---|
+| Telefoonfoto's | 0,3% | 91,1% |
+| Tweedehands, plat gefotografeerd | 0,7% | 87,4% |
+| Productfoto's | 2,2% | 76,7% |
+
+Met de hele keten (knippen, draaien, herkennen) op 42 telefoonfoto's in vier standen hing 95% daarna rechtop. Wat overblijft
+draai je zelf met de knop bij het stuk; die stand blijft staan, ook als het netwerk later verandert.
+
+```bash
+venv/bin/python upright.py data run2
+```
+
+De getallen (32 KB) staan in `upright_weights.ts` en gaan gewoon mee met de functies.
+
 ## Recht hangen
 
 `straighten.ts` maakt van een scheef neergelegd stuk een stuk dat netjes hangt, met je eigen stof:

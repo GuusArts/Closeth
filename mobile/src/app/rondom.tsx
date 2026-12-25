@@ -23,7 +23,7 @@ import { useFit } from "@/lib/useFit";
 type Slot = "extra" | "coat" | "layer" | "top" | "bottom" | "shoes";
 type Worn = Record<Slot, string[]>;
 
-/** Van boven naar beneden, zoals je het ook aanhebt. */
+/** Links wat eroverheen gaat, rechts wat eronder zit; steeds van boven naar beneden, zoals je het ook aanhebt. */
 const SLOTS: { slot: Slot; label: string; icon: IconName; from: string[] }[] = [
   { slot: "extra", label: "Accessoires", icon: "accessory", from: ["accessory"] },
   { slot: "coat", label: "Jas", icon: "outerwear", from: ["outerwear"] },
@@ -33,7 +33,9 @@ const SLOTS: { slot: Slot; label: string; icon: IconName; from: string[] }[] = [
   { slot: "shoes", label: "Schoenen", icon: "shoes", from: ["shoes"] },
 ];
 const OVER = /vest|trui|hoodie|overhemd|sweater/i;
-const STRIP = 176;
+const STRIP = 172;
+/** Breedte van een rij knoppen naast het maatje. */
+const EDGE = 54;
 
 /** Verdeelt losse stukken over het lichaam. Bij twee bovenstukken gaat de trui of het vest eroverheen. */
 function dressUp(items: ClothingItem[]): Worn {
@@ -43,7 +45,7 @@ function dressUp(items: ClothingItem[]): Worn {
   return { extra: of("accessory").slice(0, 3), coat: of("outerwear").slice(0, 1), layer: under.slice(1, 2), top: under.slice(0, 1), bottom: of("bottom").slice(0, 1), shoes: of("shoes").slice(0, 1) };
 }
 
-/** Je outfit in 3D, gedragen door het gebreide maatje. Draai hem met je vinger, of tik rechts op een plek om daar iets anders aan te doen. */
+/** Je outfit in 3D, gedragen door het gebreide maatje. Draai hem met je vinger, of tik naast hem op een plek om daar iets anders aan te doen. */
 export default function Around() {
   const { ids, from, loved } = useLocalSearchParams<{ ids?: string; /** Vanaf het rek: wat je hier wisselt hangt daar straks ook. */ from?: string; loved?: string }>();
   const userId = useUserId();
@@ -120,16 +122,18 @@ export default function Around() {
     <View style={styles.root}>
       <StatusBar style="dark" />
       {!sewn && (
-        <View style={[styles.stage, styles.flat, { top: insets.top + 56, bottom: STRIP + insets.bottom, width: width - 34 }]}>
-          <FlatLook items={outfit} width={(width - 34) * 0.8} height={(height - insets.top - insets.bottom - 56 - STRIP) * 0.97} />
+        <View style={[styles.stage, styles.flat, { top: insets.top + 56, bottom: STRIP + insets.bottom, width }]}>
+          <FlatLook items={outfit} width={width - (EDGE + space.md * 2) * 2} height={(height - insets.top - insets.bottom - 56 - STRIP) * 0.97} />
         </View>
       )}
       {outfit.length > 0 && (
-        <Stage3D pieces={pieces} open mate score={feedback?.score} loved={loved === "1" && !chosen} onMessage={onMessage} style={[styles.stage, { top: insets.top + 52, bottom: STRIP + insets.bottom, left: -34, width: width + 34 }]} />
+        <Stage3D pieces={pieces} open mate score={feedback?.score} loved={loved === "1" && !chosen} onMessage={onMessage} style={[styles.stage, { top: insets.top + 52, bottom: STRIP + insets.bottom, width }]} />
       )}
 
       <View style={[styles.bar, { top: insets.top + space.sm }]}>
-        <IconButton variant="white" icon="back" accessibilityLabel="Terug" onPress={back} />
+        <View style={styles.end}>
+          <IconButton variant="white" icon="back" accessibilityLabel="Terug" onPress={back} />
+        </View>
         {feedback && !busy && (
           <Pressable accessibilityRole="button" accessibilityLabel={feedback.text} onPress={() => Alert.alert(feedback.verdict, feedback.text)} style={styles.score}>
             <Text style={styles.scoreNumber}>{feedback.score}</Text>
@@ -147,13 +151,13 @@ export default function Around() {
           </View>
         )}
         {/* Een outfit die al bewaard is hoef je pas te bewaren als je iets wisselt. */}
-        {from === "rek" || chosen ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Bewaar deze outfit" disabled={saving || outfit.length < 2} onPress={save} style={[styles.save, outfit.length < 2 && { opacity: 0.35 }]}>
-            {saving ? <ActivityIndicator size="small" color={colors.onInk} /> : <Text style={styles.saveText}>Bewaar</Text>}
-          </Pressable>
-        ) : (
-          <View style={{ width: 44 }} />
-        )}
+        <View style={[styles.end, { alignItems: "flex-end" }]}>
+          {(from === "rek" || chosen) && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Bewaar deze outfit" disabled={saving || outfit.length < 2} onPress={save} style={[styles.save, outfit.length < 2 && { opacity: 0.35 }]}>
+              {saving ? <ActivityIndicator size="small" color={colors.onInk} /> : <Text style={styles.saveText}>Bewaar</Text>}
+            </Pressable>
+          )}
+        </View>
       </View>
 
       {state.type === "fail" && (
@@ -164,28 +168,30 @@ export default function Around() {
       )}
 
       {/* Elke plek op het lichaam heeft een vaste knop; wat je aanhebt zie je erin. */}
-      <View style={[styles.body, { top: insets.top + 74, bottom: STRIP + insets.bottom + space.sm }]} pointerEvents="box-none">
-        {SLOTS.map((s) => {
-          const has = worn[s.slot].map(find).filter((i): i is ClothingItem => Boolean(i));
-          const on = s.slot === slot;
-          return (
-            <Pressable
-              key={s.slot}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={has.length ? `${s.label}: ${has.map((i) => i.name).join(", ")}` : `${s.label}: niets aan`}
-              onPress={() => {
-                click();
-                setSlot(s.slot);
-              }}
-              style={[styles.spot, has.length ? styles.spotFull : styles.spotEmpty, on && styles.spotOn, on && !has.length && styles.spotOnEmpty]}
-            >
-              {has.length ? <Cutout item={has[has.length - 1]} width={40} height={42} /> : <Icon name={s.icon} size={20} color={on ? colors.onInk : colors.ink} weight="regular" />}
-              {has.length > 1 && <Text style={styles.count}>{has.length}</Text>}
-            </Pressable>
-          );
-        })}
-      </View>
+      {[SLOTS.slice(0, 3), SLOTS.slice(3)].map((part, side) => (
+        <View key={side} style={[styles.body, side ? { right: PAGE } : { left: PAGE }, { top: insets.top + 74, bottom: STRIP + insets.bottom + space.sm }]} pointerEvents="box-none">
+          {part.map((s) => {
+            const has = worn[s.slot].map(find).filter((i): i is ClothingItem => Boolean(i));
+            const on = s.slot === slot;
+            return (
+              <Pressable
+                key={s.slot}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={has.length ? `${s.label}: ${has.map((i) => i.name).join(", ")}` : `${s.label}: niets aan`}
+                onPress={() => {
+                  click();
+                  setSlot(s.slot);
+                }}
+                style={[styles.spot, has.length ? styles.spotFull : styles.spotEmpty, on && styles.spotOn, on && !has.length && styles.spotOnEmpty]}
+              >
+                {has.length ? <Cutout item={has[has.length - 1]} width={40} height={42} /> : <Icon name={s.icon} size={20} color={on ? colors.onInk : colors.ink} weight="regular" />}
+                {has.length > 1 && <Text style={styles.count}>{has.length}</Text>}
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
 
       <View style={[styles.sheet, { height: STRIP + insets.bottom, paddingBottom: insets.bottom }]}>
         <View style={styles.sheetHead}>
@@ -225,14 +231,16 @@ const styles = StyleSheet.create({
   stage: { position: "absolute", left: 0 },
   flat: { alignItems: "center", justifyContent: "center" },
   bar: { position: "absolute", left: PAGE, right: PAGE, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
+  // Twee even brede kanten: dan staat de score ertussen precies in het midden.
+  end: { width: 86 },
   score: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.sm, height: 44, paddingHorizontal: space.md, borderRadius: radius.card, backgroundColor: colors.bg },
   scoreNumber: { fontFamily: fonts.bodySemi, fontSize: 20, letterSpacing: -0.6, color: colors.thread },
   scoreWord: { ...type.small, flexShrink: 1, color: colors.ink },
   save: { height: 44, minWidth: 86, paddingHorizontal: space.lg, borderRadius: radius.card, alignItems: "center", justifyContent: "center", backgroundColor: colors.ink },
   saveText: { ...type.h3, color: colors.onInk },
-  fail: { position: "absolute", top: "34%", left: PAGE * 2, right: PAGE * 3, textAlign: "center", color: colors.inkSoft },
-  body: { position: "absolute", right: space.md, justifyContent: "space-evenly" },
-  spot: { width: 54, height: 54, borderRadius: radius.card, alignItems: "center", justifyContent: "center", borderWidth: 2 },
+  fail: { position: "absolute", top: "34%", left: PAGE + EDGE + space.md, right: PAGE + EDGE + space.md, textAlign: "center", color: colors.inkSoft },
+  body: { position: "absolute", justifyContent: "space-evenly" },
+  spot: { width: EDGE, height: EDGE, borderRadius: radius.card, alignItems: "center", justifyContent: "center", borderWidth: 2 },
   spotFull: { backgroundColor: colors.bg, borderColor: colors.bg },
   spotEmpty: { borderColor: colors.surfaceAlt, backgroundColor: colors.surfaceAlt },
   spotOn: { borderColor: colors.ink },
@@ -240,7 +248,7 @@ const styles = StyleSheet.create({
   count: { position: "absolute", right: -4, top: -6, minWidth: 20, height: 20, borderRadius: 10, overflow: "hidden", textAlign: "center", fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 20, color: colors.onInk, backgroundColor: colors.ink },
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   sheetHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: PAGE, paddingTop: space.lg, paddingBottom: space.sm },
-  strip: { paddingHorizontal: PAGE - 6, gap: space.sm, alignItems: "center" },
+  strip: { flexGrow: 1, paddingHorizontal: PAGE - 10, gap: space.sm, alignItems: "center" },
   option: { padding: 8, borderRadius: radius.card, borderWidth: 2, borderColor: "transparent" },
   optionOn: { borderColor: colors.ink, backgroundColor: colors.surface },
   none: { flexDirection: "row", alignItems: "center", gap: space.sm, height: 88, paddingHorizontal: space.sm },
