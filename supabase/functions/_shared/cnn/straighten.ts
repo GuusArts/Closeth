@@ -9,14 +9,17 @@
 import { bytes } from "./net.ts";
 import { findPoints, type Found, type Point } from "./points.ts";
 import { SEGMENTS, SHAPES, SHAPES_INT8 } from "./shapes.ts";
+import { dropSleeves, type Sleeve, spreadOut } from "./sleeves.ts";
 
 type Kind = keyof typeof SEGMENTS;
 type Line = Point[];
 export interface Picture { raw: Uint8Array; width: number; height: number }
+/** hung: zoals het aan de hanger hoort. spread: met de mouwen nog wijd, want zo past het in 3D om het lijf. */
+export interface Hung { hung: Picture; spread?: Picture }
 
 /** Grenzen, gekozen op foto's die het netwerk niet kende (zie ml/README.md). */
 const LIMIT = { doubt: 0.09, far: 0.09, stretch: 0.32, turn: 9.5, strange: 0.26, uneven: 0.45, open: 0.05 };
-const PULL = 0.3, NEAR = 5, SOFT = 0.012;
+const PULL = 0.3, NEAR = 5, SOFT = 0.012, PAD = 3;
 
 const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const middle = (l: Line): Point => {
@@ -368,7 +371,7 @@ function fill(p: Picture): Uint8Array {
 
 /** Zet de stof van de foto in de nieuwe omtrek. map: van doel (0-1) naar bronpixel. */
 function draw(p: Picture, target: Line, size: number, map: (x: number, y: number) => Point): Picture {
-  const PAD = 3, GRID = 40, e = extent(target), w = Math.ceil(e.x1 * size + PAD * 2), h = Math.ceil(e.y1 * size + PAD * 2);
+  const GRID = 40, e = extent(target), w = Math.ceil(e.x1 * size + PAD * 2), h = Math.ceil(e.y1 * size + PAD * 2);
   const alpha = paint(smooth(target.map((q): Point => [q[0] * size + PAD, q[1] * size + PAD])), w, h);
   const gx = new Float32Array((GRID + 1) ** 2), gy = new Float32Array((GRID + 1) ** 2);
   for (let y = 0; y <= GRID; y++) {
@@ -427,8 +430,15 @@ function strain(target: Line, size: number, map: (x: number, y: number) => Point
   return { stretch: at(stretch, 0.95), turn: at(turn.map((v) => Math.abs(v - mid)), 0.95) };
 }
 
+/** De mouwen in een omtrek; leeg bij een broek, rok of hemdje. put: van de maat van de omtrek naar beeldpunten. */
+function sleevesOf(kind: Kind, line: Line, put: (p: Point) => Point): Sleeve[] {
+  if (kind !== "t") return [];
+  const at = (n: string) => put(line[Object.entries(plan.t.start).find(([k]) => k.startsWith(`${n} `))![1][0]]);
+  return ["L", "R"].map((o) => ({ s: at(`s${o}`), g: at(`g${o}`), co: at(`co${o}`), ci: at(`ci${o}`), h: at(`h${o}`) }));
+}
+
 /** undefined: niet recht te hangen zonder de stof te verpesten; houd dan de gewone uitsnede. note vertelt waarom (voor tests). */
-export function straighten(p: Picture, bottom: boolean, note: (s: string) => void = () => {}): Picture | undefined {
+export function straighten(p: Picture, bottom: boolean, note: (s: string) => void = () => {}): Hung | undefined {
   const { edge, open } = trace(p);
   // Mist er een groot stuk stof, dan zou de nieuwe vorm dat gat met vegen vullen.
   if (edge.length < 60 || open > LIMIT.open) { note(`gat ${open.toFixed(2)}`); return undefined; }
@@ -452,7 +462,16 @@ export function straighten(p: Picture, bottom: boolean, note: (s: string) => voi
     warp = solve(at = next);
   }
   const { stretch, turn } = strain(target, fit(target, source).size, warp.at);
-  const ok = stretch < LIMIT.stretch && turn < LIMIT.turn && strange < LIMIT.strange && uneven < LIMIT.uneven;
+  const calm = stretch < LIMIT.stretch && turn < LIMIT.turn && uneven < LIMIT.uneven;
+  // Met wijde mouwen lijkt een trui op niets in de bibliotheek; hangen ze straks, dan klopt de vorm weer.
+  const wide = own.kind === "t" && sleevesOf("t", target, (q) => q).every(spreadOut);
+  const ok = calm && strange < LIMIT.strange * (wide ? 1.7 : 1);
   note(`${ok ? "OK" : "NEE"} ${own.kind} r${stretch.toFixed(2)} z${turn.toFixed(0)} v${strange.toFixed(2)} o${uneven.toFixed(2)} g${open.toFixed(3)}`);
-  return ok ? draw(p, target, size, warp.at) : undefined;
+  // Ook een stuk dat niet recht te trekken is, laat zijn mouwen hangen.
+  if (!ok) {
+    const down = own.kind === "t" && strange < LIMIT.strange * 1.7 && dropSleeves(p, sleevesOf(own.kind, own.line, (q) => q));
+    return down ? { hung: down, spread: p } : undefined;
+  }
+  const neat = draw(p, target, size, warp.at), down = dropSleeves(neat, sleevesOf(own.kind, target, ([x, y]) => [x * size + PAD, y * size + PAD]));
+  return down ? { hung: down, spread: neat } : { hung: neat };
 }

@@ -1,6 +1,7 @@
 // Knipt het kledingstuk uit de foto: PNG met doorzichtige achtergrond, strak bijgesneden.
 import type { Pixels } from "./image.ts";
-import { iron } from "./iron.ts";
+import { iron, type Press } from "./iron.ts";
+import { light } from "./light.ts";
 import type { Mask } from "./net.ts";
 import { straighten } from "./straighten.ts";
 
@@ -8,6 +9,8 @@ const MAX_SIDE = 960;
 
 export interface CutoutResult {
   png: Uint8Array; ratio: number;
+  /** Hetzelfde stuk met de mouwen wijd, voor 3D. Alleen als dat iets anders is. */
+  spread?: Uint8Array;
   /** 0-1: hoe netjes is deze uitsnede? Om uit meerdere foto's de beste te kiezen. */
   quality: number;
 }
@@ -79,6 +82,23 @@ function mainParts(on: Uint8Array, n: number): Uint8Array {
   return out.map((v, i) => (v || holes.sizes[holes.label[i]] < biggest * 0.02 ? 1 : 0));
 }
 
+/** Maakt de omtrek vloeiend: hapjes van een paar punten verdwijnen, de vorm blijft. */
+function even(line: Float32Array, n: number): Float32Array {
+  const K = [0.05, 0.12, 0.2, 0.26, 0.2, 0.12, 0.05];
+  let a = line.map((v) => Math.max(-3, Math.min(3, v * 1.5)));
+  for (const step of [1, n]) {
+    const b = new Float32Array(n * n);
+    for (let i = 0; i < b.length; i++) {
+      const at = step === 1 ? i % n : (i / n) | 0;
+      let s = 0;
+      for (let k = -3; k <= 3; k++) s += K[k + 3] * a[i + (Math.min(n - 1, Math.max(0, at + k)) - at) * step];
+      b[i] = s;
+    }
+    a = b;
+  }
+  return a;
+}
+
 /**
  * Aan de rand zit in elke pixel nog wat achtergrond gemengd: dat geeft een licht of donker lijntje.
  * Die pixels krijgen daarom de kleur van de stof ernaast.
@@ -122,7 +142,7 @@ function cleanRim(raw: Uint8Array, w: number, h: number) {
  * cloth: het is kleding (geen schoen of tas), dus strijken; "bottom" is een broek of rok. hang: ook recht hangen.
  * undefined als het masker niet te vertrouwen is; de app toont dan gewoon de foto.
  */
-export async function cutout(photo: Pixels, mask: Mask, cloth?: "top" | "bottom", hang = false): Promise<CutoutResult | undefined> {
+export async function cutout(photo: Pixels, mask: Mask, cloth?: "top" | "bottom", hang = false, press?: Press, note?: (s: string) => void): Promise<CutoutResult | undefined> {
   const n = mask.n, scale = n / Math.max(photo.width, photo.height);
   const w = photo.width * scale, h = photo.height * scale, left = (n - w) / 2, top = (n - h) / 2;
   const keep = mainParts(Uint8Array.from(mask.data, (v) => (v > 0 ? 1 : 0)), n);
@@ -146,10 +166,10 @@ export async function cutout(photo: Pixels, mask: Mask, cloth?: "top" | "bottom"
   const ow = Math.max(1, Math.round((cx1 - cx0) * shrink)), oh = Math.max(1, Math.round((cy1 - cy0) * shrink));
 
   const raw = new Uint8Array(oh * (1 + ow * 4));
-  const at = (x: number, y: number) => {
-    const i = Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x));
-    return keep[i] ? Math.max(mask.data[i], mask.data[i] > 0 ? 0 : 1.5) : Math.min(mask.data[i], -1);
-  };
+  const line = mask.data.map((v, i) => (keep[i] ? Math.max(v, v > 0 ? 0 : 1.5) : Math.min(v, -1)));
+  // Stof heeft een vloeiende rand; hapjes en trapjes van het masker strijken we ook glad.
+  const rim = cloth ? even(line, n) : line;
+  const at = (x: number, y: number) => rim[Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x))];
   for (let y = 0; y < oh; y++) {
     const sy = cy0 + (y + 0.5) / shrink, my = sy * scale + top - 0.5, iy = Math.floor(my), fy = my - iy;
     let o = y * (1 + ow * 4) + 1;
@@ -164,10 +184,13 @@ export async function cutout(photo: Pixels, mask: Mask, cloth?: "top" | "bottom"
     }
   }
   cleanRim(raw, ow, oh);
-  if (cloth) iron(raw, ow, oh, 1);
-  const flat = { raw, width: ow, height: oh }, neat = (cloth && hang && straighten(flat, cloth === "bottom")) || flat;
+  if (cloth) iron(raw, ow, oh, 1, press, note);
+  const flat = { raw, width: ow, height: oh }, { hung: neat, spread } = (cloth && hang && straighten(flat, cloth === "bottom", note)) || { hung: flat };
+  if (cloth) light(neat, press?.body ?? 0.35);
   return {
     png: await png(neat.raw, neat.width, neat.height),
+    // In 3D valt er al licht op de stof, dus dat hoeft er hier niet bij.
+    ...(spread && { spread: await png(spread.raw, spread.width, spread.height) }),
     ratio: Math.round(neat.width / neat.height * 1000) / 1000,
     quality: judge(photo, mask, keep, area, share, { l: left, r: left + w, t: top, b: top + h }),
   };

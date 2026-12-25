@@ -3,8 +3,9 @@
 import type { SupabaseClient } from "../deps.ts";
 import { HttpError } from "../http.ts";
 import { packMask } from "../cnn/mask.ts";
-import { categoryOf, interpret, type Look, look } from "../cnn/recognize.ts";
+import { categoryOf, interpret, type Look, look, materialsOf, pressFor } from "../cnn/recognize.ts";
 import type { Turn } from "../cnn/turn.ts";
+import { type Fabric, fabricOf, filesOf } from "../fabric.ts";
 import { FIT_VERSION, type FitItem, fitVector } from "./score.ts";
 
 /** Een foto kost ongeveer een halve seconde rekentijd. Een tegelijk: de grens is twee seconden, en die tijd kan optellen over verzoeken. */
@@ -14,6 +15,8 @@ export interface Photo {
   path: string; cutout_path?: string | null; cutout_ratio?: number | null; quality?: number;
   /** Zoveel kwartslagen met de klok mee staat het stuk op deze foto rechtop. */
   turn?: Turn;
+  /** De foto komt van een winkel: al gestreken en goed belicht. */
+  shop?: boolean;
   /** De stand is met de hand gekozen; daar komt het netwerk niet meer aan. */
   fixed?: boolean;
 }
@@ -21,11 +24,13 @@ export interface Photo {
 type Cut = Pick<Photo, "cutout_path" | "cutout_ratio" | "quality">;
 
 /** Laat cut-photo het kledingstuk uitknippen, namens dezelfde gebruiker (auth = de Authorization-kop van het verzoek). */
-export async function requestCut(auth: string, path: string, seen: Look, category?: string | null): Promise<Cut> {
+export async function requestCut(auth: string, path: string, seen: Look, category?: string | null, known: { fabric?: Fabric | null; color?: string | null; shop?: boolean } = {}): Promise<Cut> {
   const guess = interpret(seen), kind = category ?? guess.category;
   // Twijfelt het netwerk over de soort, dan wel strijken maar de vorm met rust laten.
   const hang = !guess.uncertain.includes("category") && guess.category === kind;
-  const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/cut-photo?${new URLSearchParams({ path, kind, hang: hang ? "1" : "0", turn: String(seen.turn), mark: String(FIT_VERSION) })}`;
+  const { fabric = null, shop = false } = known, { print, white } = pressFor(seen, fabric, known.color ?? guess.primary_color);
+  const ask = { path, kind, hang: hang ? "1" : "0", turn: String(seen.turn), mark: String(FIT_VERSION), print: print ? "1" : "0", white: String(white), ...(fabric && { fabric }), ...(shop && { shop: "1" }) };
+  const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/cut-photo?${new URLSearchParams(ask)}`;
   const headers = { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY")!, "Content-Type": "application/octet-stream" };
   const body = packMask(seen.mask);
   // Als twee foto's toevallig op dezelfde server landen kan de rekentijd op raken; even later gaat het wel.
@@ -43,11 +48,12 @@ export async function requestCut(auth: string, path: string, seen: Look, categor
 /** Ruimt uitsnedes op die door een nieuwe vervangen zijn. Pas doen als de nieuwe in de database staat. */
 export async function dropCuts(supabase: SupabaseClient, old: (string | null | undefined)[], keep: (string | null | undefined)[]) {
   const gone = [...new Set(old)].filter((p): p is string => Boolean(p) && !keep.includes(p));
-  if (gone.length) await supabase.storage.from("wardrobe").remove(gone);
+  if (gone.length) await supabase.storage.from("wardrobe").remove(filesOf(gone));
 }
 
 const KEEP = ["name", "category", "subcategory", "primary_color", "colors", "pattern", "materials", "seasons", "formality", "warmth"] as const;
 type Known = Partial<Record<(typeof KEEP)[number], unknown>> & { shop_title?: string | null };
+type Words = Parameters<typeof fabricOf>[0];
 
 /**
  * Welke kenmerken mogen opnieuw? Wat nog leeg is, en alles als de foto net rechtop is gezet en er nog precies staat wat
@@ -68,20 +74,21 @@ function renew(now: Known, seen: Look): Known {
 export async function relook(supabase: SupabaseClient, auth: string, id: string, path: string, turn?: (now: Turn) => Turn): Promise<Record<string, unknown>> {
   const [{ data: file }, { data: now }] = await Promise.all([
     supabase.storage.from("wardrobe").download(path),
-    supabase.from("clothing_items").select(`${KEEP.join(", ")}, shop_title, photos, cutout_path`).eq("id", id).single(),
+    supabase.from("clothing_items").select(`${KEEP.join(", ")}, shop_title, photos, cutout_path, fabric, fabric_by_hand`).eq("id", id).single(),
   ]);
   // Leeg = foto niet te lezen (bv. webp uit een winkel, of verwijderd); niet steeds opnieuw proberen.
   let seen: Record<string, unknown> = { fit_vector: [], fit_version: FIT_VERSION };
-  const row = (now ?? {}) as unknown as Known & { photos?: Photo[] | null; cutout_path?: string | null };
+  const row = (now ?? {}) as unknown as Known & { photos?: Photo[] | null; cutout_path?: string | null; fabric?: Fabric | null; fabric_by_hand?: boolean };
   if (file?.type === "image/jpeg") {
     try {
       const photos: Photo[] = row.photos?.length ? row.photos : [{ path }], photo = photos.find((p) => p.path === path);
       const from = photo?.turn ?? 0;
       const looked = look(new Uint8Array(await file.arrayBuffer()), turn ? { turn: turn(from), from } : photo?.fixed ? { turn: from } : undefined);
       const fields = renew(row, looked);
-      const cut = await requestCut(auth, path, looked, (fields.category ?? row.category) as string | null);
+      const fabric = row.fabric_by_hand && row.fabric ? row.fabric : fabricOf({ ...row, ...fields } as Words, materialsOf(looked));
+      const cut = await requestCut(auth, path, looked, (fields.category ?? row.category) as string | null, { fabric, color: (fields.primary_color ?? row.primary_color) as string | null, shop: photo?.shop });
       seen = {
-        ...fields, cutout_path: cut.cutout_path, cutout_ratio: cut.cutout_ratio, fit_vector: fitVector(looked), fit_version: FIT_VERSION,
+        ...fields, fabric, cutout_path: cut.cutout_path, cutout_ratio: cut.cutout_ratio, fit_vector: fitVector(looked), fit_version: FIT_VERSION,
         photos: photos.map((p) => (p === photo ? { ...p, ...cut, turn: looked.turn, ...(turn && { fixed: true }) } : p)),
       };
     } catch (err) {

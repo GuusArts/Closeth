@@ -3,11 +3,14 @@
 // Een eigen functie, want herkennen en knippen samen kosten te veel rekentijd: Supabase stopt een
 // functie na twee seconden rekenen. Wordt aangeroepen door requestCut (_shared/fit/vectors.ts), niet door de app.
 //
-// POST ?path=<foto>&kind=<categorie>&hang=0|1&turn=0-3&mark=<versie> met de omtrek uit packMask als inhoud.
+// POST ?path=<foto>&kind=<categorie>&hang=0|1&turn=0-3&mark=<versie>&fabric=<stof>&print=0|1&white=0-1&shop=0|1 met de omtrek uit packMask als inhoud.
+// Hangen de mouwen, dan komt er een tweede uitsnede naast te staan met de mouwen wijd, voor 3D (flatOf in _shared/fabric.ts).
 // turn: zoveel kwartslagen moet de foto eerst met de klok mee; de omtrek is al gedraaid.
 import { cutout } from "../_shared/cnn/cutout.ts";
 import { decode } from "../_shared/cnn/image.ts";
+import { care, type Fabric, flatOf, isFabric } from "../_shared/fabric.ts";
 import { unpackMask } from "../_shared/cnn/mask.ts";
+import { onPlain } from "../_shared/cnn/plain.ts";
 import { refine } from "../_shared/cnn/refine.ts";
 import { type Turn, turnPhoto } from "../_shared/cnn/turn.ts";
 import { HttpError, serve } from "../_shared/http.ts";
@@ -25,14 +28,17 @@ serve(async (req) => {
   const turn = (Number(q.get("turn")) & 3) as Turn, photo = turnPhoto(decode(new Uint8Array(await file.arrayBuffer())), turn);
   // Alleen stof strijken en recht hangen: bij schoenen en tassen horen schaduw en houding bij de vorm.
   const cloth = kind === "shoes" || kind === "accessory" ? undefined : kind === "bottom" ? "bottom" : "top";
-  const cut = await cutout(photo, refine(photo, mask), cloth, q.get("hang") === "1");
+  const fabric = isFabric(q.get("fabric")) ? q.get("fabric") as Fabric : null;
+  const press = { ...care(fabric, q.get("shop") === "1"), print: q.get("print") === "1", white: Number(q.get("white")) || 0 };
+  const cut = await cutout(photo, onPlain(photo, refine(photo, mask), !cloth), cloth, q.get("hang") === "1", press);
   const none = { cutout_path: null, cutout_ratio: null, quality: 0 };
   if (!cut) return none;
   const [folder, ...rest] = path.split("/");
-  // De versie en de stand in de naam: een telefoon die de vorige uitsnede nog bewaart, haalt zo toch de nieuwe op.
+  // De versie, de stand en de stof in de naam: een telefoon die de vorige uitsnede nog bewaart, haalt zo toch de nieuwe op.
   const mark = q.get("mark")?.replace(/\D/g, "").slice(0, 8);
-  const target = `${folder}/cutout/${rest.at(-1)!.replace(/\.\w+$/, "")}${mark ? `-${mark}${turn}` : ""}.png`;
-  const { error } = await supabase.storage.from("wardrobe").upload(target, cut.png, { contentType: "image/png", upsert: true });
+  const target = `${folder}/cutout/${rest.at(-1)!.replace(/\.\w+$/, "")}${mark ? `-${mark}${turn}` : ""}${fabric ? `-${fabric}` : ""}${cut.spread ? "_h" : ""}.png`;
+  const save = (to: string, png: Uint8Array) => supabase.storage.from("wardrobe").upload(to, png, { contentType: "image/png", upsert: true });
+  const done = await Promise.all([save(target, cut.png), ...(cut.spread ? [save(flatOf(target), cut.spread)] : [])]), error = done.find((d) => d.error)?.error;
   if (error) {
     console.error("uitknippen niet bewaard", path, error.message);
     return none;

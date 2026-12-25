@@ -1,22 +1,27 @@
-// Haalt kleding van buiten de app: zoeken op naam, een winkelpagina lezen of een productfoto ophalen.
+// Haalt kleding van buiten de app: zoeken op naam of met een foto, een winkelpagina lezen of een productfoto ophalen.
 //
-// POST { query: string }  -> { products: Product[], shopping: "serpapi" | "links", search_url }
-// POST { check: true }    -> { ready }: is er een SERPAPI_KEY?
+// POST { query?, snap?: { type, base64 }, gender?: "heren" | "dames" } -> { products, search_url }
+//   Zoekt in alle Shopify-winkels tegelijk (_shared/catalog.ts, gratis), en met een SERPAPI_KEY ook bij Google Shopping.
+// POST { product: string, like?: string } -> { product? }: alle foto's van een productpagina, de beste voorop. Leeg als de winkel
+//   dat niet zo geeft; probeer dan page. like: de foto die in het zoekresultaat stond.
+// POST { keep: string }   -> { path? }: zet een productfoto meteen in je eigen opslag. Leeg als dat niet zonder de telefoon kan.
+// POST { photo: string }  -> { matches: Match[] }: zoekt met een eigen foto (pad in de opslag) naar dezelfde kleding.
 // POST { page: string }   -> { url, html }: alleen de productgegevens uit de kop van die pagina
 // POST { image: string }  -> { type, base64 }
-// POST { photo: string }  -> { matches: Match[], ready }: zoekt met een eigen foto (pad in de opslag) naar dezelfde kleding.
-//   Dat gaat via Google Lens en werkt alleen met een SERPAPI_KEY; zonder sleutel is ready false en opent de app Google zelf.
 //
 // De telefoon leest pagina's en foto's zelf; page en image zijn er voor de webversie en als
 // reserve, want een browser mag niet zomaar bij andere sites. Weigert een winkel ons, dan
 // laten we dat zo: de app opent dan gewoon de winkel zelf.
 import { Buffer } from "node:buffer";
+import { GENDERS, type Hit, productFile, readFile, searchCatalog, sized } from "../_shared/catalog.ts";
 import { HttpError, serve } from "../_shared/http.ts";
-import { searchByPhoto, searchProducts, shoppingConfigured, shoppingSearchUrl } from "../_shared/shopping.ts";
+import { type Match, type Product, searchByPhoto, searchProducts, shoppingConfigured, shoppingSearchUrl } from "../_shared/shopping.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 
-const DAILY_FIND_LIMIT = Number(Deno.env.get("DAILY_FIND_LIMIT") ?? "30");
-const MAX_PAGE = 4_000_000, MAX_IMAGE = 10_000_000;
+const DAILY_FIND_LIMIT = Number(Deno.env.get("DAILY_FIND_LIMIT") ?? "300");
+const MAX_PAGE = 4_000_000, MAX_IMAGE = 10_000_000, MAX_SNAP = 1_500_000;
+/** Groter dan dit kost te veel rekentijd bij het herkennen; dan verkleint de telefoon hem eerst. */
+const MAX_SIDE = 1600;
 
 /** Alleen gewone, openbare webadressen; nooit iets binnen een netwerk. */
 function publicUrl(value: string): URL {
@@ -67,29 +72,77 @@ async function read(res: Response, max: number): Promise<Uint8Array<ArrayBuffer>
   return out;
 }
 
+/** De langste kant van een JPEG, zonder hem uit te pakken; undefined als het geen gewone JPEG is. */
+function jpegSide(b: Uint8Array): number | undefined {
+  if (b[0] !== 0xff || b[1] !== 0xd8) return undefined;
+  for (let i = 2; i + 9 < b.length && b[i] === 0xff;) {
+    const kind = b[i + 1];
+    if (kind >= 0xc0 && kind <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(kind)) return Math.max((b[i + 5] << 8) | b[i + 6], (b[i + 7] << 8) | b[i + 8]);
+    i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+  }
+  return undefined;
+}
+
 serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const { supabase, userId } = await userClient(req);
   const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-  const query = text(body.query, 120);
-  if (query) {
-    if ((await usageLast24h(supabase, "find")) >= DAILY_FIND_LIMIT) throw new HttpError(429, "Je hebt vandaag al vaak gezocht. Morgen kan het weer.");
-    const products = await searchProducts(query, 20);
-    if (shoppingConfigured) await logUsage(supabase, userId, "find");
-    return { products, shopping: shoppingConfigured ? "serpapi" : "links", search_url: shoppingSearchUrl(query) };
+  const limit = async () => {
+    if ((await usageLast24h(supabase, "find")) >= DAILY_FIND_LIMIT) throw new HttpError(429, "Je hebt vandaag al heel vaak gezocht. Morgen kan het weer.");
+    await logUsage(supabase, userId, "find");
+  };
+
+  const query = text(body.query, 120), snap = body.snap as { type?: unknown; base64?: unknown } | undefined;
+  if (query || snap) {
+    if (snap && !(typeof snap.base64 === "string" && snap.base64.length < MAX_SNAP && /^[A-Za-z0-9+/]+=*$/.test(snap.base64) && /^image\/(jpeg|png|webp)$/.test(String(snap.type)))) {
+      throw new HttpError(400, "Deze foto is niet te lezen");
+    }
+    await limit();
+    const gender = Object.hasOwn(GENDERS, String(body.gender)) ? (body.gender as keyof typeof GENDERS) : undefined;
+    const [near, wide] = await Promise.all([
+      searchCatalog({ query: query || undefined, image: snap && { type: String(snap.type), base64: String(snap.base64) }, gender }).catch((err): Hit[] => {
+        console.error("zoeken mislukt", err instanceof Error ? err.message : err);
+        return [];
+      }),
+      query && !snap ? searchProducts(query, 10).catch((): Product[] => []) : [],
+    ]);
+    return { products: [...near, ...wide], search_url: shoppingSearchUrl(query || "kleding") };
   }
 
-  if (body.check === true) return { ready: shoppingConfigured };
   const photo = text(body.photo, 300);
   if (photo) {
-    if (!shoppingConfigured) return { matches: [], ready: false };
-    if ((await usageLast24h(supabase, "find")) >= DAILY_FIND_LIMIT) throw new HttpError(429, "Je hebt vandaag al vaak gezocht. Morgen kan het weer.");
-    // Alleen je eigen foto's: de opslag geeft geen adres voor die van een ander. Na tien minuten werkt het adres niet meer.
-    const { data } = await supabase.storage.from("wardrobe").createSignedUrl(photo, 600);
-    if (!data?.signedUrl) throw new HttpError(404, "Foto niet gevonden");
-    await logUsage(supabase, userId, "find");
-    return { matches: await searchByPhoto(data.signedUrl), ready: true };
+    await limit();
+    // Alleen je eigen foto's: de opslag geeft die van een ander niet.
+    const { data: file } = await supabase.storage.from("wardrobe").download(photo);
+    if (!file) throw new HttpError(404, "Foto niet gevonden");
+    const [near, wide] = await Promise.all([
+      searchCatalog({ image: { type: file.type || "image/jpeg", base64: Buffer.from(await file.arrayBuffer()).toString("base64") } }),
+      shoppingConfigured
+        ? supabase.storage.from("wardrobe").createSignedUrl(photo, 600).then(({ data }) => (data ? searchByPhoto(data.signedUrl) : [])).catch((): Match[] => [])
+        : [],
+    ]);
+    const matches: Match[] = near.map((h) => ({ title: h.title, source: h.source, url: h.url, imageUrl: sized(h.imageUrl!, 1280) ?? h.imageUrl!, thumbUrl: sized(h.imageUrl!, 400) ?? h.imageUrl! }));
+    return { matches: [...wide, ...matches] };
+  }
+
+  const product = text(body.product, 2000);
+  if (product) {
+    const link = publicUrl(product), file = productFile(link);
+    if (!file) return {};
+    const raw = await get(file, "application/json").then(async ({ res }) => JSON.parse(new TextDecoder().decode(await read(res, MAX_PAGE)))).catch(() => undefined);
+    return { product: raw && (await readFile(raw, link, text(body.like, 2000) || undefined)) };
+  }
+
+  const keep = text(body.keep, 2000);
+  if (keep) {
+    const { res } = await get(sized(keep, 1280) ?? keep, "image/jpeg");
+    const bytes = await read(res, MAX_IMAGE), side = jpegSide(bytes);
+    if (!side || side > MAX_SIDE) return {};
+    const path = `${userId}/${crypto.randomUUID()}.jpg`;
+    const { error } = await supabase.storage.from("wardrobe").upload(path, bytes, { contentType: "image/jpeg" });
+    if (error) throw new HttpError(502, "De productfoto is niet te bewaren");
+    return { path };
   }
 
   const page = text(body.page, 2000);

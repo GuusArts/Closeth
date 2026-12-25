@@ -4,7 +4,9 @@
 // Seizoen, formaliteit en warmte zijn niet op een foto te zien; die volgen uit
 // het type en het materiaal, en zijn dus een startpunt dat je zelf bijstelt.
 import type { CATEGORIES, Classification } from "../taxonomy.ts";
+import { care, type Fabric } from "../fabric.ts";
 import { decode, type Pixels, toInput } from "./image.ts";
+import type { Press } from "./iron.ts";
 import { type Mask, run, type Scores, spec } from "./net.ts";
 import { outline } from "./scissors.ts";
 import type { Hint } from "../title.ts";
@@ -185,6 +187,23 @@ export function interpret(s: Scores & { chroma?: number }, hint: Hint = {}): Rec
     confidence: Math.round(type.p * 100) / 100,
     uncertain,
   };
+}
+
+/** Hoe zeker het netwerk op de foto elk materiaal zag; voor de stof (fabric.ts). */
+export function materialsOf(s: Scores): Record<string, number> {
+  const p = softmax(s.materials);
+  return Object.fromEntries(spec.materials.map((m, i) => [m, p[i]]));
+}
+
+/** Zo strijken we dit stuk: naar de stof, voorzichtig bij een opdruk, en wit wordt echt wit. */
+export function pressFor(s: Scores, fabric: Fabric | null, color?: string | null, shop = false): Press {
+  const patterns = softmax(s.patterns), p = (n: string) => patterns[spec.patterns.indexOf(n)] ?? 0, c = (n: string) => sigmoid(s.colors[spec.colors.indexOf(n)] ?? -9);
+  // Een ruit is weer regelmatig; die herkent het strijken zelf, behalve als hij heel duidelijk is.
+  const print = p("checked") >= 0.9 || (p("solid") < 0.12 && p("striped") < 0.4 && p("checked") <= 0.2);
+  // Weten we dat het lichtblauw is, dan is het niet wit, hoe licht de foto ook is.
+  const other = color && !["wit", "beige", "grijs"].includes(color);
+  const white = other || c("wit") < 0.4 ? 0 : Math.max(0, Math.min(1, (c("wit") / (c("wit") + c("grijs") + c("beige") / 2) - 0.38) / 0.08));
+  return { ...care(fabric, shop), print, white: Math.round(white * 100) / 100 };
 }
 
 export type Look = Scores & {

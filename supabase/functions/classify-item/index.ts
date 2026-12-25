@@ -2,15 +2,17 @@
 // Draait volledig in deze twee functies: geen sleutel, geen quotum en geen externe
 // dienst die je foto te zien krijgt. Model en training: zie ml/README.md.
 //
-// POST { item_id: string, keep_fields?: boolean, turn?: true }
+// POST { item_id: string, keep_fields?: boolean, turn?: true, iron?: true }
 // Een stuk kan meerdere foto's hebben. Per verzoek bekijken we er een (rekentijd);
 // zolang er foto's over zijn is het antwoord { ok, pending } en roept de app opnieuw aan.
 // Daarna tellen alle foto's samen mee en wordt de mooiste uitsnede de definitieve foto.
 // keep_fields: alleen foto's bijwerken, ingevulde kenmerken met rust laten.
 // turn: draai de gekozen foto een kwartslag verder en knip hem opnieuw uit. Dan is dat alles wat er gebeurt.
+// iron: strijk de gekozen foto opnieuw, bijvoorbeeld omdat je een andere stof hebt gekozen.
 // Komt het stuk uit een winkel (shop_title), dan gaat de naam van de winkel voor op wat het netwerk denkt.
-import { interpret, look } from "../_shared/cnn/recognize.ts";
+import { interpret, look, materialsOf } from "../_shared/cnn/recognize.ts";
 import { merge, type Seen, toSeen } from "../_shared/cnn/merge.ts";
+import { fabricOf } from "../_shared/fabric.ts";
 import { dropCuts, type Photo, relook, requestCut } from "../_shared/fit/vectors.ts";
 import type { Turn } from "../_shared/cnn/turn.ts";
 import { FIT_VERSION, fitVector } from "../_shared/fit/score.ts";
@@ -22,7 +24,7 @@ const DAILY_CLASSIFY_LIMIT = Number(Deno.env.get("DAILY_CLASSIFY_LIMIT") ?? "500
 const MAX_PHOTOS = 5;
 
 serve(async (req) => {
-  const { item_id, keep_fields, turn } = await req.json().catch(() => ({}));
+  const { item_id, keep_fields, turn, iron } = await req.json().catch(() => ({}));
   if (typeof item_id !== "string") throw new HttpError(400, "item_id ontbreekt");
 
   const { supabase, userId } = await userClient(req), auth = req.headers.get("Authorization")!;
@@ -33,21 +35,22 @@ serve(async (req) => {
 
   const { data: item, error } = await supabase
     .from("clothing_items")
-    .select("id, image_path, cutout_path, photos, ai_status, shop_title, brand")
+    .select("id, image_path, cutout_path, photos, ai_status, shop_title, brand, category, subcategory, name, materials, warmth, primary_color, fabric, fabric_by_hand")
     .eq("id", item_id)
     .single();
   if (error || !item) throw new HttpError(404, "Kledingstuk niet gevonden");
 
-  if (turn === true) {
+  if (turn === true || iron === true) {
     if (!item.image_path) throw new HttpError(404, "Foto niet gevonden");
-    await relook(supabase, auth, item_id, item.image_path, (now) => ((now + 1) % 4) as Turn);
+    await relook(supabase, auth, item_id, item.image_path, turn === true ? (now) => ((now + 1) % 4) as Turn : undefined);
     await logUsage(supabase, userId, "classify");
     return { ok: true, pending: 0 };
   }
 
   const photos: (Photo & { seen?: Seen; failed?: boolean; /** De uitsnede die vervangen is. */ old?: string })[] =
     (item.photos?.length ? item.photos : [{ path: item.image_path }]).slice(0, MAX_PHOTOS);
-  const hint = item.shop_title ? readTitle(item.shop_title) : {};
+  // De winkel schrijft erbij waar het van is; dat staat al klaar als het stuk nieuw is.
+  const told = item.materials?.[0], hint = item.shop_title ? { ...readTitle(item.shop_title), ...(told && { material: told }) } : {};
   const save = (fields: Record<string, unknown>) => supabase.from("clothing_items").update(fields).eq("id", item_id);
 
   try {
@@ -60,7 +63,10 @@ serve(async (req) => {
         const seen = look(new Uint8Array(await file.arrayBuffer()), next.fixed ? { turn: next.turn ?? 0 } : undefined), old = next.cutout_path;
         next.seen = toSeen(seen);
         next.turn = seen.turn;
-        Object.assign(next, await requestCut(auth, next.path, seen, interpret(seen, hint).category));
+        const words = keep_fields ? item : interpret(seen, hint), made = materialsOf(seen);
+        // De stof van het stuk als die al vaststaat; anders wat er op deze foto te zien is.
+        const fabric = item.fabric_by_hand || keep_fields ? item.fabric ?? fabricOf(item, made) : fabricOf({ ...words, name: item.shop_title ?? words.name }, made);
+        Object.assign(next, await requestCut(auth, next.path, seen, interpret(seen, hint).category, { fabric, color: keep_fields ? item.primary_color : interpret(seen, hint).primary_color, shop: next.shop }));
         if (old && old !== next.cutout_path) next.old = old;
       } catch (err) {
         // Een kapotte foto mag de andere niet tegenhouden.
@@ -97,7 +103,7 @@ serve(async (req) => {
     const { data: updated, error: updateError } = await supabase
       .from("clothing_items")
       .update({
-        ...(keep_fields ? {} : fields),
+        ...(keep_fields ? {} : { ...fields, ...(!item.fabric_by_hand && { fabric: fabricOf({ ...fields, name: item.shop_title ?? fields.name }, materialsOf(together)) }) }),
         photos: clean,
         image_path: best.path,
         cutout_path: best.cutout_path ?? null,

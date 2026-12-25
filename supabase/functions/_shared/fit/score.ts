@@ -16,7 +16,7 @@ const f = (() => {
   return new Float32Array(b.buffer);
 })();
 
-const CUT_VERSION = 5;
+const CUT_VERSION = 6;
 /** Pasmodel en uitsnede samen: verandert er een, dan bekijken we elke foto nog een keer. */
 export const FIT_VERSION = spec.version * 100 + CUT_VERSION;
 export const FIT_LENGTH = spec.parts.reduce((n, p) => n + p.proj, 0);
