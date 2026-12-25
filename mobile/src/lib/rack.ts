@@ -16,20 +16,19 @@ export const GROUPS: Record<Spot, { label: string; categories: readonly string[]
 export const MAX_PIECES = 12;
 /** Hoogte van de rij met extra stukken onder het rek. */
 export const EXTRA_ROW = 54;
-/** Breedte van de kolom met groepsnamen. */
-export const LABELS = 94;
-
 export interface RackGrid {
-  /** Linkerrand en breedte van de baan met je outfit. De draad loopt langs die rand. */
+  /** Linkerrand en breedte van de baan met je outfit. */
   x: number;
   col: number;
+  /** Het midden van het scherm: links en rechts daarvan is alles elkaars spiegelbeeld. */
+  mid: number;
   rows: Record<Spot, { y: number; height: number }>;
   height: number;
 }
 
-/** Het vaste raster: links de naam van de groep, in het midden wat je aanhebt. */
+/** Het vaste raster: wat je aanhebt hangt precies in het midden, met links de naam van de groep en rechts hoeveel je er hebt. */
 export function rackGrid(width: number, height: number): RackGrid {
-  const col = Math.round((width - LABELS) * 0.38), total = SPOTS.reduce((sum, spot) => sum + GROUPS[spot].share, 0);
+  const col = Math.min(150, Math.round(width * 0.29)), total = SPOTS.reduce((sum, spot) => sum + GROUPS[spot].share, 0);
   const rows = {} as RackGrid["rows"];
   let y = 0;
   for (const spot of SPOTS) {
@@ -37,7 +36,7 @@ export function rackGrid(width: number, height: number): RackGrid {
     rows[spot] = { y, height: h };
     y += h;
   }
-  return { x: LABELS + Math.round((width - LABELS - col) / 2), col, rows, height: y };
+  return { x: (width - col) / 2, col, mid: width / 2, rows, height: y };
 }
 
 /** Hangt een bewaarde outfit op: het eerste stuk van elke groep aan het rek, de rest erbij. */

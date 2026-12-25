@@ -2,7 +2,7 @@
 
 Drie kleine netwerken: **herkennen** wat het is, **uitknippen** voor aan de rail en **passen** (hoe goed
 stukken bij elkaar horen). Een vierde, de **kleermaker**, wijst hals, boorden en zoom aan. Dat gebruikt de app om kleding
-recht te hangen; de rest van de 3D staat op pauze.
+recht te hangen, en ze zijn de basis van de 3D-weergave.
 
 # 1. Herkennen
 
@@ -226,7 +226,7 @@ Goed om te weten:
 - **Twee bovenstukken over elkaar** komen te weinig voor; dat paar telt niet mee.
 - **De score is een percentage:** 80 betekent beter dan 80% van willekeurige combinaties van telefoonfoto's.
 
-# 4. De kleermaker (3D, op pauze)
+# 4. De kleermaker (3D)
 
 Voor 3D moet de app weten waar de hals, oksels, boorden en zoom zitten. Een netwerk van 991.477 getallen
 wijst op één uitgeknipte foto tot 21 punten aan, en ziet tegelijk welke donkere plekken schaduw zijn. Hoe die

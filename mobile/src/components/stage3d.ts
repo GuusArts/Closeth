@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react";
+import type { StyleProp, ViewStyle } from "react-native";
 import { useSignedUrls } from "@/lib/storage";
 import type { ClothingItem } from "@/lib/types";
-import type { StyleProp, ViewStyle } from "react-native";
 
 /** Wat de 3D-pagina terugmeldt (zie tailor/src/page.js). */
 export type StageMessage =
@@ -8,6 +9,8 @@ export type StageMessage =
   | { type: "busy"; step: "photo" | "cut" | "sew" | "done"; id?: string }
   | { type: "done"; pieces: { id: string; sewn: boolean }[] }
   | { type: "tap"; key: string | null }
+  /** De telefoon nam het tekengeheugen terug (bv. na een andere app): opnieuw beginnen. */
+  | { type: "lost" }
   | { type: "fail"; text: string };
 
 export interface StagePiece {
@@ -32,11 +35,29 @@ export interface Stage3DProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Opdracht voor de pagina, als stukje JavaScript. */
-export const wearScript = ({ pieces, open, inline, mate }: Pick<Stage3DProps, "pieces" | "open" | "inline" | "mate">) =>
-  `window.closethWear&&window.closethWear(${JSON.stringify({ pieces, open: Boolean(open), inline: Boolean(inline), mate: Boolean(mate) })});true;`;
+/** Wat de pagina moet laten zien. */
+export const orderOf = ({ pieces, open, inline, mate }: Pick<Stage3DProps, "pieces" | "open" | "inline" | "mate">) => ({ pieces, open: Boolean(open), inline: Boolean(inline), mate: Boolean(mate) });
+export type StageOrder = ReturnType<typeof orderOf>;
 
-export const moodScript = ({ score, loved }: Pick<Stage3DProps, "score" | "loved">) => `window.closethMood&&window.closethMood(${score ?? null},${Boolean(loved)});true;`;
+/** Een signed URL wisselt; opnieuw naaien hoeft alleen als er een ander stuk is. */
+export const signatureOf = ({ pieces, open }: Pick<Stage3DProps, "pieces" | "open">) => pieces.map((p) => p.key + (p.meta.over ? "+" : "")).join("|") + Boolean(open);
+
+/** De 3D-pagina is 2 MB: die halen we pas op als je 3D echt opent, zodat de app zelf snel start. */
+export function useTailorPage(onFail: () => void): string | undefined {
+  const [page, setPage] = useState<string>();
+  useEffect(() => {
+    let gone = false;
+    import("@/lib/tailor-page").then(
+      (m) => !gone && setPage(m.TAILOR_PAGE),
+      () => !gone && onFail(),
+    );
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return page;
+}
 
 export function readMessage(data: unknown): StageMessage | null {
   if (typeof data !== "string" || !data.startsWith('{"closeth":true')) return null;

@@ -1,43 +1,46 @@
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { TAILOR_PAGE } from "@/lib/tailor-page";
-import { moodScript, readMessage, wearScript, type Stage3DProps } from "./stage3d";
+import { orderOf, readMessage, signatureOf, useTailorPage, type Stage3DProps, type StageOrder } from "./stage3d";
 
-type Page = (Window & { eval: (code: string) => unknown }) | null | undefined;
+/** Wat de 3D-pagina aanbiedt (zie tailor/src/page.js). */
+type Page = (Window & { closethWear?: (order: StageOrder) => void; closethMood?: (score: number | null, loved: boolean) => void }) | null | undefined;
 
 /** Webversie van het 3D-podium: dezelfde pagina, maar in een iframe. */
-export function Stage3D({ pieces, open, inline, mate, score, loved, onMessage, style }: Stage3DProps) {
+export function Stage3D(props: Stage3DProps) {
+  const { mate, score, loved, onMessage, style } = props;
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
-  const script = wearScript({ pieces, open, inline, mate });
-  const mood = moodScript({ score, loved });
-  const signature = pieces.map((p) => p.key + (p.meta.over ? "+" : "")).join("|") + open;
-  const latest = useRef({ script, onMessage });
+  const [life, setLife] = useState(0);
+  const page = useTailorPage(() => onMessage({ type: "fail", text: "niet opgehaald" }));
+  const signature = signatureOf(props);
+  const latest = useRef({ order: orderOf(props), onMessage });
   useEffect(() => {
-    latest.current = { script, onMessage };
+    latest.current = { order: orderOf(props), onMessage };
   });
   useEffect(() => {
     const listen = (e: MessageEvent) => {
-      if (e.source !== frame.current?.contentWindow) return;
+      if (!frame.current || e.source !== frame.current.contentWindow) return;
       const message = readMessage(e.data);
       if (!message) return;
       if (message.type === "ready") setReady(true);
+      if (message.type === "lost") {
+        setReady(false);
+        setLife((n) => n + 1);
+      }
       latest.current.onMessage(message);
     };
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
   }, []);
   useEffect(() => {
-    const page = frame.current?.contentWindow as Page;
-    if (ready) page?.eval(latest.current.script);
+    if (ready) (frame.current?.contentWindow as Page)?.closethWear?.(latest.current.order);
   }, [ready, signature]);
   useEffect(() => {
-    const page = frame.current?.contentWindow as Page;
-    if (ready && mate) page?.eval(mood);
-  }, [ready, mate, mood]);
+    if (ready && mate) (frame.current?.contentWindow as Page)?.closethMood?.(score ?? null, Boolean(loved));
+  }, [ready, mate, score, loved]);
   return (
     <View style={style}>
-      <iframe ref={frame} srcDoc={TAILOR_PAGE} title="Kleding in 3D" style={{ border: 0, width: "100%", height: "100%", background: "transparent" }} />
+      {page && <iframe key={life} ref={frame} srcDoc={page} title="Kleding in 3D" style={{ border: 0, width: "100%", height: "100%", background: "transparent" }} />}
     </View>
   );
 }

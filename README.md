@@ -13,7 +13,7 @@ Slimme kledingkast voor iOS en Android, met drie dingen die hij goed doet:
 - `mobile/`: Expo (React Native) app
 - `supabase/`: databaseschema (met RLS), storage-buckets en edge functions
 - `ml/`: training van de eigen modellen (herkennen, uitknippen, passen)
-- `tailor/`: de kleermaker, die van een foto een kledingstuk in 3D maakt. **Op pauze:** hij zit niet in de app.
+- `tailor/`: de kleermaker, die van een foto een kledingstuk in 3D maakt. In de app zit hij achter de knop **3D** (bij het rek, een outfit en elk stuk). Hij wordt pas geladen als je daarop tikt.
 - `docs/ARCHITECTUUR.md`: technologiekeuze, kosten en schaalbaarheid
 
 ## Snelste manier (Windows): één bestand

@@ -71,6 +71,8 @@ try {
   const el = document.getElementById("stage");
   stage = new Stage(el, { pad: 1.1, onTap: (key) => say({ type: "tap", key }) });
   window.addEventListener("resize", () => stage.resize());
+  // Een iPhone pakt het tekengeheugen soms af als je even in een andere app zat; de app zet dan een nieuwe pagina neer.
+  el.querySelector("canvas").addEventListener("webglcontextlost", () => say({ type: "lost" }));
   say({ type: "ready" });
 } catch (e) {
   say({ type: "fail", text: String(e?.message ?? e) });

@@ -547,6 +547,14 @@ export class Viewer {
     this.mid = new THREE.Vector3(0, 115, 0);
     this.size();
   }
+  /** Een stapje minder scherp. Geeft false als het niet minder kan. */
+  softer() {
+    const now = this.r.getPixelRatio();
+    if (now <= 1) return false;
+    this.r.setPixelRatio(Math.max(1, now - 0.4));
+    this.size();
+    return true;
+  }
   size() {
     const w = this.el.clientWidth || 390,
       h = this.el.clientHeight || 520;

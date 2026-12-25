@@ -62,16 +62,19 @@ export default function OutfitDetail() {
     <ScrollView style={styles.root} contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
       <View style={[styles.bar, { paddingTop: insets.top + space.sm }]}>
         <IconButton icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
-        <IconButton
-          icon="favorite"
-          weight={outfit.is_favorite ? "fill" : "regular"}
-          color={outfit.is_favorite ? colors.thread : colors.ink}
-          accessibilityLabel={outfit.is_favorite ? "Verwijder uit favorieten" : "Markeer als favoriet"}
-          onPress={async () => {
-            await setFavorite(id, !outfit.is_favorite);
-            reload();
-          }}
-        />
+        <View style={{ flexDirection: "row", gap: space.sm }}>
+          {items.some((i) => i.cutout_path) && <IconButton icon="3D" accessibilityLabel="Bekijk deze outfit in 3D" onPress={() => router.push({ pathname: "/rondom", params: { ids: items.map((i) => i.id).join(), loved: outfit.is_favorite ? "1" : undefined } })} />}
+          <IconButton
+            icon="favorite"
+            weight={outfit.is_favorite ? "fill" : "regular"}
+            color={outfit.is_favorite ? colors.thread : colors.ink}
+            accessibilityLabel={outfit.is_favorite ? "Verwijder uit favorieten" : "Markeer als favoriet"}
+            onPress={async () => {
+              await setFavorite(id, !outfit.is_favorite);
+              reload();
+            }}
+          />
+        </View>
       </View>
       <View style={styles.titleBlock}>
         <Text style={type.display} accessibilityRole="header">

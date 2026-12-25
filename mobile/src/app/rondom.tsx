@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Cutout } from "@/components/Cutout";
 import { FlatLook } from "@/components/FlatLook";
@@ -9,11 +9,14 @@ import { Icon, type IconName } from "@/components/Icon";
 import { IconButton } from "@/components/IconButton";
 import { Stage3D } from "@/components/Stage3D";
 import { usePieces, type StageMessage } from "@/components/stage3d";
+import { Alert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
-import { useItems } from "@/lib/data";
+import { useItems, useShopItems } from "@/lib/data";
+import { click } from "@/lib/feel";
 import { saveOutfit } from "@/lib/outfits";
-import { colors, fonts, PAGE, space, type } from "@/lib/theme";
+import { hangOnRack } from "@/lib/rack-request";
+import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
 
@@ -22,7 +25,7 @@ type Worn = Record<Slot, string[]>;
 
 /** Van boven naar beneden, zoals je het ook aanhebt. */
 const SLOTS: { slot: Slot; label: string; icon: IconName; from: string[] }[] = [
-  { slot: "extra", label: "Muts, tas en meer", icon: "accessory", from: ["accessory"] },
+  { slot: "extra", label: "Accessoires", icon: "accessory", from: ["accessory"] },
   { slot: "coat", label: "Jas", icon: "outerwear", from: ["outerwear"] },
   { slot: "layer", label: "Laag erover", icon: "stack", from: ["top"] },
   { slot: "top", label: "Boven", icon: "top", from: ["top", "dress"] },
@@ -40,20 +43,22 @@ function dressUp(items: ClothingItem[]): Worn {
   return { extra: of("accessory").slice(0, 3), coat: of("outerwear").slice(0, 1), layer: under.slice(1, 2), top: under.slice(0, 1), bottom: of("bottom").slice(0, 1), shoes: of("shoes").slice(0, 1) };
 }
 
-/** Je outfit staat in 3D voor je. Tik op een plek op het lichaam om daar iets aan of uit te doen. */
+/** Je outfit in 3D, gedragen door het gebreide maatje. Draai hem met je vinger, of tik rechts op een plek om daar iets anders aan te doen. */
 export default function Around() {
-  const { ids } = useLocalSearchParams<{ ids?: string }>();
+  const { ids, from, loved } = useLocalSearchParams<{ ids?: string; /** Vanaf het rek: wat je hier wisselt hangt daar straks ook. */ from?: string; loved?: string }>();
   const userId = useUserId();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { data: all, loading } = useItems();
+  const { data: owned, loading } = useItems();
+  const { data: shop } = useShopItems();
   const [chosen, setChosen] = useState<Worn | null>(null);
   const [slot, setSlot] = useState<Slot>("top");
   const [state, setState] = useState<StageMessage>({ type: "busy", step: "photo" });
   const [saving, setSaving] = useState(false);
   const [sewn, setSewn] = useState(false);
 
-  const items = useMemo(() => all.filter((i) => i.cutout_path), [all]);
+  // Een stuk uit de winkel doet alleen mee als je het al aan het proeven was.
+  const items = useMemo(() => [...owned, ...shop.filter((i) => ids?.split(",").includes(i.id))].filter((i) => i.cutout_path), [owned, shop, ids]);
   const start = useMemo(() => {
     const wanted = ids ? ids.split(",") : [];
     const mine = items.filter((i) => wanted.includes(i.id));
@@ -73,6 +78,7 @@ export default function Around() {
   const sewing = state.type === "busy" && state.id ? find(state.id) : undefined;
 
   function toggle(item: ClothingItem) {
+    click();
     const now = worn[slot];
     const on = now.includes(item.id);
     const next = on ? now.filter((x) => x !== item.id) : slot === "extra" ? [...now.slice(-2), item.id] : [item.id];
@@ -92,6 +98,11 @@ export default function Around() {
     }
     if (message.type === "done" && message.pieces.length) setSewn(true);
     setState(message);
+  }
+
+  function back() {
+    if (chosen && from === "rek" && outfit.length) hangOnRack(outfit);
+    else router.back();
   }
 
   async function save() {
@@ -114,11 +125,11 @@ export default function Around() {
         </View>
       )}
       {outfit.length > 0 && (
-        <Stage3D pieces={pieces} open mate score={feedback?.score} onMessage={onMessage} style={[styles.stage, { top: insets.top + 52, bottom: STRIP + insets.bottom, left: -34, width: width + 34 }]} />
+        <Stage3D pieces={pieces} open mate score={feedback?.score} loved={loved === "1" && !chosen} onMessage={onMessage} style={[styles.stage, { top: insets.top + 52, bottom: STRIP + insets.bottom, left: -34, width: width + 34 }]} />
       )}
 
       <View style={[styles.bar, { top: insets.top + space.sm }]}>
-        <IconButton variant="glass" icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
+        <IconButton variant="white" icon="back" accessibilityLabel="Terug" onPress={back} />
         {feedback && !busy && (
           <Pressable accessibilityRole="button" accessibilityLabel={feedback.text} onPress={() => Alert.alert(feedback.verdict, feedback.text)} style={styles.score}>
             <Text style={styles.scoreNumber}>{feedback.score}</Text>
@@ -135,13 +146,18 @@ export default function Around() {
             </Text>
           </View>
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel="Bewaar deze outfit" disabled={saving || outfit.length < 2} onPress={save} style={[styles.save, outfit.length < 2 && { opacity: 0.35 }]}>
-          {saving ? <ActivityIndicator size="small" color={colors.onInk} /> : <Text style={styles.saveText}>Bewaar</Text>}
-        </Pressable>
+        {/* Een outfit die al bewaard is hoef je pas te bewaren als je iets wisselt. */}
+        {from === "rek" || chosen ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Bewaar deze outfit" disabled={saving || outfit.length < 2} onPress={save} style={[styles.save, outfit.length < 2 && { opacity: 0.35 }]}>
+            {saving ? <ActivityIndicator size="small" color={colors.onInk} /> : <Text style={styles.saveText}>Bewaar</Text>}
+          </Pressable>
+        ) : (
+          <View style={{ width: 44 }} />
+        )}
       </View>
 
       {state.type === "fail" && (
-        <Text style={[type.small, styles.fail]}>3D lukt niet op dit toestel. Je outfit kun je gewoon bewaren.</Text>
+        <Text style={[type.small, styles.fail]}>3D lukt nu niet. Je outfit kun je gewoon bewaren.</Text>
       )}
       {!loading && items.length === 0 && (
         <Text style={[type.body, styles.fail]}>Hang eerst kleding op. Zodra een stuk is uitgeknipt, kun je het hier van alle kanten bekijken.</Text>
@@ -158,7 +174,10 @@ export default function Around() {
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               accessibilityLabel={has.length ? `${s.label}: ${has.map((i) => i.name).join(", ")}` : `${s.label}: niets aan`}
-              onPress={() => setSlot(s.slot)}
+              onPress={() => {
+                click();
+                setSlot(s.slot);
+              }}
               style={[styles.spot, has.length ? styles.spotFull : styles.spotEmpty, on && styles.spotOn, on && !has.length && styles.spotOnEmpty]}
             >
               {has.length ? <Cutout item={has[has.length - 1]} width={40} height={42} /> : <Icon name={s.icon} size={20} color={on ? colors.onInk : colors.ink} weight="regular" />}
@@ -202,27 +221,27 @@ export default function Around() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surfaceAlt },
+  root: { flex: 1, backgroundColor: colors.surface },
   stage: { position: "absolute", left: 0 },
   flat: { alignItems: "center", justifyContent: "center" },
   bar: { position: "absolute", left: PAGE, right: PAGE, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
-  score: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.sm, height: 44, paddingHorizontal: space.md, borderRadius: 22, backgroundColor: colors.bg },
+  score: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.sm, height: 44, paddingHorizontal: space.md, borderRadius: radius.card, backgroundColor: colors.bg },
   scoreNumber: { fontFamily: fonts.bodySemi, fontSize: 20, letterSpacing: -0.6, color: colors.thread },
   scoreWord: { ...type.small, flexShrink: 1, color: colors.ink },
-  save: { height: 44, minWidth: 86, paddingHorizontal: space.lg, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.ink },
+  save: { height: 44, minWidth: 86, paddingHorizontal: space.lg, borderRadius: radius.card, alignItems: "center", justifyContent: "center", backgroundColor: colors.ink },
   saveText: { ...type.h3, color: colors.onInk },
   fail: { position: "absolute", top: "34%", left: PAGE * 2, right: PAGE * 3, textAlign: "center", color: colors.inkSoft },
   body: { position: "absolute", right: space.md, justifyContent: "space-evenly" },
-  spot: { width: 54, height: 54, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 2 },
+  spot: { width: 54, height: 54, borderRadius: radius.card, alignItems: "center", justifyContent: "center", borderWidth: 2 },
   spotFull: { backgroundColor: colors.bg, borderColor: colors.bg },
-  spotEmpty: { borderColor: colors.ink, borderStyle: "dashed" },
-  spotOn: { borderColor: colors.ink, borderStyle: "solid" },
+  spotEmpty: { borderColor: colors.surfaceAlt, backgroundColor: colors.surfaceAlt },
+  spotOn: { borderColor: colors.ink },
   spotOnEmpty: { backgroundColor: colors.ink },
   count: { position: "absolute", right: -4, top: -6, minWidth: 20, height: 20, borderRadius: 10, overflow: "hidden", textAlign: "center", fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 20, color: colors.onInk, backgroundColor: colors.ink },
-  sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   sheetHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: PAGE, paddingTop: space.lg, paddingBottom: space.sm },
   strip: { paddingHorizontal: PAGE - 6, gap: space.sm, alignItems: "center" },
-  option: { padding: 8, borderRadius: 18, borderWidth: 2, borderColor: "transparent" },
+  option: { padding: 8, borderRadius: radius.card, borderWidth: 2, borderColor: "transparent" },
   optionOn: { borderColor: colors.ink, backgroundColor: colors.surface },
   none: { flexDirection: "row", alignItems: "center", gap: space.sm, height: 88, paddingHorizontal: space.sm },
 });

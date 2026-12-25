@@ -9,13 +9,13 @@ interface Props {
   pieces: { spot: Spot; item: ClothingItem }[];
   pinned?: Spot[];
   pairs?: { a_id: string; b_id: string; score: number }[];
-  /** Zoveel loopt de draad onder het rek nog door, naar de score. */
-  tail: number;
+  /** Zoveel ligt het midden van de score onder het rek. */
+  score: number;
 }
 
-/** De draad langs het rek, met bij elk gekozen stuk een stip. */
-export function RackThread({ grid, width, pieces, pinned = [], pairs, tail }: Props) {
-  const knots = pieces.map(({ spot }) => ({ key: spot, y: grid.rows[spot].y + grid.rows[spot].height * 0.52, pinned: pinned.includes(spot) }));
+/** De draad langs beide kanten van je outfit, met bij elk gekozen stuk links en rechts een stip op de rail. */
+export function RackThread({ grid, width, pieces, pinned = [], pairs, score }: Props) {
+  const knots = pieces.map(({ spot }) => ({ key: spot, y: grid.rows[spot].y, pinned: pinned.includes(spot) }));
   const scores = pieces.slice(1).map(({ item }, i) => tension(pairs, pieces[i].item.id, item.id));
-  return <Thread x={grid.x} knots={knots} scores={scores} end={grid.height + tail} width={width} height={grid.height + tail} />;
+  return <Thread mid={grid.mid} half={grid.col / 2} knots={knots} scores={scores} floor={grid.height} to={grid.height + score} width={width} />;
 }

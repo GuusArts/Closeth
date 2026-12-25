@@ -180,9 +180,13 @@ export function tailor(im, m = {}, over = {}, q = net || m.L ? points(im, m) : {
     }
     q.iou = iou;
   }
-  const cm =
+  // laarzen en hakken staan rechtop op de foto; platte schoenen liggen er van boven op
+  const tall = m.category === "shoes" && has(m, /laars|laarzen|hakken|pumps/),
+    cm =
       m.category === "shoes"
-        ? 30
+        ? tall
+          ? 38
+          : 30
         : has(m, /pet|muts|hoed|cap/)
           ? 25
           : has(m, /tas/)
@@ -196,7 +200,7 @@ export function tailor(im, m = {}, over = {}, q = net || m.L ? points(im, m) : {
                   : m.category === "accessory"
                     ? 26
                     : 70,
-    flat = m.category === "shoes" && im.width < im.height * 1.1; // een paar recht van boven is hoger dan breed
+    flat = m.category === "shoes" && !tall && im.width < im.height * 1.1; // een paar recht van boven is hoger dan breed
   // rond als een muts; een pet met klep houdt zijn eigen vorm
   const ratio = im.width / im.height,
     hat = has(m, /pet|muts|hoed|cap/) && (!has(m, /pet|cap/) || (ratio > 0.95 && ratio < 1.45)),

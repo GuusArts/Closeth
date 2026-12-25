@@ -2,10 +2,11 @@
 import * as THREE from "three";
 import { armAt, bodyFor, Field } from "./body.js";
 import { foot, Mate } from "./mate.js";
+import { boots } from "./shoe.js";
 import { covered, iron, refine } from "./drape.js";
 import { Motion } from "./leven.js";
 import { Live } from "./live.js";
-import { CHEST, FOOT, FORE, rest, Rig } from "./rig.js";
+import { CHEST, FOOT, FORE, rest, Rig, SHIN } from "./rig.js";
 import { sew } from "./sim.js";
 import { normals, shade, Viewer } from "./view.js";
 import { cloth, points, tailor } from "./tailor.js";
@@ -94,11 +95,22 @@ export class Stage {
       if (this.dead) return;
       requestAnimationFrame(tick);
       const dt = Math.min(0.05, (t - last) / 1000 || 0);
+      this.keepUp(t - last);
       last = t;
       if (document.hidden) return;
       this.move(dt);
     };
     if (!o.still) requestAnimationFrame(tick);
+  }
+  /** Haalt dit toestel de beeldjes niet, dan iets minder scherp tekenen: liever soepel. */
+  keepUp(ms) {
+    if (this.busy || !this.parts.size || ms > 400) return;
+    this.pace = (this.pace ?? 16) + (ms - (this.pace ?? 16)) * 0.03;
+    this.beats = (this.beats ?? 0) + 1;
+    if (this.beats < 90 || this.pace < 42) return;
+    this.beats = 0;
+    this.pace = 16;
+    if (this.v.softer()) this.dirty = true;
   }
   hand() {
     const E = this.el,
@@ -444,7 +456,8 @@ export class Stage {
             ? { open: true }
             : {};
       over.arm = deg;
-      if (whole && p.rank === 0) over.inseam = 80;
+      // ook een losse broek krijgt benen op maat van het lijf, tot net boven de voet: wat langer is valt onderaan dicht
+      if (p.rank === 0) over.inseam = whole ? 80 : 71;
       else if (whole && !layered && p.rank < 9) over.ease = 1.15;
       this.at = p.id;
       const key = JSON.stringify(over) + this.plain.has(p.id);
@@ -520,10 +533,11 @@ export class Stage {
           sleeves = m.t.f === "t" && !c.bare;
         let F = [core, all];
         if (m.t.f === "b") {
-          if (whole) {
-            const step = naked.clone().join((x, y, z) => foot(Math.abs(x), y, z) - 0.7, [-17, 0, -9], [17, 19, 17]);
-            F = [step, step];
-          } else F = [naked, naked];
+          // op iemand rust de zoom op de voet; een losse broek valt recht om de enkels, dan blijven de pijpen uit elkaar
+          const step = whole
+            ? naked.clone().join((x, y, z) => foot(Math.abs(x), y, z) - 0.7, [-17, 0, -9], [17, 19, 17])
+            : naked.clone().join((x, _, z) => Math.hypot(Math.abs(x) - 9.4, z + 1.4) - 4.4, [-17, 0, -9], [17, 26, 7]);
+          F = [step, step];
         }
         m.F = F;
         // met geheven armen naaien en ze daarna laten zakken: zo komen de plooien onder de oksel en langs de mouw
@@ -609,6 +623,19 @@ export class Stage {
         if (whole) for (const [, u] of fresh) if (u.userData.live) Live.layer(u.userData.live, live);
         fresh.push([m, g]);
       } else {
+        // van boven gefotografeerde schoenen staan al goed; de rest krijgt op iemand de vorm van een echte laars of schoen
+        if (this.mate && m.p.meta.category === "shoes" && !t.puff.stand) {
+          const o = new THREE.Group();
+          this.v.root.add(o);
+          for (const { puff, up, side } of boots(m.p.im, {
+            boot: /laars|laarzen/.test(text(m.p.meta)),
+            low: legs,
+            leg: (y) => 3.9 + (1.9 * Math.max(0, y - 9)) / 38,
+          }))
+            this.tag(o, this.v.addPuff(puff, t.maps, t.look), (up ? SHIN : FOOT) + side);
+          fresh.push([m, o]);
+          continue;
+        }
         const g = this.v.addPuff(t.puff, t.maps, t.look);
         if (whole) {
           this.put(m, g, t, body);

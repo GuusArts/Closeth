@@ -1,10 +1,10 @@
 import { useEffect } from "react";
-import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { StyleSheet } from "react-native";
+import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { colors } from "@/lib/theme";
 
-/** Een plek waar de draad een stuk vasthoudt. */
+/** Een plek waar de draad een stuk vasthoudt, links en rechts even hoog. */
 export interface Knot {
   key: string;
   y: number;
@@ -13,67 +13,87 @@ export interface Knot {
 
 /** Vanaf deze score hangt de draad kaarsrecht. */
 const TAUT = 78;
-const slackOf = (score: number) => Math.max(0, TAUT - score) * 0.5;
+/** Verder dan dit bolt hij nooit uit. */
+const LOOSE = 26;
+const slackOf = (score: number) => Math.min(LOOSE, Math.max(0, TAUT - score) * 0.5);
 
-function curve(x: number, ay: number, by: number, slack: number): string {
+/** Beide draden tussen twee rails: dezelfde boog, gespiegeld rond het midden. */
+function span(mid: number, half: number, a: number, b: number, slack: number): string {
   "worklet";
-  const len = by - ay;
-  return `M${x} ${ay}C${x + slack} ${ay + len * 0.3} ${x - slack} ${ay + len * 0.7} ${x} ${by}`;
+  const len = b - a;
+  let d = "";
+  for (const side of [-1, 1]) {
+    const edge = mid + side * half, out = edge + side * slack;
+    d += `M${edge} ${a}C${out} ${a + len * 0.3} ${out} ${a + len * 0.7} ${edge} ${b}`;
+  }
+  return d;
+}
+
+/** Vanaf de onderste rail lopen de twee naar elkaar toe, tot in de score. */
+function finish(mid: number, half: number, from: number, floor: number, to: number): string {
+  const end = to - 20, len = end - floor;
+  return [-1, 1]
+    .map((side) => {
+      const edge = mid + side * half;
+      return `M${edge} ${from}V${floor}C${edge} ${floor + len * 0.59} ${mid + side * (half - 10)} ${floor + len * 0.75} ${mid + side * 22} ${end}`;
+    })
+    .join("");
 }
 
 const MovingPath = Animated.createAnimatedComponent(Path);
 
-/** Een stuk draad dat zich strak trekt of laat vieren als de score verandert. */
-function Segment({ x, a, b, score }: { x: number; a: number; b: number; score: number }) {
+/** Een stuk draad dat zich strak trekt of laat vieren als de score verandert, links en rechts tegelijk. */
+function Span({ mid, half, a, b, score }: { mid: number; half: number; a: number; b: number; score: number }) {
   const slack = useSharedValue(slackOf(score));
   useEffect(() => {
     slack.set(withSpring(slackOf(score), { damping: 6, stiffness: 120, mass: 0.7 }));
   }, [score, slack]);
-  const moving = useAnimatedProps(() => ({ d: curve(x, a, b, slack.value) }));
-  return <MovingPath d={curve(x, a, b, slackOf(score))} animatedProps={moving} fill="none" stroke={colors.thread} strokeWidth={2.5} strokeLinecap="round" />;
+  const moving = useAnimatedProps(() => ({ d: span(mid, half, a, b, slack.value) }));
+  return <MovingPath d={span(mid, half, a, b, slackOf(score))} animatedProps={moving} fill="none" stroke={colors.thread} strokeWidth={2.5} strokeLinecap="round" />;
 }
 
-/** De stip op de draad; wordt groter als het stuk vastzit. */
-function Dot({ x, y, pinned }: { x: number; y: number; pinned: boolean }) {
+/** De twee stippen bij een stuk; ze worden groter als het vastzit. */
+function Dots({ mid, half, y, pinned }: { mid: number; half: number; y: number; pinned: boolean }) {
   const size = useSharedValue(pinned ? 1 : 0);
   useEffect(() => {
     size.set(withSpring(pinned ? 1 : 0, { damping: 9, stiffness: 240, mass: 0.6 }));
   }, [pinned, size]);
   const outer = useAnimatedStyle(() => ({ transform: [{ scale: 0.5 + 0.5 * size.value }] }));
   const core = useAnimatedStyle(() => ({ transform: [{ scale: size.value }] }));
-  return (
-    <Animated.View style={[styles.dot, { left: x - 11, top: y - 11 }, outer]}>
+  return [-1, 1].map((side) => (
+    <Animated.View key={side} style={[styles.dot, { left: mid + side * half - 11, top: y - 11 }, outer]}>
       <Animated.View style={[styles.core, core]} />
     </Animated.View>
-  );
+  ));
 }
 
 interface Props {
-  /** De draad loopt recht naar beneden op deze plek. */
-  x: number;
+  /** Het midden, en hoe ver de draden daar links en rechts vandaan lopen. */
+  mid: number;
+  half: number;
   knots: Knot[];
   /** Per stuk draad hoe goed die twee passen. */
   scores: number[];
-  /** Tot hier loopt hij door, naar de score. */
-  end?: number;
+  /** De onderkant van het rek, en het midden van de score daaronder. */
+  floor: number;
+  to: number;
   width: number;
-  height: number;
 }
 
-/** De rode draad langs je outfit: strak waar twee stukken bij elkaar passen, slap waar het los zit. Raakt niets aan, tikken gaat erdoorheen. */
-export function Thread({ x, knots, scores, end, width, height }: Props) {
+/** De rode draad: twee lijnen langs je outfit, elkaars spiegelbeeld, die samenkomen in de score. Strak waar twee stukken passen, bol waar het los zit. Tikken gaat erdoorheen. */
+export function Thread({ mid, half, knots, scores, floor, to, width }: Props) {
   const last = knots[knots.length - 1];
   if (!last) return null;
   return (
     <>
-      <Svg width={width} height={height} style={styles.over} pointerEvents="none" accessible={false}>
+      <Svg width={width} height={to} style={styles.over} pointerEvents="none" accessible={false}>
         {knots.slice(1).map((k, i) => (
-          <Segment key={i} x={x} a={knots[i].y} b={k.y} score={scores[i] ?? 50} />
+          <Span key={i} mid={mid} half={half} a={knots[i].y} b={k.y} score={scores[i] ?? 50} />
         ))}
-        {end !== undefined && <Path d={`M${x} ${last.y}V${end}`} stroke={colors.thread} strokeWidth={2.5} />}
+        <Path d={finish(mid, half, last.y, floor, to)} fill="none" stroke={colors.thread} strokeWidth={2.5} strokeLinecap="round" />
       </Svg>
       {knots.map((k) => (
-        <Dot key={k.key} x={x} y={k.y} pinned={Boolean(k.pinned)} />
+        <Dots key={k.key} mid={mid} half={half} y={k.y} pinned={Boolean(k.pinned)} />
       ))}
     </>
   );

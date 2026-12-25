@@ -30,9 +30,13 @@ import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
 
 const HEADER = 72;
+/** Bovenaan steekt de rode draad iets boven de eerste rail uit; die ruimte gaat van de kop af. */
+const PEEK = 12;
 /** De balk met Verras me, de score en Bewaar. */
 const ACTIONS = 78;
 const HINT = 26;
+/** Zoveel zakt de score onder de rij met extra stukken. */
+const DOT_TOP = 9;
 /** Deze twee mogen ook wegblijven: hun rail begint met een lege hanger. */
 const OPTIONAL: Spot[] = ["coat", "acc"];
 /** Bij een nieuw voorstel schuiven de rails een voor een, van boven naar beneden. */
@@ -47,7 +51,7 @@ export default function RailScreen() {
   const { data: owned, loading, reload } = useItems();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-    const today = useToday();
+  const today = useToday();
   const request = useRackRequest();
   /** Per rail het stuk dat in het midden hangt; null is de lege hanger. */
   const [on, setOn] = useState<Partial<Record<Spot, string | null>>>({});
@@ -233,7 +237,7 @@ export default function RailScreen() {
   const verdict = feedback ? fitWord(feedback.score) : rating ? "Even passen" : "Nog geen score";
   const status =
     cutting > 0 ? `nog ${cutting} aan het uitknippen en strijken…` : stuck ? "meer combinaties zijn er nu niet" : pins.length ? `${pins.map((p) => GROUPS[p].label).join(" en ")} vast, de rest wisselt` : undefined;
-  // De knoppen staan links en rechts van de draad.
+  // De knoppen staan even ver links en rechts van de score.
   const gap = SCORE_DOT / 2 + space.md;
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -250,10 +254,15 @@ export default function RailScreen() {
             {empty ? "Begin met het ophangen van je kleding" : today.line}
           </Text>
         </Pressable>
-        {!empty && <IconButton icon="compose" accessibilityLabel={`Alle ${owned.length} stukken bekijken`} onPress={() => router.push("/wardrobe")} />}
+        {!empty && (
+          <View style={{ flexDirection: "row", gap: space.sm }}>
+            {chosen.some((i) => i.cutout_path) && <IconButton icon="3D" accessibilityLabel="Bekijk deze outfit in 3D" onPress={() => router.push({ pathname: "/rondom", params: { ids: chosen.map((i) => i.id).join(), from: "rek" } })} />}
+            <IconButton icon="compose" accessibilityLabel={`Alle ${owned.length} stukken bekijken`} onPress={() => router.push("/wardrobe")} />
+          </View>
+        )}
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR.height }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: PEEK, paddingBottom: insets.bottom + TAB_BAR.height }}>
         {loading && items.length === 0 ? (
           <View style={{ height: rack, justifyContent: "center" }}>
             <ActivityIndicator color={colors.ink} />
@@ -264,7 +273,7 @@ export default function RailScreen() {
             {SPOTS.map((spot, i) =>
               spot === "bottom" && dress ? (
                 <View key={spot} style={[styles.free, { height: grid.rows.bottom.height }]}>
-                  <Text style={[type.small, { paddingLeft: grid.x + 18 }]}>Bij een jurk hoeft dit niet</Text>
+                  <Text style={[type.small, { width: grid.col - space.md, textAlign: "center" }]}>Bij een jurk hoeft dit niet</Text>
                 </View>
               ) : (
                 <Rail
@@ -292,9 +301,9 @@ export default function RailScreen() {
               </View>
             ) : (
               <>
-                <RackThread grid={grid} width={width} pieces={picked} pinned={pins} pairs={fit?.pairs} tail={EXTRA_ROW + 12} />
+                <RackThread grid={grid} width={width} pieces={picked} pinned={pins} pairs={fit?.pairs} score={EXTRA_ROW + DOT_TOP + SCORE_DOT / 2} />
                 <ExtraRow
-                  x={grid.x}
+                  grid={grid}
                   items={extras}
                   onPress={() => setSheet("add")}
                   onAdd={() => setSheet("add")}
@@ -309,7 +318,7 @@ export default function RailScreen() {
                       suggest();
                     }}
                     disabled={thinking}
-                    style={({ pressed }) => [styles.action, { left: PAGE, width: grid.x - gap - PAGE }, pressed && { transform: [{ scale: 0.96 }] }]}
+                    style={({ pressed }) => [styles.action, { left: PAGE, width: grid.mid - gap - PAGE }, pressed && { transform: [{ scale: 0.96 }] }]}
                   >
                     <Spin on={thinking}>
                       <Icon name="shuffle" size={18} color={colors.ink} weight="bold" />
@@ -320,7 +329,7 @@ export default function RailScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={feedback ? `Score ${feedback.score}. ${feedback.text}` : verdict}
                     onPress={() => feedback && Alert.alert(feedback.verdict, feedback.text)}
-                    style={{ position: "absolute", left: grid.x - SCORE_DOT / 2, top: 9 }}
+                    style={{ position: "absolute", left: grid.mid - SCORE_DOT / 2, top: DOT_TOP }}
                   >
                     <ScoreDot score={chosen.length >= 2 ? fit?.score : undefined} />
                   </Pressable>
@@ -330,7 +339,7 @@ export default function RailScreen() {
                     accessibilityState={{ busy: saving, disabled: !complete }}
                     onPress={save}
                     disabled={saving || !complete}
-                    style={({ pressed }) => [styles.action, styles.main, { left: grid.x + gap, right: PAGE }, !complete && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.96 }] }]}
+                    style={({ pressed }) => [styles.action, styles.main, { left: grid.mid + gap, right: PAGE }, !complete && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.96 }] }]}
                   >
                     {saving ? <ActivityIndicator color={colors.onInk} /> : keep && <Icon name="check" size={18} color={colors.onInk} weight="bold" />}
                     {!saving && <Text style={[type.h3, { color: colors.onInk }]}>{keep ? "Bekijk outfit" : "Bewaar"}</Text>}
@@ -378,11 +387,11 @@ function Spin({ on, children }: { on: boolean; children: ReactNode }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: { height: HEADER, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: PAGE },
+  header: { height: HEADER - PEEK, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: PAGE },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   title: { flexShrink: 1, fontSize: 28, lineHeight: 34 },
   lane: { position: "absolute", top: 0, backgroundColor: colors.surface },
-  free: { justifyContent: "center", borderTopWidth: 1, borderColor: colors.ink },
+  free: { justifyContent: "center", alignItems: "center", borderTopWidth: 1, borderColor: colors.ink },
   floor: { height: 1, backgroundColor: colors.ink },
   begin: { paddingHorizontal: PAGE, paddingVertical: space.lg, gap: space.lg },
   actions: { height: ACTIONS },

@@ -64,6 +64,7 @@ function RootNavigator() {
         <Stack.Screen name="log" options={{ title: "Draaglogboek" }} />
         <Stack.Screen name="item/[id]" options={{ title: "" }} />
         <Stack.Screen name="outfit/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="rondom" options={{ headerShown: false }} />
         <Stack.Screen name="tryon/index" options={{ title: "Passen op je foto" }} />
         <Stack.Screen name="tryon/[outfitId]" options={{ title: "Virtueel passen" }} />
         <Stack.Screen name="shop/browse" options={{ headerShown: false, animation: "slide_from_bottom" }} />

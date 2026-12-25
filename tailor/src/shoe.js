@@ -1,5 +1,7 @@
 // Schoenen van boven gefotografeerd: de foto ligt al goed, alleen de hoogte ontbreekt. Elke schoen krijgt een lage neus,
 // een hogere hiel, steile zijkanten, een zool en een echte opening waar je voet in gaat.
+import { foot, nets } from "./mate.js";
+
 const ss = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -318,4 +320,123 @@ export function shoes(im, o = {}) {
     px,
     size: [w * px, h * px],
   };
+}
+
+const cone = (x, y, z, a, b, ra, rb) => {
+  const d = b.map((v, i) => v - a[i]),
+    p = [x - a[0], y - a[1], z - a[2]],
+    t = Math.max(0, Math.min(1, (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
+  return Math.hypot(p[0] - d[0] * t, p[1] - d[1] * t, p[2] - d[2] * t) - ra - (rb - ra) * t;
+};
+const soft = (a, b, k) => Math.min(a, b) - Math.max(k - Math.abs(a - b), 0) ** 2 / k / 4;
+/** Laarzen en schoenen die van opzij gefotografeerd zijn, om de voeten van wie ze draagt: de vorm is van de voet, het leer van de foto.
+    leg(y): dikte van het been. boot: heeft hij een schacht? low: er valt een broekspijp overheen, dan is alleen het onderste stuk te zien. */
+export function boots(im, { leg = () => 4.6, low = false, boot = true } = {}) {
+  const { width: w, height: h, data: d } = im,
+    on = (x, y) => d[(y * w + x) * 4 + 3] > 127;
+  // wijst de neus naar links of naar rechts? Onderaan steekt de laars verder uit dan halverwege
+  const span = (y) => {
+    let a = w,
+      b = -1;
+    for (let x = 0; x < w; x++)
+      if (on(x, y)) {
+        a = Math.min(a, x);
+        b = x;
+      }
+    return b < a ? [0, w - 1] : [a, b];
+  };
+  const mean = (p, q) => {
+    let a = 0,
+      b = 0,
+      n = 0;
+    for (let y = Math.round(h * p); y < h * q; y += 2) {
+      const [l, r] = span(y);
+      a += l;
+      b += r;
+      n++;
+    }
+    return [a / n, b / n];
+  };
+  const down = mean(0.84, 0.96),
+    mid = mean(0.4, 0.6),
+    right = down[1] - mid[1] >= mid[0] - down[0],
+    // per rij: de rand aan de neuskant en hoe breed die ene schoen daar is
+    row = Array.from({ length: h }, (_, y) => {
+      const [l, r] = span(y),
+        s = right ? -1 : 1,
+        from = right ? r : l;
+      let e = from,
+        gap = 0;
+      for (let x = from; x >= 0 && x < w && Math.abs(x - from) < w * 0.52 && gap < w * 0.05; x += s)
+        if (on(x, y)) {
+          e = x;
+          gap = 0;
+        } else gap++;
+      return [from, e];
+    });
+  const long = Math.max(...row.slice(Math.round(h * 0.75)).map(([a, b]) => Math.abs(a - b))) || w / 2,
+    high = boot ? Math.max(14, Math.min(38, (h / long) * 22)) : 9.5,
+    top = !boot ? 7 : low ? 12 : high,
+    s0 = leg(8) + 0.5,
+    s1 = leg(top) + 0.9;
+  // de schacht draait mee met het onderbeen en de schoen blijft op de grond: twee delen die bij de enkel in elkaar schuiven
+  const shaft = (x, y, z) =>
+      Math.max(cone(x, y, z, [9.4, 9, -1.6], [9.4 - (top - 9) * 0.0105, top, (top - 9) * 0.047 - 1.6], s0, s1), y - top, 5.5 - y),
+    shoe = (x, y, z) =>
+      Math.min(
+        Math.max(soft(foot(x, y, z) - 0.75, cone(x, y, z, [9.4, 6, -1.6], [9.4, 9, -1.6], s0, s0), 1.6), y - Math.min(top, 11.5), -y),
+        // de zool is vlak en steekt net iets uit
+        Math.max(
+          Math.min(cone(x, 0, z, [9.4, 0, -3.4], [10.2, 0, 5.5], 4, 4.2), cone(x, 0, z, [10.2, 0, 5.5], [11.3, 0, 12.8], 4.2, 3.4)),
+          y - 1.3,
+          -y,
+        ),
+      ),
+    parts = [];
+  for (const [f, up] of top > 12
+    ? [
+        [shoe, 0],
+        [shaft, 1],
+      ]
+    : [[shoe, 0]]) {
+    const { pos: P, idx } = nets(f, [2.4, up ? 4.6 : -0.9, -10], [17.2, up ? top + 1.4 : 13, up ? 9 : 18.4], 0.62),
+      n = P.length / 3;
+    for (const s of [1, -1]) {
+      const pos = [],
+        uv = [],
+        tint = [],
+        front = [];
+      for (let i = 0; i < n; i++) {
+        const [x, y, z] = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]],
+          // om de schacht heen loopt de foto van voor naar achter; bij de voet gewoon van neus naar hiel
+          round = Math.atan2(Math.abs(x - 9.3), z + 1.2) / Math.PI,
+          flat = (16.2 - z) / 24,
+          k = ss(6, 13, y),
+          t = 0.09 + 0.82 * Math.max(0, Math.min(1, flat * (1 - k) + round * k)),
+          r = Math.max(0, Math.min(h - 1, Math.round((h - 1) * (1 - 0.02 - (0.96 * y) / high)))),
+          [a, b] = row[r],
+          c = y < 1.32 ? 0.6 : 1;
+        pos.push(x * s, y, z);
+        uv.push((a + (b - a) * t + 0.5) / w, 1 - (r + 0.5) / h);
+        tint.push(c, c, c);
+      }
+      for (let i = 0; i < idx.length; i += 3) front.push(idx[i], idx[i + (s > 0 ? 1 : 2)], idx[i + (s > 0 ? 2 : 1)]);
+      parts.push({
+        up,
+        side: s > 0 ? 0 : 1,
+        puff: {
+          kind: "puff",
+          sides: null,
+          pos: Float32Array.from(pos),
+          uv: Float32Array.from(uv),
+          tint: Float32Array.from(tint),
+          front,
+          back: [],
+          px: high / h,
+          size: [(w * high) / h, high],
+        },
+      });
+    }
+  }
+  return parts;
 }

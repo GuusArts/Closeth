@@ -85,7 +85,7 @@ export const foot = (x, y, z) =>
   );
 
 /** Huid uit een afstandsveld: een punt per cel waar het teken wisselt, vierkantjes ertussen (surface nets). */
-function nets(f, lo, hi, h) {
+export function nets(f, lo, hi, h) {
   const n = lo.map((v, i) => Math.ceil((hi[i] - v) / h) + 1),
     [nx, ny, nz] = n,
     D = new Float32Array(nx * ny * nz),
