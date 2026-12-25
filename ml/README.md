@@ -2,7 +2,7 @@
 
 Drie kleine netwerken: **herkennen** wat het is, **uitknippen** voor aan de rail en **passen** (hoe goed
 stukken bij elkaar horen). Een vierde, de **kleermaker**, wijst hals, boorden en zoom aan. Dat gebruikt de app om kleding
-recht te hangen, en ze zijn de basis van de 3D-weergave.
+recht te hangen, en het is de basis van de 3D-weergave.
 
 # 1. Herkennen
 
