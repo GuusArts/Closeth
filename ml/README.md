@@ -167,8 +167,35 @@ Daarna, in de app:
 - Ribstof en breisels wisselen ook zacht, maar regelmatig. Herhaalt de structuur zich overal, dan blijft die staan.
 - Een tiende van de vorm blijft staan, anders lijkt het van karton. Schoenen en accessoires worden niet gestreken.
 
+Hoe hard elk van die stappen werkt, hangt af van de stof (zie hieronder). Bij effen stof gaat het nog een stap verder: alles
+wat dezelfde kleur heeft en alleen lichter of donkerder is, wordt gelijkgetrokken (`level` in `iron.ts`).
+
 Een getraind strijkmodel is ook geprobeerd; dat voegde niets toe. Wat niet lukt: scherpe, diepe vouwen met een
 harde schaduwrand blijven deels zichtbaar. De gewone foto blijft altijd bewaard en is in de app met een tik te zien.
+
+## Stof
+
+Elk kledingstuk heeft een veld `fabric` met een van dertien stoffen: tricot, brei, katoen, linnen, satijn, denim, keper,
+corduroy, wol, leer, suede, nylon of dons. `fabricOf` in `supabase/functions/_shared/fabric.ts` kiest hem uit het materiaal, de
+soort en de naam van het stuk; weten die het niet, dan telt wat het netwerk op de foto zag. Kies je hem zelf in de app, dan
+blijft dat staan (`fabric_by_hand`). Alles luistert ernaar:
+
+| Waar | Wat | Bestand |
+| --- | --- | --- |
+| Strijken | hoeveel van vouwen, vlekken en lijntjes eruit gaat, en hoe bol de rand oogt | `care` in `_shared/fabric.ts` |
+| Aan het rek | hoe ver het zwaait, hoe traag het terugkomt en hoe snel het stilhangt | `swayOf` in `mobile/src/lib/fabric.ts` |
+| In 3D | weefsel en glans, stijfheid, dikte en demping | `KIND`, `VALT`, `LOS` en `DEMPT` in `tailor/src` |
+
+`fabricOf` staat ook in de app; verander je er een, verander dan ook de ander.
+
+## Winkelfoto's
+
+Een productfoto is scherper en rechter dan een foto van je bed, dus daar gaat het anders:
+
+- `packshot.ts` kiest uit alle foto's van een product die waarop het stuk los staat, zonder iemand erin en in de goede kleur.
+- `closer` in `catalog.ts` vraagt de winkel alleen het deel van de foto waar het stuk op staat, zodat alle pixels naar de stof gaan.
+- `plain.ts` gebruikt de egale achtergrond: resten daarvan gaan weg, en witte strepen of zolen van schoenen komen terug.
+- Er wordt zachter gestreken (`care(stof, true)`), want de winkel heeft het al gedaan.
 
 ## Welke kant is boven
 

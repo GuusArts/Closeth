@@ -13,7 +13,7 @@
 // reserve, want een browser mag niet zomaar bij andere sites. Weigert een winkel ons, dan
 // laten we dat zo: de app opent dan gewoon de winkel zelf.
 import { Buffer } from "node:buffer";
-import { GENDERS, type Hit, productFile, readFile, searchCatalog, sized } from "../_shared/catalog.ts";
+import { fits, GENDERS, type Hit, productFile, readFile, searchCatalog, sized } from "../_shared/catalog.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { type Match, type Product, searchByPhoto, searchProducts, shoppingConfigured, shoppingSearchUrl } from "../_shared/shopping.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
@@ -136,7 +136,7 @@ serve(async (req) => {
 
   const keep = text(body.keep, 2000);
   if (keep) {
-    const { res } = await get(sized(keep, 1280) ?? keep, "image/jpeg");
+    const { res } = await get(fits(keep, 1280) ?? keep, "image/jpeg");
     const bytes = await read(res, MAX_IMAGE), side = jpegSide(bytes);
     if (!side || side > MAX_SIDE) return {};
     const path = `${userId}/${crypto.randomUUID()}.jpg`;

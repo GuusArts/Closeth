@@ -10,6 +10,8 @@ export interface Shot {
   clean: number;
   /** De kleur in het midden, om een andere kleurvariant te herkennen. */
   tone: number[];
+  /** Waar het stuk staat, met wat lucht eromheen: links, boven, rechts en onder als deel van de foto. */
+  box: [number, number, number, number];
 }
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -39,6 +41,15 @@ export function judgeShot({ width: w, height: h, data }: Pixels): Shot {
     if (skin(p[0], p[1], p[2])) warm++;
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
+  // Voor het kader telt ook wat amper van de achtergrond verschilt: een witte mouw op wit mag er niet af vallen.
+  const cols = new Uint16Array(w), rows = new Uint16Array(h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (far(at(x, y)) >= 5) { cols[x]++; rows[y]++; }
+  const ends = (count: Uint16Array) => {
+    const n = count.length, first = count.findIndex((v) => v > 1), last = count.findLastIndex((v) => v > 1), air = 0.05 * n;
+    return first < 0 ? [0, 1] : [Math.max(0, (first - air) / n), Math.min(1, (last + 1 + air) / n)];
+  };
+  const [left, right] = ends(cols), [top, bottom] = ends(rows);
+
   const core: number[][] = [];
   for (let y = Math.round(h * 0.38); y < h * 0.62; y++) for (let x = Math.round(w * 0.38); x < w * 0.62; x++) core.push(at(x, y));
   const tone = [0, 1, 2].map((k) => middle(core.map((p) => p[k])));
@@ -48,7 +59,7 @@ export function judgeShot({ width: w, height: h, data }: Pixels): Shot {
   // Een heel mens is lang en smal; een broek ook, maar daar zit geen huid bij.
   const whole = slim > 2.1 ? clamp(share / 0.03) : 0;
   const size = clamp((area / (w * h) - 0.04) / 0.1);
-  return { clean: Math.round(clamp(1 - touch * 3.2) * (1 - 0.6 * body) * (1 - 0.5 * whole) * (0.4 + 0.6 * size) * 100) / 100, tone };
+  return { clean: Math.round(clamp(1 - touch * 3.2) * (1 - 0.6 * body) * (1 - 0.5 * whole) * (0.4 + 0.6 * size) * 100) / 100, tone, box: [left, top, right, bottom] };
 }
 
 /** Hoe ver liggen twee kleuren uit elkaar? 0 is gelijk, boven 1 is het echt een andere kleur. */

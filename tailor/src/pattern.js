@@ -251,6 +251,22 @@ export const STOF = {
   colbert: { stretch: 1e-8, shear: 2e-6, bend: 1.4e-6, core: 1.5e-6 },
   dik: { stretch: 1e-8, shear: 1.5e-6, bend: 8e-7, core: 8e-7 },
 };
+/** Hoe elke stof valt: vloeiend als satijn, of stug als leer. Klein getal is stijf. thick: dikte in cm. */
+export const VALT = {
+  satijn: { stretch: 2e-8, shear: 1e-5, bend: 2.5e-5, thick: 0.28 },
+  katoen: { stretch: 1e-8, shear: 3e-6, bend: 5e-6, thick: 0.32 },
+  linnen: { stretch: 1e-8, shear: 3e-6, bend: 3.5e-6, thick: 0.35 },
+  jersey: { stretch: 3e-8, shear: 5e-6, bend: 3.5e-6, thick: 0.45 },
+  brei: { stretch: 5e-8, shear: 7e-6, bend: 3.5e-6, thick: 0.8 },
+  nylon: { stretch: 1e-8, shear: 2.5e-6, bend: 5e-6, thick: 0.4 },
+  keper: { stretch: 1e-8, shear: 2e-6, bend: 2.4e-6, thick: 0.35 },
+  corduroy: { stretch: 1e-8, shear: 2e-6, bend: 1.8e-6, thick: 0.5 },
+  denim: { stretch: 1e-8, shear: 1.6e-6, bend: 1.8e-6, core: 3e-6, thick: 0.42 },
+  tweed: { stretch: 1e-8, shear: 2e-6, bend: 1.3e-6, core: 1.5e-6, thick: 0.7 },
+  suede: { stretch: 1e-8, shear: 1.6e-6, bend: 1.1e-6, core: 1.2e-6, thick: 0.5 },
+  leer: { stretch: 1e-8, shear: 1.2e-6, bend: 7e-7, core: 7e-7, thick: 0.5 },
+  dons: { stretch: 1e-8, shear: 1.5e-6, bend: 8e-7, core: 8e-7, thick: 1.2 },
+};
 
 const mirror = (G, ax) =>
   G.map((col, i) =>

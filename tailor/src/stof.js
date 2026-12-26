@@ -235,9 +235,14 @@ export const KIND = {
   suede: { tile: "suede", cm: 1.6, relief: 0.3, draad: 0.7, rough: 1, sheen: 0.4, pluis: 0.06, zoom: 1.2, stik: 0.5 },
   corduroy: { tile: "corduroy", cm: 1.6, relief: 0.8, draad: 0.9, rough: 1, sheen: 0.45, pluis: 0.05, zoom: 2, stik: 0.3 },
   nylon: { tile: "katoen", cm: 0.7, relief: 0.12, draad: 0.15, rough: 0.55, sheen: 0.15, zoom: 1, stik: 0.4 },
+  dons: { tile: "katoen", cm: 0.7, relief: 0.14, draad: 0.15, rough: 0.5, sheen: 0.2, zoom: 1.4, stik: 0.6 },
 };
+/** De stof uit de app (mobile/src/lib/fabric.ts) in de namen van hier. */
+const NAMES = { tricot: "jersey", wol: "tweed" };
 /** Welke stof is dit? Eerst wat de app weet, anders wat voor zo'n stuk gewoon is. */
 export function kindOf(m) {
+  const known = NAMES[m.fabric] ?? m.fabric;
+  if (known && KIND[known]) return known;
   const s = `${m.subcategory || ""} ${m.name || ""}`.toLowerCase(),
     q = (m.materials || []).join(" ").toLowerCase(),
     all = `${s} ${q}`,

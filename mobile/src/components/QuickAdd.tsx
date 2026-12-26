@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -40,6 +40,9 @@ const PAUSE = 650;
 /** Zo lang mag je het gestreken stuk zien voor het naar het rek gaat. */
 const ADMIRE = 900;
 const GENDERS: { key: Gender | undefined; label: string }[] = [{ key: undefined, label: "Alles" }, { key: "heren", label: "Heren" }, { key: "dames", label: "Dames" }];
+
+/** Zit er iemand in het kledingstuk, of staat het er niet helemaal op? */
+const worn = (p: Product) => p.clean !== undefined && p.clean < 0.7;
 
 /** De lade achter de plus: zoek, plak of fotografeer iets, tik erop, en het hangt. Passen gaat meteen door naar het rek. */
 export function QuickAdd() {
@@ -357,10 +360,15 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
             )}
             {found.kind === "list" && (
               <View style={styles.grid}>
-                {found.products.map((p, i) => (
-                  <Animated.View key={p.url + i} entering={FadeInDown.delay(Math.min(i, 9) * 32).duration(240)}>
-                    <Tile product={p} width={cell} job={jobs.find((j) => j.id === taken[p.url])} taken={own && Boolean(taken[p.url])} onPress={() => take(p)} />
-                  </Animated.View>
+                {found.products.map((p, i, all) => (
+                  <Fragment key={p.url + i}>
+                    {worn(p) && !(i > 0 && worn(all[i - 1])) && (
+                      <Text style={[type.small, styles.worn, i > 0 && { marginTop: space.sm }]}>Gedragen op de foto. Vind ik er geen losse foto bij, dan knipt hij minder netjes uit.</Text>
+                    )}
+                    <Animated.View entering={FadeInDown.delay(Math.min(i, 9) * 32).duration(240)}>
+                      <Tile product={p} width={cell} job={jobs.find((j) => j.id === taken[p.url])} taken={own && Boolean(taken[p.url])} onPress={() => take(p)} />
+                    </Animated.View>
+                  </Fragment>
                 ))}
               </View>
             )}
@@ -386,7 +394,7 @@ function Fitting({ job, onMore }: { job?: Job; onMore: () => void }) {
   return (
     <View style={styles.fitting}>
       <View pointerEvents="none" style={{ flex: 1, justifyContent: "center" }}>
-        {job && <JobTile job={job} width={210} />}
+        {job && <View style={{ alignSelf: "center" }}><JobTile job={job} width={230} /></View>}
       </View>
       <Text style={[type.body, { textAlign: "center", color: colors.muted }]}>{failed ? "Dat ging niet goed." : job?.state === "done" ? "Mooi. Op naar je rek." : "Hij hangt zo aan je rek, tussen je eigen kleren."}</Text>
       {failed && job && !job.item && <Button label="Nog eens proberen" icon="reanalyse" onPress={() => retryJob(job.id)} />}
@@ -399,7 +407,7 @@ function Tile({ product, width, job, taken, onPress }: { product: Product; width
   const price = formatPrice({ price: product.price ?? null, currency: product.currency ?? null }), height = Math.round(width * 1.28);
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: taken }} accessibilityLabel={[product.title, price, product.source].filter(Boolean).join(", ")} onPress={onPress} style={({ pressed }) => [{ width, gap: 5 }, pressed && { transform: [{ scale: 0.96 }] }]}>
-      <View style={[styles.tile, { height }]}>
+      <View style={[styles.tile, styles.shown, { height }]}>
         <Image source={{ uri: thumb(product.images[0], 420) }} style={StyleSheet.absoluteFill} contentFit="contain" transition={160} />
         {taken && (
           <Animated.View entering={ZoomIn.springify().damping(12).stiffness(190).mass(1)} style={styles.check}>
@@ -453,13 +461,17 @@ const styles = StyleSheet.create({
   side: { flex: 1, height: 40, borderRadius: radius.card - 4, alignItems: "center", justifyContent: "center" },
   sideOn: { backgroundColor: colors.bg, boxShadow: "0 1px 4px rgba(17,17,17,0.12)" },
   field: { height: 54, flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: space.lg, paddingRight: 5, borderRadius: radius.card, borderWidth: 1, borderColor: colors.ink },
-  input: { flex: 1, minWidth: 0, height: "100%", fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.ink },
+  // De rand van het hele veld laat al zien waar je typt.
+  input: { outlineStyle: "solid", outlineWidth: 0, flex: 1, minWidth: 0, height: "100%", fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.ink },
   snap: { width: 34, height: 40, borderRadius: 6, marginLeft: -6 },
   inField: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   // Schuift door tot de randen van de lade.
   body: { flex: 1, marginHorizontal: -PAGE, paddingHorizontal: PAGE },
   grid: { flexDirection: "row", flexWrap: "wrap", columnGap: space.sm, rowGap: space.lg },
+  worn: { width: "100%" },
   tile: { borderRadius: radius.card, backgroundColor: colors.surface, overflow: "hidden" },
+  // Winkelfoto's zijn bijna altijd op wit; zo zie je geen balken.
+  shown: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   check: { position: "absolute", right: 8, bottom: 8, width: 38, height: 38, borderRadius: 19, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" },
   way: { flex: 1, minHeight: 104, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, justifyContent: "space-between", gap: space.md },
   note: { padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, gap: space.xs },

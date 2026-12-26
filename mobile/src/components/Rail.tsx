@@ -131,12 +131,14 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
       <View style={{ width, height }}>
         <View style={styles.rod} />
         {onFill ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${empty}`} onPress={onFill} style={({ pressed }) => [styles.bare, pressed && { opacity: 0.55 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${empty}. Hang er een op`} onPress={onFill} style={({ pressed }) => [styles.bare, pressed && { opacity: 0.55 }]}>
             <Text style={[type.tag, styles.bareName]} maxFontSizeMultiplier={1.1}>
               {label}
             </Text>
-            <Icon name="add" size={13} color={colors.ink} weight="bold" />
-            <Text style={styles.bareText} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+            <View style={[styles.barePlus, { left: grid.mid - PLUS / 2 }]}>
+              <Icon name="add" size={15} color={colors.thread} weight="bold" />
+            </View>
+            <Text style={[type.tag, styles.bareText, { left: grid.x + grid.col + 12 }]} numberOfLines={2} maxFontSizeMultiplier={1.1}>
               {empty}
             </Text>
           </Pressable>
@@ -247,6 +249,8 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
   );
 }
 
+const PLUS = 30;
+
 const styles = StyleSheet.create({
   rod: { position: "absolute", left: 0, right: 0, top: 0, height: 1, backgroundColor: colors.ink },
   hanger: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" },
@@ -257,7 +261,9 @@ const styles = StyleSheet.create({
   // Wit erachter, tot aan de roede: het koordje van een stuk dat lager hangt loopt er dan achterlangs.
   tag: { paddingTop: 5, paddingHorizontal: 3, backgroundColor: colors.bg },
   count: { flexDirection: "row", alignItems: "center", gap: 3 },
-  bare: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
+  // Net als de regel Erbij: naam links, plus tussen de draden, en rechts wat er mist. Zo loopt er geen draad door de tekst.
+  bare: { flex: 1, justifyContent: "center" },
   bareName: { position: "absolute", left: PAGE },
-  bareText: { fontFamily: fonts.bodySemi, fontSize: 13, lineHeight: 18, color: colors.ink },
+  barePlus: { position: "absolute", width: PLUS, height: PLUS, borderRadius: PLUS / 2, borderWidth: 2.5, borderColor: colors.thread, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
+  bareText: { position: "absolute", right: PAGE, textAlign: "right" },
 });

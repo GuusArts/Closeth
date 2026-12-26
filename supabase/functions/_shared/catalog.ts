@@ -62,6 +62,11 @@ const big = (url: string, width: number) => {
   u.searchParams.set("format", "jpg");
   return u.href;
 };
+/** Net als sized, maar dan past de hele foto in een vierkant van side. */
+export const fits = (url: string, side: number): string | undefined => {
+  const at = sized(url, side);
+  return at && `${at}&height=${side}`;
+};
 /** Deze winkels geven een foto in elke maat die je vraagt, altijd als JPEG. */
 export const sized = (url: string, width: number): string | undefined => (/^https:\/\/cdn\.shopify\.com\//.test(url) || /^https:\/\/[^/]+\/cdn\/shop\//.test(url) ? big(url, width) : undefined);
 
@@ -82,7 +87,7 @@ export interface Hit extends Product {
   clean?: number;
 }
 
-/** Zoekt; stukken die los op de foto staan komen iets eerder, want daar wordt de mooiste uitsnede van. */
+/** Zoekt; stukken die los op de foto staan komen eerst, want van een foto met iemand erin wordt de uitsnede veel minder. */
 export async function searchCatalog({ query, image, gender }: Ask): Promise<Hit[]> {
   const words = query?.toLowerCase() ?? "", color = COLORS.find(([r]) => r.test(words))?.[1];
   const attributes = [...(color ? [{ name: "Color", values: color }] : []), ...(gender ? [{ name: "Target gender", values: [GENDERS[gender]] }] : [])];
@@ -119,18 +124,33 @@ export async function searchCatalog({ query, image, gender }: Ask): Promise<Hit[
   }
   const shots = await Promise.all(hits.map((h) => shot(h.imageUrl!)));
   return hits
-    .map((h, i) => ({ h: { ...h, clean: shots[i]?.clean }, at: i + ((shots[i]?.clean ?? 0) < 0.7 ? 6 : 0) }))
+    .map((h, i) => ({ h: { ...h, clean: shots[i]?.clean }, at: i + ((shots[i]?.clean ?? 0) < 0.7 ? hits.length : 0) }))
     .sort((a, b) => a.at - b.at)
     .map((x) => x.h);
 }
 
+/** Kleiner dan dit heeft uitsnijden geen zin: er zijn dan toch niet meer pixels. */
+const SHARP = 1300;
+type Size = { width: number; height: number };
+/** Vraagt de winkel alleen het deel van de foto waar het kledingstuk op staat. Alle pixels gaan zo naar de stof en niet naar de achtergrond. */
+function closer(url: string, shot: Shot | undefined, size: Size | undefined): string {
+  if (!shot || !size || shot.clean < 0.7 || !sized(url, 96)) return url;
+  const [l, t, r, b] = shot.box, w = Math.round((r - l) * size.width), h = Math.round((b - t) * size.height);
+  if (Math.max(size.width, size.height) < SHARP || Math.min(w, h) < 200 || (w > 0.92 * size.width && h > 0.92 * size.height)) return url;
+  const at = new URL(url);
+  for (const [k, v] of Object.entries({ crop: "region", crop_left: Math.floor(l * size.width), crop_top: Math.floor(t * size.height), crop_width: w, crop_height: h })) at.searchParams.set(k, String(v));
+  return at.href;
+}
+
 /** Zet de foto's van een product op volgorde: het stuk alleen en in de goede kleur voorop. like: de foto die je koos. */
-export async function sortShots(images: string[], like?: string): Promise<{ images: string[]; clean: number }> {
+export async function sortShots(images: string[], like?: string, sizes?: Map<string, Size>): Promise<{ images: string[]; clean: number }> {
   const all = images.slice(0, 10), shots = await Promise.all(all.map(shot));
   const want = (like && (shots[all.indexOf(like)] ?? (await shot(like)))) || shots[0];
-  const worth = (s: Shot | undefined, i: number) => (s ? s.clean - 0.6 * Math.max(0, Math.min(1, want ? apart(s.tone, want.tone) - 0.5 : 0)) - 0.02 * i : -1);
-  const order = all.map((url, i) => ({ url, w: worth(shots[i], i), clean: shots[i]?.clean ?? 0 })).sort((a, b) => b.w - a.w);
-  return { images: order.map((o) => o.url), clean: order[0]?.clean ?? 0 };
+  // De foto waar je op tikte krijgt voorrang: die verwacht je ook aan het rek.
+  const name = (url: string) => url.split("?")[0].split("/").at(-1);
+  const worth = (s: Shot | undefined, i: number) => (s ? s.clean - 0.6 * Math.max(0, Math.min(1, want ? apart(s.tone, want.tone) - 0.5 : 0)) - 0.02 * i + (like && name(all[i]) === name(like) ? 0.2 : 0) : -1);
+  const order = all.map((url, i) => ({ url, shot: shots[i], w: worth(shots[i], i), clean: shots[i]?.clean ?? 0 })).sort((a, b) => b.w - a.w);
+  return { images: order.map((o) => closer(o.url, o.shot, sizes?.get(o.url))), clean: order[0]?.clean ?? 0 };
 }
 
 /** Bijna elke winkel in de productzoeker geeft een product ook als kaal bestandje; dat is sneller en vollediger dan de pagina. */
@@ -154,7 +174,7 @@ export function madeOf(html: string): string | undefined {
   return found ?? text.match(/(?:materiaal|material|fabric|stof)\s*:?\s*([^.;\n]{3,40})/)?.slice(1).map((t) => MADE.find(([r]) => r.test(t))?.[1])[0];
 }
 
-interface File { title?: string; vendor?: string; description?: string; images?: string[]; featured_image?: string; variants?: { id?: number; options?: string[]; featured_image?: { src?: string } | null }[] }
+interface File { title?: string; vendor?: string; description?: string; images?: string[]; media?: { src?: string; width?: number; height?: number }[]; featured_image?: string; variants?: { id?: number; options?: string[]; featured_image?: { src?: string } | null }[] }
 
 /** Leest zo'n bestandje. like: de foto uit het zoekresultaat, voor de goede kleur. */
 export async function readFile(file: File, link: URL, like?: string): Promise<{ title: string; brand?: string; material?: string; images: string[]; clean: number } | undefined> {
@@ -162,6 +182,7 @@ export async function readFile(file: File, link: URL, like?: string): Promise<{ 
   const images = [...new Set((file.images ?? []).filter((s) => typeof s === "string").map(whole))].filter((s) => s.startsWith("https:"));
   if (!file.title || !images.length) return undefined;
   const id = link.searchParams.get("variant"), own = file.variants?.find((v) => String(v.id) === id)?.featured_image?.src;
-  const sorted = await sortShots(images, own ? whole(own) : like ?? images[0]);
+  const sizes = new Map((file.media ?? []).flatMap((m) => (m.src && m.width && m.height ? [[whole(m.src), { width: m.width, height: m.height }] as const] : [])));
+  const sorted = await sortShots(images, own ? whole(own) : like ?? images[0], sizes);
   return { title: file.title, brand: file.vendor || undefined, material: madeOf(file.description ?? ""), ...sorted };
 }

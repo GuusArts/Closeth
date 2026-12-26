@@ -50,7 +50,12 @@ const LOS = {
   satijn: 1.6,
   nylon: 0.8,
   corduroy: 0.7,
+  keper: 0.8,
+  linnen: 1,
+  dons: 0.45,
 };
+/** Hoe snel elke stof weer stil hangt: satijn wappert lang na, leer niet. */
+const DEMPT = { satijn: 2.2, jersey: 3.2, katoen: 3.4, linnen: 3.4, brei: 4, nylon: 3.6, keper: 4.6, corduroy: 5, denim: 5.4, tweed: 5.4, suede: 6, leer: 7.5, dons: 5.5 };
 const idle = () => new Promise((r) => setTimeout(r, 0)),
   ease = (t) => 1 - (1 - t) ** 3;
 
@@ -573,7 +578,8 @@ export class Stage {
             if (!on()) return null;
           }
         }
-        iron(m.fijn, 3);
+        // Soepele stof stapelt zich bij het zakken op in kleine ribbels; echte stof valt dan in één grote plooi.
+        iron(m.fijn, 22);
         if (whole) {
           core = core.clone();
           all = all.clone();
@@ -606,6 +612,7 @@ export class Stage {
         const live = new Live(m.grof, m.fijn, m.F, rig, {
           hang: t.f === "t" ? 138 : t.f === "b" ? 102 : 104,
           floppy: LOS[t.look.kind] ?? 1,
+          damp: DEMPT[t.look.kind] ?? 3.4,
           floor: whole ? 1.2 : -1e9,
         });
         // onder een jas met lange mouwen tekenen we de mouw van het shirt niet

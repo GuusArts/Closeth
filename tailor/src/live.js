@@ -29,7 +29,7 @@ export function probe(field, x, y, z) {
 
 export class Live {
   /** coarse: draden van de grove stof, fine: het genaaide stuk, fields: waar het tegenaan botst, waist: hoogte waar het aan hangt. */
-  constructor(coarse, fine, fields, rig, { hang = 138, floppy = 1, floor = 1.2 } = {}) {
+  constructor(coarse, fine, fields, rig, { hang = 138, floppy = 1, damp = 3.4, floor = 1.2 } = {}) {
     const n = (this.n = fine.coarse),
       p0 = (this.p0 = fine.pos.slice(0, n * 3)),
       group = coarse.group;
@@ -37,6 +37,7 @@ export class Live {
     this.prev = p0.slice();
     this.rig = rig;
     this.floor = floor;
+    this.damp = damp;
     this.b = rig.bind(p0, group, true);
     this.M = new Float32Array(n * 12);
     this.I = new Float32Array(n * 12);
@@ -149,7 +150,7 @@ export class Live {
     const { pos, prev, n, p0, M, I, go, S, a, bb, l0, lim, k: soft, pull, reach, sub: SUB } = this,
       h = dt / SUB,
       h2 = h * h,
-      keep = Math.exp(-3.4 * h),
+      keep = Math.exp(-this.damp * h),
       m = a.length;
     this.I0.set(I);
     this.rig.blend(this.b, M, I);

@@ -1,17 +1,20 @@
 # Closeth
 
-Slimme kledingkast voor iOS en Android, met drie dingen die hij goed doet:
+Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
 
 - **Outfits kiezen aan het rek.** Elke kledinggroep heeft zijn eigen rail: jassen, boven, onder, schoenen en
   accessoires. Er hangt meteen een voorstel voor het weer en waar je heen gaat. Zet vast wat moet blijven, schuif
   zelf, of tik op Verras me. De rode draad en de score laten zien hoe goed het past.
-- **Kleding ophangen.** Klik door met de camera, of kies een stapel foto's: elke foto is een nieuw stuk. Uitknippen,
+- **Kleding uit de winkel.** Achter de plus in de balk onderin zoek je bij heel veel winkels tegelijk, of je plakt een
+  link of foto. Tik op een stuk en Closeth zoekt de mooiste losse productfoto, knipt en strijkt die, en hangt hem op:
+  meteen in je kast, of op proef aan het rek tussen je eigen kleren.
+- **Elke stof gedraagt zich anders.** Elk stuk heeft een stof (denim, brei, leer, satijn en nog negen). Die bepaalt hoe het
+  gestreken wordt, hoe het aan de hanger zwaait en hoe stijf het in 3D valt. Klopt hij niet, dan kies je hem zelf bij Bewerk.
+- **Eigen foto's.** Klik door met de camera, of kies een stapel foto's: elke foto is een nieuw stuk. Uitknippen,
   strijken en herkennen gaat op de achtergrond, met een eigen neuraal netwerk. Ligt een stuk op zijn kant, dan draait
   Closeth het rechtop; met de draaiknop bij het stuk kan het ook zelf.
-- **Een betere foto.** Is een foto niet mooi genoeg, tik dan bij het stuk op Zoek. Google zoekt met je foto hetzelfde
-  stuk bij winkels; kopieer daar de foto of de link en plak hem in de app.
-- **Kleding van buiten.** Blader in de app door een webwinkel, plak een link of zoek op naam. Wat je mooi vindt hangt
-  met een tik op proef, tussen je eigen kleren.
+- **Een betere foto.** Is een foto niet mooi genoeg, tik dan bij het stuk op Zoek. Closeth zoekt met je foto hetzelfde
+  stuk bij winkels. Staat hij er niet bij, dan kan het ook met Google.
 
 - `mobile/`: Expo (React Native) app
 - `supabase/`: databaseschema (met RLS), storage-buckets en edge functions
@@ -61,8 +64,9 @@ Closeth draait voor eigen gebruik volledig gratis:
 | Outfits beoordelen | **Eigen pasmodel** in de serverfunctie | Score, uitleg en een ruiltip uit je eigen kast. Zie `ml/README.md`. |
 | Outfits bedenken | **Eigen pasmodel**, op dezelfde plek | Kijkt naar weer, gelegenheid, seizoen, wat je net droeg en je smaak. Een voorstel duurt een tiende seconde. |
 | Winkels en links | Je telefoon opent de winkel zelf | De app leest alleen naam, merk, prijs en foto's van de productpagina die je bekijkt. |
-| Zoeken met een foto | Google Lens, in je eigen browser | Gratis en zonder sleutel. Google krijgt pas na je tik een link naar die ene foto, die tien minuten werkt. Met een `SERPAPI_KEY` staan de resultaten in de app zelf. |
-| Zoeken op naam | SerpApi (gratis: 250 zoekopdrachten per maand) | Zonder sleutel opent zoeken Google Shopping in de app; ook daar kun je kleding ophangen. |
+| Zoeken op naam en met een foto | De productzoeker van Shopify | Gratis en zonder sleutel, bij alle winkels die op Shopify draaien. Zoek je met een foto, dan gaat die foto daarheen. Resultaten worden alleen getoond, niet bewaard; hang je iets op, dan leest de app de productpagina van de winkel zelf. Winkels als Zara, H&M en Zalando zitten er niet bij: daar werkt een link of schermafdruk. |
+| Verder zoeken met een foto | Google Lens, in je eigen browser | Gratis en zonder sleutel. Google krijgt pas na je tik een link naar die ene foto, die tien minuten werkt. Met een `SERPAPI_KEY` staan de resultaten in de app zelf. |
+| Ook bij Google Shopping zoeken | SerpApi (gratis: 250 zoekopdrachten per maand) | Alleen met een sleutel; niet nodig. |
 | Tips voor wat er mist | Rekenregels op je eigen kast, of Gemini | |
 | Virtueel passen | Publieke FASHN VTON 1.5 Space op Hugging Face, met IDM-VTON als reserve | Bovenstukken, jassen, broeken, rokken en jurken. Maak een gratis `HF_TOKEN` aan, want zonder is het tegoed vrijwel meteen op. De reserve kan alleen bovenstukken en jassen, en is alleen voor niet-commercieel gebruik. |
 | Weer van vandaag | Open-Meteo, rechtstreeks vanaf je telefoon | Geen sleutel en geen toegang tot je locatie; je vult een woonplaats in. |
@@ -150,6 +154,6 @@ Alle opties staan met uitleg in `supabase/functions/.env.example`. De belangrijk
 | `TRYON_PROVIDER` | `hf` (gratis) | `fal` voor betaald FASHN v1.6, zonder wachtrij of quotum |
 | `HF_TOKEN` | leeg | Gratis Hugging Face-token; nodig om meer dan een enkele keer te passen |
 | `DAILY_SHOP_LIMIT` | `10` | Max. keer nieuwe tips per 24 uur |
-| `DAILY_FIND_LIMIT` | `30` | Max. keer zoeken bij winkels per 24 uur |
+| `DAILY_FIND_LIMIT` | `300` | Max. keer zoeken bij winkels per 24 uur |
 
 Het aantal keer passen per dag staat per gebruiker in `profiles.daily_tryon_limit` (standaard 5).

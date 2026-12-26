@@ -2,6 +2,8 @@ import { router } from "expo-router";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Chip } from "@/components/Chip";
+import { ChipRow } from "@/components/ChipRow";
 import { Icon } from "@/components/Icon";
 import { JobTile } from "@/components/JobTile";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -14,6 +16,9 @@ import { openOutside } from "@/lib/outside";
 import { openQuick } from "@/lib/quick";
 import { SHOPS, useIdeas } from "@/lib/shop";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
+
+/** Om op te tikken als je nog geen idee hebt. */
+const TRY = ["Leren jas", "Gebreide trui", "Wijde jeans", "Suède laarzen", "Wollen jas", "Linnen overhemd"];
 
 /** Kleding van buiten je kast: zoek, plak een link of blader in een winkel, en probeer het bij wat je al hebt. */
 export default function Shop() {
@@ -61,9 +66,15 @@ export default function Shop() {
             )}
 
             {!loading && jobs.length === 0 && wishes.length === 0 && (
-              <Text style={[type.body, { color: colors.muted }]}>
-                Hier hangt nog niets op proef. Iets moois gezien? Zoek het op, tik erop, en je past het meteen aan het rek bij je eigen kleren.
-              </Text>
+              <View style={{ gap: space.md }}>
+                <Text style={type.h2}>Hier hangt nog niets op proef</Text>
+                <Text style={[type.body, { color: colors.muted }]}>Iets moois gezien? Zoek het op, tik erop, en je past het meteen aan het rek bij je eigen kleren.</Text>
+                <ChipRow wrap>
+                  {TRY.map((t) => (
+                    <Chip key={t} label={t} onPress={() => openQuick(t.toLowerCase())} />
+                  ))}
+                </ChipRow>
+              </View>
             )}
             {(ideas || thinking || error) && <Text style={styles.heading}>Dit mist nog in je kast</Text>}
             {thinking && !ideas && (

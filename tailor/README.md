@@ -10,7 +10,7 @@ geen server, geen sleutel, geen kosten, en je foto gaat nergens heen.
 2. **Patroon tekenen** (`pattern.js`). Die punten verdelen de foto in panden en mouwen. De foto ís het naaipatroon:
    elk punt van de stof weet welk stukje foto erbij hoort. De schaduwen van oude kreukels gaan eraf (`fabric.js`).
 3. **Naaien** (`sim.js`, `body.js`). De panden worden om een onzichtbaar lichaam aan elkaar gezet en vallen dan
-   als echte stof: rek, buiging en zwaartekracht. Eerst grof, met de armen iets omhoog; daarna wordt elk vakje stof vier vakjes
+   als echte stof: rek, buiging en zwaartekracht, per stof anders (`VALT`). Eerst grof, met de armen iets omhoog; daarna wordt elk vakje stof vier vakjes
    (`drape.js`) en zakken de armen, zodat er plooien ontstaan op de plekken waar kleding echt plooit. In een outfit wordt van
    binnen naar buiten genaaid. Wat al genaaid is blijft bewaard: een jas uit- of weer aantrekken kost bijna niets.
 4. **Bewegen** (`rig.js`, `leven.js`, `live.js`). Het lijf ademt, wiegt, draait en springt. De stof wordt elk beeldje opnieuw

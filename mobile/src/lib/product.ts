@@ -15,6 +15,8 @@ export interface Product {
   url: string;
   /** Grootste of eerste foto vooraan. */
   images: string[];
+  /** 0-1: staat het stuk los op de foto? Weten we alleen uit het zoekresultaat. */
+  clean?: number;
 }
 
 type Json = Record<string, unknown>;

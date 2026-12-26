@@ -1,7 +1,7 @@
 // De hele weg van uitgeknipte foto naar 3D-stuk: punten zoeken, controleren, knippen en klaarleggen.
 import { hood, hoodArea, without } from "./hood.js";
 import { load, prepare, run } from "./net.js";
-import { top, trousers, skirt, STOF } from "./pattern.js";
+import { top, trousers, skirt, STOF, VALT } from "./pattern.js";
 import { puff } from "./puff.js";
 import { kindOf } from "./stof.js";
 import { shoes } from "./shoe.js";
@@ -43,6 +43,14 @@ function recipe(m, f) {
     if (has(m, /legging|sport/)) Object.assign(o, { stof: STOF.tricot, waist: 38 });
     else o.stof = denim ? STOF.denim : STOF.stevig;
   } else if (f === "s") Object.assign(o, { waist: 38, stof: denim || leather ? STOF.stevig : STOF.dun });
+  if (m.fabric && VALT[o.look.kind]) {
+    // De app weet de stof. Die bepaalt hoe het valt; een blazer of jas houdt daarbij zijn voering en blijft dus nooit slapper dan een jas hoort.
+    const { thick, ...valt } = VALT[o.look.kind],
+      lined = has(m, /blazer|colbert/) || (m.category === "outerwear" && !/^(nylon|jersey|brei|satijn)$/.test(o.look.kind)),
+      base = lined ? STOF.colbert : null;
+    o.stof = base ? { ...valt, bend: Math.min(valt.bend, base.bend), shear: Math.min(valt.shear, base.shear), core: Math.min(valt.core ?? 1, base.core) } : valt;
+    o.look.thick = Math.max(thick, m.category === "outerwear" ? 0.5 : 0);
+  }
   return o;
 }
 const N = {
