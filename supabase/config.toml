@@ -16,10 +16,14 @@ file_size_limit = "10MiB"
 
 [auth]
 enabled = true
+# Closeth is voor jezelf: niemand anders kan een account maken. Zelf een account toevoegen kan altijd in het
+# dashboard van Supabase, onder Authentication > Users > Add user.
+enable_signup = false
 site_url = "closeth://"
 additional_redirect_urls = ["closeth://**", "exp://**"]
 
 [auth.email]
+# Dit gaat over inloggen met e-mail in het algemeen; op false kun je er zelf ook niet meer in.
 enable_signup = true
 enable_confirmations = false
 

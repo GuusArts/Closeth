@@ -507,7 +507,8 @@ Write-Host "De app start nu. Zo open je hem op je telefoon:" -ForegroundColor Cy
 Write-Host "  1. Installeer 'Expo Go' uit de App Store of Play Store"
 Write-Host "  2. Zorg dat je telefoon op hetzelfde wifi-netwerk zit als deze computer"
 Write-Host "  3. Scan de QR-code hieronder (iPhone: met de camera, Android: in Expo Go)"
-Write-Host "  4. Maak in de app een account aan met je e-mailadres"
+Write-Host "  4. Log in met je e-mailadres en wachtwoord"
+Write-Host "     Nog geen account? Maak het op https://supabase.com/dashboard/project/$ProjectRef/auth/users (Add user)"
 Write-Host ""
 Write-Host "Werkt de QR-code niet? Sluit af (Ctrl+C) en start opnieuw met:  setup.cmd -Tunnel" -ForegroundColor Gray
 Write-Host ""

@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
-import { supabase } from "@/lib/supabase";
+import { signupOpen, supabase } from "@/lib/supabase";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
 
 /** Supabase meldt fouten in het Engels. */
@@ -22,6 +22,10 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    signupOpen().then(setOpen);
+  }, []);
 
   async function submit() {
     setLoading(true);
@@ -94,14 +98,16 @@ export default function Login() {
             loading={loading}
             disabled={!email || password.length < 6}
           />
-          <Button
-            variant="ghost"
-            label={mode === "signin" ? "Nog geen account? Registreer" : "Al een account? Log in"}
-            onPress={() => {
-              setMode(mode === "signin" ? "signup" : "signin");
-              setMessage(null);
-            }}
-          />
+          {open && (
+            <Button
+              variant="ghost"
+              label={mode === "signin" ? "Nog geen account? Registreer" : "Al een account? Log in"}
+              onPress={() => {
+                setMode(mode === "signin" ? "signup" : "signin");
+                setMessage(null);
+              }}
+            />
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

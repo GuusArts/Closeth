@@ -21,6 +21,13 @@ export const supabase = createClient(url, anonKey, {
   },
 });
 
+/** Kan iemand hier een nieuw account maken? Dat staat uit (supabase/config.toml), en dan hoort er ook geen knop voor te staan. */
+export const signupOpen = (): Promise<boolean> =>
+  fetch(`${url}/auth/v1/settings`, { headers: { apikey: anonKey } })
+    .then((res) => res.json())
+    .then((s: { disable_signup?: boolean }) => s.disable_signup === false)
+    .catch(() => false);
+
 // Alleen tokens verversen als de app op de voorgrond staat.
 if (Platform.OS !== "web") {
   AppState.addEventListener("change", (state) => {
