@@ -1,5 +1,5 @@
 import type { IconName } from "@/components/Icon";
-import type { Category, Season } from "./taxonomy";
+import type { Category } from "./taxonomy";
 
 /** Icoon per kledingcategorie. */
 export const CATEGORY_ICONS: Record<Category, IconName> = {
@@ -9,14 +9,6 @@ export const CATEGORY_ICONS: Record<Category, IconName> = {
   outerwear: "outerwear",
   shoes: "shoes",
   accessory: "accessory",
-};
-
-/** Icoon per seizoen. */
-export const SEASON_ICONS: Record<Season, IconName> = {
-  spring: "spring",
-  summer: "summer",
-  autumn: "autumn",
-  winter: "winter",
 };
 
 /** Icoon per gelegenheid (sleutel = Nederlands label in de app). */

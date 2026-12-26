@@ -1,6 +1,5 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Alert } from "@/lib/alert";
 import { formatPrice } from "@/lib/api";
 import { EXTRA_ROW, GROUPS, hangUp, rackGrid, SPOTS } from "@/lib/rack";
 import { plainName } from "@/lib/names";
@@ -12,17 +11,23 @@ import { ExtraRow } from "./ExtraRow";
 import { Hanger } from "./Hanger";
 import { RackThread } from "./RackThread";
 import { BODY_TOP, FILL, HANGER } from "./Rail";
-import { fitWord, SCORE_DOT, ScoreDot } from "./ScoreDot";
+import { ScoreButton } from "./ScoreButton";
+import { SCORE_DOT } from "./ScoreDot";
 
 /** Ruimte tussen het rek en de score, waarin de twee draden naar elkaar toe lopen. */
 const DROP = 28;
+/** Zoveel hoogte vragen de balk, de naam, de score en de knoppen samen, met de randen van een iPhone erbij. */
+const AROUND = 430;
 
 /** Een bewaarde outfit aan het rek: dezelfde groepen, draad en score als op het beginscherm, met ernaast wat het is. */
 export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitId: string }) {
-  const { width } = useWindowDimensions();
-  const { feedback, loading } = useFit(items.map((i) => i.id), outfitId);
+  const { width, height } = useWindowDimensions();
+  const { feedback } = useFit(items.map((i) => i.id), outfitId);
   const { spots, extras } = hangUp(items);
-  const full = rackGrid(width, 560), worn = SPOTS.filter((spot) => spots[spot]);
+  const worn = SPOTS.filter((spot) => spots[spot]), heightOf = (g: ReturnType<typeof rackGrid>) => worn.reduce((sum, spot) => sum + g.rows[spot].height, 0);
+  // Zo hoog dat de knop en de rest er net onder passen, zonder te schuiven.
+  const room = Math.min(520, Math.max(330, height - AROUND - (extras.length ? EXTRA_ROW : 0)));
+  const full = rackGrid(width, Math.min(560, (560 * room) / Math.max(1, heightOf(rackGrid(width, 560)))));
   // Alleen de groepen die meedoen krijgen een rij.
   let y = 0;
   const rows = { ...full.rows };
@@ -43,9 +48,6 @@ export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitI
         const { label, hang } = GROUPS[spot], { height } = grid.rows[spot];
         return (
           <Pressable key={spot} accessibilityRole="button" accessibilityLabel={`${label}: ${plainName(item).toLowerCase()}`} onPress={() => open(item)} style={({ pressed }) => [styles.row, { height }, pressed && { opacity: 0.7 }]}>
-            <Text style={[type.tag, styles.label]} maxFontSizeMultiplier={1.1}>
-              {label}
-            </Text>
             <View style={{ position: "absolute", left: grid.x, top: 0, width: grid.col, height, alignItems: "center" }}>
               {hang !== "shelf" && (
                 <View style={{ position: "absolute", top: 0 }}>
@@ -70,15 +72,7 @@ export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitI
       <View style={styles.floor} />
       <RackThread grid={grid} width={width} pieces={pieces} pairs={feedback?.pairs} score={under + DROP + SCORE_DOT / 2} />
       {extras.length > 0 && <ExtraRow grid={grid} items={extras} onPress={open} />}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={feedback ? `Score ${feedback.score}. ${feedback.text}` : "Score"}
-        onPress={() => feedback && Alert.alert(feedback.verdict, feedback.text)}
-        style={styles.score}
-      >
-        <ScoreDot score={feedback?.score} />
-        <Text style={type.h2}>{feedback ? fitWord(feedback.score) : loading ? "Even passen" : "Nog geen score"}</Text>
-      </Pressable>
+      <ScoreButton items={items} score={feedback?.score} outfitId={outfitId} style={styles.score} />
     </View>
   );
 }
@@ -86,9 +80,8 @@ export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitI
 const styles = StyleSheet.create({
   lane: { position: "absolute", top: 0, backgroundColor: colors.surface },
   row: { borderTopWidth: 1, borderColor: colors.ink },
-  label: { position: "absolute", left: PAGE, top: 7 },
   what: { position: "absolute", right: PAGE, top: 6, gap: 2 },
   name: { fontFamily: fonts.body, fontSize: 13, lineHeight: 17, textAlign: "right", color: colors.inkSoft },
   floor: { height: 1, backgroundColor: colors.ink },
-  score: { alignSelf: "center", alignItems: "center", gap: space.sm, marginTop: DROP },
+  score: { alignSelf: "center", marginTop: DROP },
 });

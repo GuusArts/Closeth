@@ -42,7 +42,7 @@ interface Props {
   delay?: number;
 }
 
-/** Eén kledinggroep aan een eigen rail over de volle breedte: schuif opzij om een ander stuk in het midden te hangen. Wat je niet kiest hangt lager, onder de naam en het aantal. */
+/** Eén kledinggroep aan een eigen rail over de volle breedte: schuif opzij om een ander stuk in het midden te hangen. Wat je niet kiest hangt lager, onder de naam. */
 export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, onPin, onFill, delay = 0 }: Props) {
   const { label, hang: kind, empty } = GROUPS[spot];
   const { height } = grid.rows[spot], step = grid.col;
@@ -149,7 +149,7 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
   }, [x, items, step, onPick, flutter]);
 
   const bodyTop = BODY_TOP[kind];
-  const current = items[index], real = items.filter(Boolean), nth = current ? real.indexOf(current) + 1 : 0;
+  const current = items[index];
 
   if (items.length === 0) {
     return (
@@ -235,7 +235,6 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
                   </View>
                 )}
                 {item && <Cutout item={item} width={step * FILL[kind]} height={height - bodyTop - (kind === "shelf" ? 1 : 8)} align={kind === "shelf" ? "bottom" : "top"} later={Math.abs(i - index) > 1} style={{ marginTop: bodyTop }} />}
-                {!item && <Text style={[type.small, { marginTop: height / 2 - 9 }]}>geen</Text>}
               </Animated.View>
             </Pressable>
           );
@@ -267,10 +266,12 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
         style={({ pressed }) => [styles.corner, styles.state, pressed && { opacity: 0.55 }]}
       >
         <View style={[styles.tag, styles.count]}>
-          <Text style={[type.tag, pinned && { fontFamily: fonts.bodySemi, color: colors.threadText }]} maxFontSizeMultiplier={1.1}>
-            {pinned ? "vast" : current ? `${nth}/${real.length}` : "geen"}
-          </Text>
-          {current && <Icon name="pin" size={13} color={pinned ? colors.thread : colors.muted} weight={pinned ? "fill" : "regular"} />}
+          {pinned && (
+            <Text style={[type.tag, { fontFamily: fonts.bodySemi, color: colors.threadText }]} maxFontSizeMultiplier={1.1}>
+              vast
+            </Text>
+          )}
+          {current && <Icon name="pin" size={14} color={pinned ? colors.thread : colors.muted} weight={pinned ? "fill" : "regular"} />}
         </View>
       </Pressable>
     </View>

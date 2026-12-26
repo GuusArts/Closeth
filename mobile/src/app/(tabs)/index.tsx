@@ -5,10 +5,12 @@ import Animated, { FadeInDown, FadeOut, ZoomIn } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { Hanger } from "@/components/Hanger";
-import { Icon, type IconName } from "@/components/Icon";
+import { Icon } from "@/components/Icon";
 import { MiniLook } from "@/components/MiniLook";
 import { ProfileButton } from "@/components/ProfileButton";
-import { fitWord, SCORE_DOT, ScoreDot } from "@/components/ScoreDot";
+import { QUICK, QuickRow } from "@/components/Quick";
+import { ScoreButton } from "@/components/ScoreButton";
+import { fitWord, SCORE_DOT } from "@/components/ScoreDot";
 import { ShortThread } from "@/components/Thread";
 import { Alert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api";
@@ -27,7 +29,7 @@ import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
 
 /** Hoe hoog alles om je outfit heen is; wat overblijft is voor je kleren. */
-const HEAD = 92, ACTIONS = 78, QUICK = 100, DOT_TOP = 7;
+const HEAD = 92, ACTIONS = 78, DOT_TOP = 7;
 const LEAST = 236, MOST = 470;
 
 const hello = (hour: number) => (hour < 6 ? "Goedenacht" : hour < 12 ? "Goedemorgen" : hour < 18 ? "Goedemiddag" : "Goedenavond");
@@ -84,12 +86,14 @@ function Start() {
         ) : able ? (
           <>
             <Today look={look} bottom={bottom} onChanged={loadDays} />
-            <View style={styles.quick}>
-              <Quick icon="scan" label="Scan label" say="Scan een label in de winkel" onPress={scan} />
-              <Quick icon="tomorrow" label={days?.next.length ? "Ligt klaar" : "Morgen"} say={days?.next.length ? "Je outfit voor morgen ligt klaar" : "Leg je outfit voor morgen klaar"} onPress={() => openRack({ day: "morgen" })} />
-              <Quick icon="cube" label="In 3D" say="Draai deze outfit in 3D" onPress={() => ids && router.push({ pathname: "/rondom", params: { ids } })} />
-              <Quick icon="tryon" label="Op je foto" say="Pas kleren op je eigen foto" onPress={() => router.push("/tryon")} />
-            </View>
+            <QuickRow
+              items={[
+                { icon: "scan", label: "Scan label", say: "Scan een label in de winkel", onPress: scan },
+                { icon: "tomorrow", label: days?.next.length ? "Ligt klaar" : "Morgen", say: days?.next.length ? "Je outfit voor morgen ligt klaar" : "Leg je outfit voor morgen klaar", onPress: () => openRack({ day: "morgen" }) },
+                { icon: "cube", label: "In 3D", say: "Draai deze outfit in 3D", onPress: () => ids && router.push({ pathname: "/rondom", params: { ids } }) },
+                { icon: "tryon", label: "Op je foto", say: "Pas kleren op je eigen foto", onPress: () => router.push("/tryon") },
+              ]}
+            />
           </>
         ) : (
           <View style={styles.begin}>
@@ -213,9 +217,7 @@ function Today({ look, bottom, onChanged }: { look: Look; bottom: number; onChan
         >
           {look.thinking ? <ActivityIndicator color={colors.ink} /> : <Text style={type.h3}>Iets anders</Text>}
         </Pressable>
-        <View style={{ position: "absolute", left: mid - SCORE_DOT / 2, top: DOT_TOP }}>
-          <ScoreDot score={ids.length ? score : undefined} />
-        </View>
+        <ScoreButton items={look.items} score={score} style={{ position: "absolute", left: mid - SCORE_DOT / 2, top: DOT_TOP }} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={on ? "Dit heb je aan. Tik om het ongedaan te maken" : "Dit doe ik aan"}
@@ -242,26 +244,6 @@ function Today({ look, bottom, onChanged }: { look: Look; bottom: number; onChan
   );
 }
 
-/** Een van de vier dingen onderaan: een tekening en een woord. */
-function Quick({ icon, label, say, onPress }: { icon: IconName; label: string; say: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={say}
-      onPress={() => {
-        click();
-        onPress();
-      }}
-      style={({ pressed }) => [styles.item, pressed && { transform: [{ scale: 0.94 }] }]}
-    >
-      <Icon name={icon} size={26} color={colors.ink} weight="regular" />
-      <Text style={[type.small, { color: colors.ink }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   head: { minHeight: HEAD, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: PAGE, paddingTop: space.sm },
@@ -274,6 +256,4 @@ const styles = StyleSheet.create({
   action: { position: "absolute", top: 12, height: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: radius.card, backgroundColor: colors.surface },
   main: { backgroundColor: colors.ink },
   settled: { backgroundColor: colors.bg, borderWidth: 1.5, borderColor: colors.ink },
-  quick: { height: QUICK, flexDirection: "row", alignItems: "center", paddingHorizontal: PAGE - space.sm },
-  item: { flex: 1, height: 76, alignItems: "center", justifyContent: "center", gap: 7 },
 });

@@ -14,7 +14,8 @@ import { Icon } from "@/components/Icon";
 import { IconButton } from "@/components/IconButton";
 import { RackThread } from "@/components/RackThread";
 import { Rail } from "@/components/Rail";
-import { fitWord, SCORE_DOT, ScoreDot } from "@/components/ScoreDot";
+import { ScoreButton } from "@/components/ScoreButton";
+import { SCORE_DOT } from "@/components/ScoreDot";
 import { TodaySheet } from "@/components/TodaySheet";
 import { Alert } from "@/lib/alert";
 import { errorMessage, formatPrice, markOwned, type Wish } from "@/lib/api";
@@ -417,7 +418,6 @@ function RailScreen() {
 
   const tip = loading ? null : nudge(owned);
   const unlabeled = items.filter((i) => !i.category && i.ai_status === "failed").length;
-  const verdict = feedback ? fitWord(feedback.score) : rating ? "Even passen" : "Nog geen score";
   const status = note?.text ?? (cutting > 0 ? `nog ${cutting} aan het uitknippen en strijken…` : pins.length ? `${pins.map((p) => GROUPS[p].label).join(" en ")} vast, de rest wisselt` : undefined);
   const main = guest ? "Houden" : day === "vandaag" ? (settled ? "Aan" : "Dit doe ik aan") : settled ? "Ligt klaar" : "Leg klaar";
   const working = guest ? keeping : settling;
@@ -532,14 +532,7 @@ function RailScreen() {
                     </Spin>
                     <Text style={type.h3}>Verras me</Text>
                   </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={feedback ? `Score ${feedback.score}. ${feedback.text}` : verdict}
-                    onPress={() => feedback && Alert.alert(feedback.verdict, feedback.text)}
-                    style={{ position: "absolute", left: grid.mid - SCORE_DOT / 2, top: DOT_TOP }}
-                  >
-                    <ScoreDot score={chosen.length >= 2 ? fit?.score : undefined} />
-                  </Pressable>
+                  <ScoreButton items={chosen} score={chosen.length >= 2 ? fit?.score : undefined} style={{ position: "absolute", left: grid.mid - SCORE_DOT / 2, top: DOT_TOP }} />
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={!guest && settled ? `${main}. Tik om het ongedaan te maken` : main}
@@ -586,8 +579,9 @@ function RailScreen() {
                     </Text>
                   </Pressable>
                 ) : (
+                  // Is er niets te melden, dan staat hier ook niets.
                   <Text style={[type.small, styles.hint, { textAlign: "center" }]} numberOfLines={1}>
-                    {status ? status.charAt(0).toUpperCase() + status.slice(1) : verdict}
+                    {status && status.charAt(0).toUpperCase() + status.slice(1)}
                   </Text>
                 )}
               </>

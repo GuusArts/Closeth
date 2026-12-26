@@ -8,7 +8,8 @@ interface Props {
   item: ClothingItem;
   /** Waar Closeth niet zeker van is; dat krijgt een rode stip. */
   unsure?: string[];
-  onEdit: () => void;
+  /** Krijgt de naam van de regel waar je op tikte. */
+  onEdit: (row: string) => void;
 }
 
 /** Wat Closeth over een stuk weet, als een rustig lijstje. Tik op een regel om hem te wijzigen. */
@@ -26,7 +27,7 @@ export function WashLabel({ item: i, unsure = [], onEdit }: Props) {
   return (
     <View style={styles.rows}>
       {rows.map(([name, value, maybe]) => (
-        <Pressable key={name} accessibilityRole="button" accessibilityLabel={`${name}: ${value ?? "onbekend"}${maybe ? ", niet zeker" : ""}. Wijzigen`} onPress={onEdit} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
+        <Pressable key={name} accessibilityRole="button" accessibilityLabel={`${name}: ${value ?? "onbekend"}${maybe ? ", niet zeker" : ""}. Wijzigen`} onPress={() => onEdit(name)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
           <Text style={[type.body, { flex: 1, color: colors.muted }]}>{name}</Text>
           {(maybe || !value) && <View style={styles.dot} />}
           <Text style={[type.bodyMedium, { flexShrink: 1 }, (maybe || !value) && { color: colors.threadText }]} numberOfLines={1}>

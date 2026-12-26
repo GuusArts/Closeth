@@ -3,14 +3,13 @@ import { useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
-import { FitCard } from "@/components/FitCard";
 import { IconButton } from "@/components/IconButton";
 import { OutfitRack } from "@/components/OutfitRack";
-import { VerdictRow } from "@/components/VerdictRow";
+import { QuickRow } from "@/components/Quick";
 import { Alert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api";
 import { localDay, unwear, wear } from "@/lib/daily";
-import { useOutfit, useTaste } from "@/lib/data";
+import { useOutfit } from "@/lib/data";
 import { deleteOutfit, setFavorite } from "@/lib/outfits";
 import { hangOnRack } from "@/lib/rack-request";
 import { plainName } from "@/lib/names";
@@ -20,7 +19,6 @@ import { outfitItems } from "@/lib/types";
 export default function OutfitDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: outfit, loading, reload } = useOutfit(id);
-  const { data: taste, reload: reloadTaste } = useTaste();
   const [noting, setNoting] = useState(false);
   const insets = useSafeAreaInsets();
 
@@ -64,8 +62,7 @@ export default function OutfitDetail() {
     <ScrollView style={styles.root} contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
       <View style={[styles.bar, { paddingTop: insets.top + space.sm }]}>
         <IconButton icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
-        <View style={{ flexDirection: "row", gap: space.sm }}>
-          {items.some((i) => i.cutout_path) && <IconButton icon="3D" accessibilityLabel="Bekijk deze outfit in 3D" onPress={() => router.push({ pathname: "/rondom", params: { ids: items.map((i) => i.id).join(), loved: outfit.is_favorite ? "1" : undefined } })} />}
+        <View>
           <IconButton
             icon="favorite"
             weight={outfit.is_favorite ? "fill" : "regular"}
@@ -89,19 +86,21 @@ export default function OutfitDetail() {
       <View style={styles.body}>
         <View style={styles.actions}>
           {wearable.length === items.length && <Button label={today ? "Heb je aan" : "Dit doe ik aan"} icon={today ? "check" : undefined} variant={today ? "secondary" : "primary"} onPress={noteWear} loading={noting} />}
-          <View style={styles.pair}>
-            <Button label="Aan het rek" icon="wardrobe" variant="secondary" style={styles.half} onPress={() => hangOnRack(items)} />
-            <Button label="Pas op foto" icon="tryon" variant="secondary" style={styles.half} onPress={() => router.push({ pathname: "/tryon/[outfitId]", params: { outfitId: id } })} />
-          </View>
           {washing.length > 0 && <Text style={[type.small, { textAlign: "center" }]}>{washing.map((i) => plainName(i)).join(" en ")} {washing.length > 1 ? "zitten" : "zit"} nog in de was</Text>}
         </View>
-        {outfit.reasoning && <Text style={type.body}>{outfit.reasoning}</Text>}
-        <FitCard items={items} outfitId={id} />
-        <VerdictRow items={items} taste={taste} onChange={reloadTaste} />
-
-        <View style={styles.actions}>
-          <Button label="Outfit verwijderen" variant="danger" onPress={confirmDelete} />
+        <View style={{ marginHorizontal: -PAGE }}>
+          <QuickRow
+            items={[
+              { icon: "wardrobe", label: "Aan het rek", say: "Hang deze outfit aan het rek", onPress: () => hangOnRack(items) },
+              ...(items.some((i) => i.cutout_path)
+                ? [{ icon: "cube" as const, label: "In 3D", say: "Draai deze outfit in 3D", onPress: () => router.push({ pathname: "/rondom", params: { ids: items.map((i) => i.id).join(), loved: outfit.is_favorite ? "1" : undefined } }) }]
+                : []),
+              { icon: "tryon", label: "Op je foto", say: "Pas deze outfit op je eigen foto", onPress: () => router.push({ pathname: "/tryon/[outfitId]", params: { outfitId: id } }) },
+            ]}
+          />
         </View>
+        {outfit.reasoning && <Text style={type.body}>{outfit.reasoning}</Text>}
+        <Button label="Outfit verwijderen" variant="ghost" onPress={confirmDelete} />
       </View>
     </ScrollView>
   );
@@ -110,9 +109,7 @@ export default function OutfitDetail() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   bar: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: PAGE },
-  titleBlock: { gap: 2, paddingHorizontal: PAGE, paddingTop: space.lg, paddingBottom: space.lg },
-  body: { paddingHorizontal: PAGE, paddingTop: space.xl, gap: space.xl },
+  titleBlock: { gap: 2, paddingHorizontal: PAGE, paddingTop: space.md, paddingBottom: space.md },
+  body: { paddingHorizontal: PAGE, paddingTop: space.lg, gap: space.xs },
   actions: { gap: space.sm },
-  pair: { flexDirection: "row", gap: space.sm },
-  half: { flex: 1, paddingHorizontal: space.sm },
 });

@@ -39,9 +39,10 @@ import { SEASONS, SEASON_LABELS, type Season } from "@/lib/taxonomy";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Icon } from "@/components/Icon";
-import { SEASON_ICONS } from "@/lib/icons";
 
 const COLS = 3;
+/** Vanaf zoveel stukken heb je er iets aan om op seizoen te kiezen. */
+const MANY = 12;
 type Line = { key: string; label: string; count: number } | { key: string; items: ClothingItem[] };
 
 /** Je kast: alle kleding per groep, met zoeken, seizoenen en wat er in de was zit. */
@@ -68,6 +69,7 @@ export default function Closet() {
   const laundry = items.filter((i) => i.in_wash);
   // De laatste is weer schoon: dan is er niets meer om op te filteren.
   const onlyWash = washing && laundry.length > 0;
+  const pickSeason = items.length > MANY || season !== null;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -131,12 +133,12 @@ export default function Closet() {
           returnKeyType="search"
         />
       </View>
-      <ChipRow>
-        {laundry.length > 0 && <Chip icon="wash" label="In de was" selected={onlyWash} onPress={() => setWashing(!onlyWash)} />}
-        {SEASONS.map((s) => (
-          <Chip key={s} icon={SEASON_ICONS[s]} label={SEASON_LABELS[s]} selected={season === s} onPress={() => setSeason(season === s ? null : s)} />
-        ))}
-      </ChipRow>
+      {(laundry.length > 0 || pickSeason) && (
+        <ChipRow>
+          {laundry.length > 0 && <Chip icon="wash" label="In de was" selected={onlyWash} onPress={() => setWashing(!onlyWash)} />}
+          {pickSeason && SEASONS.map((s) => <Chip key={s} label={SEASON_LABELS[s]} selected={season === s} onPress={() => setSeason(season === s ? null : s)} />)}
+        </ChipRow>
+      )}
       {onlyWash && <Button label={laundry.length === 1 ? "Weer schoon" : "Alles weer schoon"} icon="check" onPress={clean} loading={cleaning} />}
       {hanging.length > 0 && (
         <View style={styles.hanging}>

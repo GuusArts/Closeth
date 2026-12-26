@@ -5,6 +5,7 @@ import { ItemStage } from "@/components/ItemStage";
 import { Alert } from "@/lib/alert";
 import { dayLabel, setWash } from "@/lib/daily";
 import { Button } from "@/components/Button";
+import { Cutout } from "@/components/Cutout";
 import { ItemEditor, fieldsFrom, type ItemFields } from "@/components/ItemEditor";
 import { OutfitCard } from "@/components/OutfitCard";
 import { Screen } from "@/components/Screen";
@@ -27,7 +28,7 @@ import { plainName } from "@/lib/names";
 import { hangOnRack } from "@/lib/rack-request";
 import { forgetSignedUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
-import { colors, fonts, PAGE, space, type } from "@/lib/theme";
+import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
 
 /** Zijn de woorden waar de stof uit volgt hetzelfde gebleven? */
 const sameWords = (a: ItemFields, b: ItemFields | null) => Boolean(b) && (["category", "subcategory", "name", "materials"] as const).every((k) => JSON.stringify(a[k]) === JSON.stringify(b![k]));
@@ -37,7 +38,8 @@ export default function ItemDetail() {
   const userId = useUserId();
   const { data: item, loading, reload } = useItem(id);
   const { data: outfits } = useOutfitsWith(id);
-  const [editing, setEditing] = useState(false);
+  /** De regel die openklapt bij het wijzigen; leeg is allemaal dicht, null is niet aan het wijzigen. */
+  const [editing, setEditing] = useState<string | null>(null);
   const stage = useWindowDimensions().width - PAGE * 2;
   const [fields, setFields] = useState<ItemFields | null>(null);
   const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo" | "turn" | "wash" | "piece">(null);
@@ -61,15 +63,15 @@ export default function ItemDetail() {
     // Leer strijk je anders dan een T-shirt: dan gaat hij nog een keer onder het strijkijzer.
     if ((next.fabric ?? null) !== (item?.fabric ?? null)) await ironItem(id).catch((err) => Alert.alert("Strijken mislukt", errorMessage(err)));
     setBusy(null);
-    setEditing(false);
+    setEditing(null);
     router.setParams({ unsure: undefined });
     wardrobeChanged();
   }
 
-  function edit() {
+  function edit(row = "") {
     if (!item) return;
     setFields(fieldsFrom(item));
-    setEditing(true);
+    setEditing(row);
   }
 
   async function wash() {
@@ -166,13 +168,13 @@ export default function ItemDetail() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable accessibilityRole="button" onPress={editing ? save : edit} hitSlop={10}>
-              <Text style={styles.headerAction}>{editing ? "Gereed" : "Bewerk"}</Text>
+            <Pressable accessibilityRole="button" onPress={editing !== null ? save : () => edit()} hitSlop={10}>
+              <Text style={styles.headerAction}>{editing !== null ? "Gereed" : "Bewerk"}</Text>
             </Pressable>
           ),
         }}
       />
-      <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={stage} busy={busy === "turn" || busy === "photo" || busy === "piece" || busy === "classify"} />
+      {editing === null && <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={stage} busy={busy === "turn" || busy === "photo" || busy === "piece" || busy === "classify"} />}
       <Sheet open={fixing} onClose={() => setFixing(false)}>
         <Text style={type.h2} accessibilityRole="header">
           Foto verbeteren
@@ -210,9 +212,12 @@ export default function ItemDetail() {
         }}
       />
 
-      {editing && fields ? (
-        <View style={{ marginTop: space.xl }}>
-          <ItemEditor value={fields} onChange={setFields} />
+      {editing !== null && fields ? (
+        <View style={{ marginTop: space.sm }}>
+          <View style={styles.small}>
+            <Cutout item={item} width={88} height={100} />
+          </View>
+          <ItemEditor value={fields} onChange={setFields} start={editing} />
           <Button label="Opslaan" onPress={save} loading={busy === "save"} style={{ marginTop: space.xl }} />
         </View>
       ) : (
@@ -271,6 +276,7 @@ function Fix({ icon, label, onPress }: { icon: IconName; label: string; onPress:
 }
 
 const styles = StyleSheet.create({
+  small: { alignSelf: "center", width: 112, height: 124, marginBottom: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   main: { flexDirection: "row", alignItems: "center", gap: space.sm },
   actions: { flexDirection: "row", justifyContent: "space-between", marginTop: space.md, marginHorizontal: -space.xl },
   fix: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: space.md, borderBottomWidth: 1, borderColor: colors.line },

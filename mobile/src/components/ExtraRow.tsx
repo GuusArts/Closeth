@@ -77,13 +77,6 @@ export function ExtraRow({ grid, items, onPress, onAdd, tip }: Props) {
           </Pressable>
         </Animated.View>
       )}
-      {onAdd && !hint && alone && (
-        <Pressable accessible={false} onPress={onAdd} style={styles.beside}>
-          <Text style={type.tag} maxFontSizeMultiplier={1.1}>
-            sjaal, tas of vest
-          </Text>
-        </Pressable>
-      )}
     </View>
   );
 }

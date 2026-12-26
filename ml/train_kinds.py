@@ -1,7 +1,7 @@
 """Leert per beeldpunt welk soort kleding daar zit: broek, sok, schoen, jas.
 
     python part_views.py <map met Fashionpedia> <soorten>
-    python part_views.py <map met Fashionpedia> <soorten> 6500 klein
+    python part_views.py <map met Fashionpedia> <soorten> 6500 klein   (en daarna: 5000 voet, 13000 meer 9000)
     python train_kinds.py <maskers>,<gedragen> <soorten> <datamap> <uitvoermap> [minuten] [threads] [verder]
 
 Op een foto van een schoen aan je voet zitten ook je broek en je sok. Het uitknipnetwerk (distill.py) ziet dat als een
@@ -117,7 +117,7 @@ if __name__ == "__main__":
     if more: net.load_state_dict(torch.load(f"{run}/kinds.pt")); torch.save(net.state_dict(), f"{run}/kinds.pt.voor")
     net = net.to(memory_format=torch.channels_last)
     data = T.Data(root); m = data.meta; kinds = np.array([kind_of(a) for a in m["allowed"]]); room = [p for p in sorted(pathlib.Path(masks[0], "train").glob("*.jpg"))]
-    files = {s: sorted(pathlib.Path(fp, s).glob("*.jpg")) for s in ("train", "test", "klein", "kleintest")}
+    files = {s: sorted(pathlib.Path(fp, s).glob("*.jpg")) for s in ("train", "test", "klein", "kleintest", "voet", "voettest", "meer")}
 
     def loose(folder, k, skip):
         """Een los stuk met een masker: het soort is overal hetzelfde, erbuiten weten we het soms niet."""
@@ -137,7 +137,8 @@ if __name__ == "__main__":
 
     solid = np.where((m["split"] == 0) & (m["source"] <= 1) & (kinds > 0) & ((m["source"] == 0) | np.isin(kinds, [5, 7, 8, 9])))[0]
     solid = np.array([j for j in np.concatenate([np.random.permutation(solid[kinds[solid] == k])[:900] for k in range(1, 10)]) if m["source"][j] == 0 or data.mask[j].mean() < 140])  # een productfoto zonder echt masker staat helemaal aan
-    jobs = [(pair, p) for p in files["train"]] * (1 if more else 2) + [(pair, p) for p in files["klein"]] * 2
+    close = files["klein"] + files["voet"]
+    jobs = [(pair, p) for p in files["meer"] or files["train"]] * (1 if more else 2) + [(pair, p) for p in close] * (1 if files["voet"] else 2)
     for f, skip in zip(masks, (0, SKIP)): jobs += loose(f"{f}/train", json.load(open(f"{f}/soort.json")), skip) * 2
     jobs += [(pasted, [j]) for j in solid[::3]] + [(pasted, list(np.random.choice(solid, 2))) for _ in range(1500)]
     tests = [loose(f"{f}/test", json.load(open(f"{f}/soort.json")), 0) for f in masks]
@@ -150,7 +151,7 @@ if __name__ == "__main__":
     ahead = ThreadPoolExecutor(1); nxt = ahead.submit(fetch, jobs[:step])
     for i in range(0, len(jobs), step):
         b = nxt.result(); nxt = ahead.submit(fetch, jobs[i + step:i + 2 * step]) if i + step < len(jobs) else None
-        x, l = shake(b, g, torch.tensor([j[0] is pair and j[1].parent.name == "klein" for j in jobs[i:i + step]])); marks[i:i + len(b)] = l.numpy(); taps = net.early(x.contiguous(memory_format=torch.channels_last))
+        x, l = shake(b, g, torch.tensor([j[0] is pair and j[1].parent.name in ("klein", "voet") for j in jobs[i:i + step]])); marks[i:i + len(b)] = l.numpy(); taps = net.early(x.contiguous(memory_format=torch.channels_last))
         if scale is None: scale = [(t.mean((0, 2, 3)).view(1, -1, 1, 1), t.std((0, 2, 3)).view(1, -1, 1, 1) * 10 / 255 + 1e-6) for t in taps]
         for k, (t, (mid, s)) in enumerate(zip(taps, scale)): keep[k][i:i + len(b)] = ((t - mid) / s + 127.5).round().clamp(0, 255).byte().numpy()
     print(f"bekeken in {time.time() - t0:.0f} s", flush=True)
@@ -158,7 +159,7 @@ if __name__ == "__main__":
     def score(net):
         net.eval(); right, told = [], []
         with torch.no_grad():
-            for part in ("test", "kleintest"):
+            for part in [p for p in ("test", "kleintest", "voettest") if files[p]]:
                 hit, any_ = np.zeros(10), np.zeros(10)
                 for i in range(0, len(files[part]), 20):
                     b = torch.from_numpy(np.stack(list(pool.map(square, files[part][i:i + 20])))); p = net(b[:, :3].float() / 255).argmax(1); y = b[:, 3, 2::4, 2::4]

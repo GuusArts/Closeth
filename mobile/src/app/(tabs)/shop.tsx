@@ -107,17 +107,15 @@ export default function Shop() {
           <TrialCard key={t.key} item={t.item} job={t.job} verdict={t.item && verdicts.of(t.item.id)} closet={owned} best={t.item !== undefined && t.item.id === best} />
         ))}
 
-        {!loading && trials.length === 0 && (
+        {!loading && trials.length === 0 && !ideas && !thinking && (
           <View style={{ gap: space.md, marginTop: space.md }}>
             <Text style={type.h2}>Iets moois gezien?</Text>
             <Text style={[type.body, { color: colors.muted }]}>Hang het hier op proef. Ik leg het naast je eigen kleren en zeg eerlijk of je het moet kopen.</Text>
-            {!ideas && !thinking && (
-              <ChipRow wrap>
-                {TRY.map((t) => (
-                  <Chip key={t} label={t} onPress={() => open(t.toLowerCase())} />
-                ))}
-              </ChipRow>
-            )}
+            <ChipRow wrap>
+              {TRY.map((t) => (
+                <Chip key={t} label={t} onPress={() => open(t.toLowerCase())} />
+              ))}
+            </ChipRow>
           </View>
         )}
         {loading && trials.length === 0 && <ActivityIndicator color={colors.ink} />}
@@ -142,8 +140,8 @@ export default function Shop() {
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={type.h3}>{idea.name}</Text>
-                <Text style={type.small} numberOfLines={2}>
-                  {idea.reasoning}
+                <Text style={type.small} numberOfLines={1}>
+                  {idea.reasoning.split(". ")[0].replace(/\.$/, "")}
                 </Text>
               </View>
               <Icon name="forward" size={18} color={colors.muted} weight="bold" />
