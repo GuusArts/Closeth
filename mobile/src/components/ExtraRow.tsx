@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { EXTRA_ROW, type RackGrid } from "@/lib/rack";
+import { plainName } from "@/lib/names";
 import { colors, fonts, PAGE, radius, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Cutout } from "./Cutout";
@@ -32,7 +33,7 @@ export function ExtraRow({ grid, items, onPress, onAdd, tip }: Props) {
   const hint = onAdd && items.length < 2 ? tip : undefined, alone = items.length === 0;
   const tile = (item: ClothingItem) => (
     <Animated.View key={item.id} entering={ZoomIn.springify().damping(12).stiffness(170).mass(1)} exiting={ZoomOut.duration(140)} layout={LinearTransition.springify().damping(18).stiffness(170).mass(1)}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${item.name ?? "Kledingstuk"}, doe je erbij`} onPress={() => onPress(item)} style={({ pressed }) => [styles.tile, pressed && { transform: [{ scale: 0.94 }] }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${plainName(item)}, doe je erbij`} onPress={() => onPress(item)} style={({ pressed }) => [styles.tile, pressed && { transform: [{ scale: 0.94 }] }]}>
         <Cutout item={item} width={TILE - 10} height={TILE - 10} />
       </Pressable>
     </Animated.View>
@@ -58,7 +59,7 @@ export function ExtraRow({ grid, items, onPress, onAdd, tip }: Props) {
       )}
       {hint && (
         <Animated.View key={hint.item.id} entering={FadeIn.duration(260)} exiting={FadeOut.duration(120)} style={[styles.tip, { width: room - GAP }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${hint.item.name ?? "Dit stuk"} erbij, dan wordt de score ${hint.score}`} onPress={hint.onPress} style={({ pressed }) => [styles.tipLeft, pressed && { opacity: 0.6 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${plainName(hint.item)} erbij, dan wordt de score ${hint.score}`} onPress={hint.onPress} style={({ pressed }) => [styles.tipLeft, pressed && { opacity: 0.6 }]}>
             {!alone && <Text style={styles.tipScore}>wordt {hint.score}</Text>}
             <Cutout item={hint.item} width={32} height={38} />
           </Pressable>
@@ -68,7 +69,7 @@ export function ExtraRow({ grid, items, onPress, onAdd, tip }: Props) {
         <Animated.View key={`${hint.item.id}-naam`} entering={FadeIn.duration(260)} exiting={FadeOut.duration(120)} style={[styles.beside, { left: grid.x + grid.col + GAP }]}>
           <Pressable accessible={false} onPress={hint.onPress} style={({ pressed }) => pressed && { opacity: 0.6 }}>
             <Text style={styles.tipName} numberOfLines={1}>
-              {hint.item.name ?? "Dit stuk"}
+              {plainName(hint.item)}
             </Text>
             <Text style={styles.tipScore} numberOfLines={1}>
               maakt er {hint.score} van

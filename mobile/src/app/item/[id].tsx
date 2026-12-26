@@ -1,12 +1,14 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ItemStage } from "@/components/ItemStage";
 import { Alert } from "@/lib/alert";
-import { dayLabel } from "@/lib/daily";
+import { dayLabel, setWash } from "@/lib/daily";
 import { Button } from "@/components/Button";
 import { ItemEditor, fieldsFrom, type ItemFields } from "@/components/ItemEditor";
+import { OutfitCard } from "@/components/OutfitCard";
 import { Screen } from "@/components/Screen";
+import { SectionHeader } from "@/components/SectionHeader";
 import { StatusBadge } from "@/components/StatusBadge";
 import { WashLabel } from "@/components/WashLabel";
 import { addPhotos, choosePhoto, classifyItem, errorMessage, filesOfItem, ironItem, MAX_PHOTOS, pickImages, type PickSource, turnItem } from "@/lib/api";
@@ -14,8 +16,8 @@ import { PhotoFinder } from "@/components/PhotoFinder";
 import { PhotoStrip, photosOf } from "@/components/PhotoStrip";
 import { useUserId } from "@/lib/auth";
 import { wardrobeChanged } from "@/lib/changes";
-import { useItem } from "@/lib/data";
-import { click } from "@/lib/feel";
+import { useItem, useOutfitsWith } from "@/lib/data";
+import { click, done } from "@/lib/feel";
 import { fabricOf } from "@/lib/fabric";
 import { hangOnRack } from "@/lib/rack-request";
 import { forgetSignedUrl } from "@/lib/storage";
@@ -30,10 +32,11 @@ export default function ItemDetail() {
   const { id, unsure, zoek } = useLocalSearchParams<{ id: string; unsure?: string; zoek?: string }>();
   const userId = useUserId();
   const { data: item, loading, reload } = useItem(id);
+  const { data: outfits } = useOutfitsWith(id);
   const [editing, setEditing] = useState(false);
   const stage = useWindowDimensions().width - PAGE * 2;
   const [fields, setFields] = useState<ItemFields | null>(null);
-  const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo" | "turn">(null);
+  const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo" | "turn" | "wash">(null);
   const [finding, setFinding] = useState(Boolean(zoek));
 
   if (loading && !item) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.ink} />;
@@ -68,6 +71,19 @@ export default function ItemDetail() {
     if (!item) return;
     setFields(fieldsFrom(item));
     setEditing(true);
+  }
+
+  async function wash() {
+    if (!item) return;
+    setBusy("wash");
+    try {
+      await setWash([id], !item.in_wash);
+      await reload();
+      done();
+    } catch (err) {
+      Alert.alert("Opslaan mislukt", errorMessage(err));
+    }
+    setBusy(null);
   }
 
   async function reclassify() {
@@ -187,7 +203,13 @@ export default function ItemDetail() {
         </View>
       ) : (
         <>
-          {item.category && <Button label="Kies hier een outfit bij" icon="wardrobe" onPress={() => hangOnRack([item], true)} style={{ marginTop: space.lg }} />}
+          {item.category && (
+            <View style={styles.main}>
+              <Button label="Kies hier een outfit bij" icon="wardrobe" onPress={() => hangOnRack([item], true)} />
+              {item.owned !== false && <Button label={item.in_wash ? "Weer schoon" : "In de was"} icon={item.in_wash ? "check" : "wash"} variant="secondary" onPress={wash} loading={busy === "wash"} />}
+              {item.in_wash && <Text style={[type.small, { textAlign: "center" }]}>Zit in de was en komt nu niet in een voorstel</Text>}
+            </View>
+          )}
           <View style={{ marginTop: space.xl, marginBottom: item.ai_status === "done" ? 0 : space.md, gap: space.sm }}>
             <StatusBadge status={item.ai_status} />
             {item.ai_status === "failed" && item.ai_error && <Text style={[type.small, { color: colors.danger }]}>{item.ai_error}</Text>}
@@ -197,6 +219,17 @@ export default function ItemDetail() {
             {item.formality && <Text style={type.small}>{FORMALITY_LABELS[item.formality]}</Text>}
             <Text style={type.small}>{item.last_worn ? `${item.times_worn}× gedragen, laatst ${dayLabel(item.last_worn)}` : "Nog niet gedragen"}</Text>
           </View>
+
+          {outfits.length > 0 && (
+            <>
+              <SectionHeader title={outfits.length === 1 ? "Outfit met dit stuk" : "Outfits met dit stuk"} />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -PAGE }} contentContainerStyle={{ paddingHorizontal: PAGE, gap: space.md }}>
+                {outfits.map((o) => (
+                  <OutfitCard key={o.id} outfit={o} width={148} />
+                ))}
+              </ScrollView>
+            </>
+          )}
 
           <View style={styles.actions}>
             <Button
@@ -216,6 +249,7 @@ export default function ItemDetail() {
 
 const styles = StyleSheet.create({
   facts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: space.sm, paddingTop: space.md },
+  main: { gap: space.sm, marginTop: space.lg },
   actions: { gap: space.md, marginTop: space.xxl },
   headerAction: { marginRight: Platform.OS === "web" ? PAGE : 0, fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink, textDecorationLine: "underline" },
 });

@@ -5,6 +5,11 @@ Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
 - **Outfits kiezen aan het rek.** Elke kledinggroep heeft zijn eigen rail: jassen, boven, onder, schoenen en
   accessoires. Er hangt meteen een voorstel voor het weer en waar je heen gaat. Zet vast wat moet blijven, schuif
   zelf, of tik op Verras me. De rode draad en de score laten zien hoe goed het past.
+- **Zeg het in je eigen woorden.** Tik bovenaan op de dag en typ (of dicteer) wat je gaat doen: "morgen een feest, zonder
+  zwart", "iets warmers", "niet die jas", "mijn grijze trui zit in de was". Dat begrijpt de telefoon zelf, zonder internet en zonder taalmodel.
+- **Dit doe ik aan.** Een tik noteert wat je draagt; voor morgen legt dezelfde knop je kleren klaar. Wat in de was zit komt
+  niet in een voorstel. Bij Outfits staat wat je bewaarde en, onder Gedragen, wat je per dag aanhad.
+- **Je kast in de balk onderin.** Vandaag, Kast, toevoegen, Outfits en Winkel. Jouw gegevens zitten achter het poppetje rechtsboven.
 - **Kleding uit de winkel.** Achter de plus in de balk onderin zoek je bij heel veel winkels tegelijk, of je plakt een
   link, een foto of de stijlcode van het label (zoals DD1391-100). Tik op een stuk en Closeth zoekt de mooiste losse productfoto, knipt en strijkt die, en hangt hem op:
   meteen in je kast, of op proef aan het rek tussen je eigen kleren.

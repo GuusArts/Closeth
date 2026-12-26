@@ -38,6 +38,12 @@
         -webkit-user-select: text;
         user-select: text;
       }
+      /* Op een telefoon geen kader om een knop na het typen; met een toetsenbord en muis wel. */
+      @media (hover: none) and (pointer: coarse) {
+        :focus-visible {
+          outline: none !important;
+        }
+      }
       #root {
         display: flex;
         height: 100%;

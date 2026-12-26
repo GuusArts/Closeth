@@ -5,8 +5,9 @@ import type { useWeather } from "@/lib/weather";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 
-/** Het weer van vandaag in jouw plaats. */
-export function WeatherField({ forecast: f }: { forecast: ReturnType<typeof useWeather> }) {
+/** Het weer in jouw plaats, van vandaag of van morgen. */
+export function WeatherField({ forecast: f, day = 0 }: { forecast: ReturnType<typeof useWeather>; day?: 0 | 1 }) {
+  const weather = f.days?.[day];
   const [changing, setChanging] = useState(false);
   const [name, setName] = useState("");
   const asking = changing || (!f.place && !f.loading);
@@ -19,18 +20,18 @@ export function WeatherField({ forecast: f }: { forecast: ReturnType<typeof useW
 
   return (
     <View style={{ gap: space.md }}>
-      {f.weather && f.place && (
+      {weather && f.place && (
         <View style={styles.card}>
-          <Text style={styles.temp}>{f.weather.feels}°</Text>
+          <Text style={styles.temp}>{weather.feels}°</Text>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={type.bodyMedium}>
-              {f.weather.sky.charAt(0).toUpperCase() + f.weather.sky.slice(1)}, {f.weather.low} tot {f.weather.high} graden
+              {weather.sky.charAt(0).toUpperCase() + weather.sky.slice(1)}, {weather.low} tot {weather.high} graden
             </Text>
             <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setChanging(!changing)}>
               <Text style={styles.link}>{f.place.name}, wijzig</Text>
             </Pressable>
           </View>
-          <Icon name={f.weather.wet ? "rain" : "weather"} size={30} color={colors.ink} weight="regular" />
+          <Icon name={weather.wet ? "rain" : "weather"} size={30} color={colors.ink} weight="regular" />
         </View>
       )}
       {f.loading && <ActivityIndicator color={colors.ink} style={{ alignSelf: "flex-start" }} />}
@@ -50,7 +51,7 @@ export function WeatherField({ forecast: f }: { forecast: ReturnType<typeof useW
         </View>
       )}
       {f.error && <Text style={[type.small, { color: colors.danger }]}>{f.error}</Text>}
-      {f.weather && <Text style={type.small}>Weergegevens: Open-Meteo.com (CC BY 4.0)</Text>}
+      {weather && <Text style={type.small}>Weergegevens: Open-Meteo.com (CC BY 4.0)</Text>}
     </View>
   );
 }

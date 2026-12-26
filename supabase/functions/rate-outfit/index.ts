@@ -3,7 +3,8 @@
 // POST { outfit_id: string }, { item_ids: string[] } of { prepare: true } (alleen foto's bekijken en uitknippen)
 // Antwoord: { pending: n } zolang er nog foto's bekeken moeten worden (vraag het opnieuw), anders { feedback }.
 //
-// POST { suggest: true, pins?, occasion?, season?, temperature?, wet?, today?, seen?, count? }
+// POST { suggest: true, pins?, want?, avoid?, occasion?, season?, temperature?, wet?, feel?, today?, seen?, count? }
+// want: rijtjes id's waar er telkens een van bij moet; avoid: id's die nu niet mogen. Wat in de was zit doet niet mee.
 // Antwoord: { outfits: [{ item_ids, feedback }] }, beste eerst. Er wordt niets bewaard.
 import { additions, feedback, type FeedbackItem } from "../_shared/fit/feedback.ts";
 import { canRate, FIT_VERSION } from "../_shared/fit/score.ts";
@@ -15,7 +16,7 @@ import { loadTaste } from "../_shared/taste.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FIELDS =
-  "id, name, category, subcategory, primary_color, pattern, seasons, formality, owned, image_path, fit_vector, fit_version";
+  "id, name, category, subcategory, primary_color, pattern, seasons, formality, owned, shop_title, in_wash, image_path, fit_vector, fit_version";
 type Row = FeedbackItem & { image_path: string | null };
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 const uuids = (list: unknown, max: number): string[] =>
@@ -35,7 +36,8 @@ serve(async (req) => {
   }
 
   if (body.suggest === true) {
-    const pins = uuids(body.pins, 12);
+    const pins = uuids(body.pins, 12), avoid = new Set(uuids(body.avoid, 400));
+    const want = (Array.isArray(body.want) ? body.want.slice(0, 5) : []).map((ids: unknown) => uuids(ids, 200)).filter((ids: string[]) => ids.length);
     const [{ data, error }, liking] = await Promise.all([
       supabase.from("clothing_items").select(`${FIELDS}, warmth, last_worn`).not("category", "is", null)
         // Alleen eigen kleding, plus een winkelstuk dat je aan het rek proeft.
@@ -43,9 +45,11 @@ serve(async (req) => {
       loadTaste(supabase),
     ]);
     if (error) throw error;
-    const wardrobe = (data ?? []) as unknown as Piece[];
+    const wardrobe = ((data ?? []) as unknown as Piece[]).filter((i) => pins.includes(i.id) || (!i.in_wash && !avoid.has(i.id)));
     const found = suggest(wardrobe, {
       pins,
+      want,
+      feel: body.feel === "warm" || body.feel === "luchtig" ? body.feel : undefined,
       occasion: typeof body.occasion === "string" ? body.occasion.slice(0, 80) : undefined,
       season: SEASONS.includes(body.season) ? body.season : undefined,
       temperature: typeof body.temperature === "number" && Math.abs(body.temperature) < 60 ? body.temperature : undefined,

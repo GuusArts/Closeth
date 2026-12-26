@@ -75,6 +75,11 @@ export async function invoke<T>(name: string, body: Record<string, unknown>): Pr
     await new Promise((r) => setTimeout(r, turn * (600 + Math.random() * 900)));
     ({ data, error } = await supabase.functions.invoke<T>(name, { body }));
   }
+  // Sessie voorbij, bijvoorbeeld na een nieuw wachtwoord op een ander toestel: vernieuwen, en lukt dat niet, dan kom je vanzelf bij het inloggen.
+  if (error instanceof FunctionsHttpError && (error.context as Response).status === 401) {
+    const { data: fresh } = await supabase.auth.refreshSession();
+    if (fresh.session) ({ data, error } = await supabase.functions.invoke<T>(name, { body }));
+  }
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const res = error.context as Response;
@@ -168,6 +173,10 @@ export interface Wish {
   /** Gevoelstemperatuur in graden. */
   temperature?: number;
   wet?: boolean;
+  /** Uit elk rijtje moet er een bij, en deze juist niet. Id's van stukken. */
+  want?: string[][];
+  avoid?: string[];
+  feel?: "warm" | "luchtig";
 }
 export interface Suggested {
   item_ids: string[];

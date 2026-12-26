@@ -2,11 +2,13 @@
 //
 // Elke zin steunt op een gemeten waarde of op een kenmerk uit je kast; er komt geen
 // taalmodel aan te pas, dus er kan niets verzonnen worden.
+import { plainName } from "../names.ts";
+import { readTitle } from "../title.ts";
 import { canRate, type FitItem, rate, type Rating } from "./score.ts";
 
 export interface FeedbackItem extends FitItem {
   id: string; name: string | null; subcategory: string | null; primary_color: string | null; pattern: string | null;
-  seasons: string[]; formality: string | null; owned?: boolean;
+  seasons: string[]; formality: string | null; owned?: boolean; shop_title?: string | null; in_wash?: boolean;
 }
 export interface Swap { remove_id: string; add_id: string; add_name: string; score: number }
 export interface Feedback {
@@ -27,7 +29,7 @@ const FORMALITY_LABEL = ["sportief", "casual", "smart casual", "zakelijk", "form
 const SEASON: Record<string, string> = { spring: "de lente", summer: "de zomer", autumn: "de herfst", winter: "de winter" };
 
 const own = (i: FeedbackItem) => {
-  const n = i.name ?? i.subcategory ?? "dit stuk";
+  const n = plainName(i);
   return `${i.owned === false ? "de" : "je"} ${/^[A-Z][a-zà-ÿ]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n}`;
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -43,11 +45,11 @@ export function bestSwap(items: FeedbackItem[], wardrobe: FeedbackItem[], now: n
   items.forEach((old, k) => {
     if (old.id === keepId) return;
     for (const w of wardrobe) {
-      if (inside.has(w.id) || w.category !== old.category || !canRate(w)) continue;
+      if (inside.has(w.id) || w.in_wash || w.category !== old.category || !canRate(w)) continue;
       if (old.seasons.length && w.seasons.length && !w.seasons.some((s) => old.seasons.includes(s))) continue;
       const score = rate(items.map((i, n) => (n === k ? w : i))).score;
       if (score >= now + 10 && score > (best?.score ?? 0)) {
-        best = { remove_id: old.id, add_id: w.id, add_name: w.name ?? w.subcategory ?? "dit stuk", score };
+        best = { remove_id: old.id, add_id: w.id, add_name: plainName(w), score };
       }
     }
   });
@@ -58,7 +60,7 @@ export function bestSwap(items: FeedbackItem[], wardrobe: FeedbackItem[], now: n
 export function additions(items: FeedbackItem[], wardrobe: FeedbackItem[], limit = 60): { id: string; score: number }[] {
   const inside = new Set(items.map((i) => i.id)), known = rate(items);
   return wardrobe
-    .filter((w) => !inside.has(w.id) && ["accessory", "top", "outerwear"].includes(w.category ?? "") && canRate(w))
+    .filter((w) => !inside.has(w.id) && !w.in_wash && ["accessory", "top", "outerwear"].includes(w.category ?? "") && canRate(w))
     .map((w) => ({ id: w.id, score: rate([...items, w], known).score }))
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
@@ -71,7 +73,7 @@ function extreme(r: Rating, part: number, highest: boolean) {
 export function feedback(items: FeedbackItem[], wardrobe: FeedbackItem[] = []): Feedback {
   const r = rate(items), good: string[] = [], improve: string[] = [];
   // Staat de kleur al in de naam ("rode trui"), dan niet nog eens noemen.
-  const named = (i: FeedbackItem) => (i.name ?? "").toLowerCase().includes((i.primary_color ?? "").replace("rood", "rode").slice(0, 3));
+  const named = (i: FeedbackItem) => plainName(i).toLowerCase().includes((i.primary_color ?? "").replace("rood", "rode").slice(0, 3));
   const tone = (i: FeedbackItem) => (i.primary_color && !named(i) ? `het ${i.primary_color} van ${own(i)}` : own(i));
 
   // Kleur
@@ -86,7 +88,8 @@ export function feedback(items: FeedbackItem[], wardrobe: FeedbackItem[] = []): 
   }
 
   // Patroon: alleen iets zeggen als er een patroon is.
-  const printed = items.filter((i) => i.pattern && i.pattern !== "solid");
+  // Bij een winkelstuk telt alleen wat de winkel zelf in de naam zet; het netwerk ziet op een gladde foto soms iets wat er niet is.
+  const printed = items.filter((i) => i.pattern && i.pattern !== "solid" && (!i.shop_title || readTitle(i.shop_title).pattern === i.pattern));
   if (printed.length >= 2 && r.pattern < 40) {
     improve.push(`Meerdere patronen maken het druk: ${printed.slice(0, 2).map((i) => `${PATTERN[i.pattern!] ?? "patroon"} op ${own(i)}`).join(" en ")}.`);
   } else if (printed.length === 1 && r.pattern >= 50) {

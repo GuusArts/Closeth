@@ -199,6 +199,9 @@ Een productfoto is scherper en rechter dan een foto van je bed, dus daar gaat he
 - `closer` in `catalog.ts` vraagt de winkel alleen het deel van de foto waar het stuk op staat, zodat alle pixels naar de stof gaan.
 - `plain.ts` gebruikt de egale achtergrond: resten daarvan gaan weg, en witte strepen of zolen van schoenen komen terug.
 - Er wordt zachter gestreken (`care(stof, true)`), want de winkel heeft het al gedaan.
+- **Patroon:** het netwerk leerde van gewone foto's en ziet op een gladde productfoto te vaak iets wat er niet is. De naam van de winkel
+  gaat daarom voor ("gestreept", "ruit"); zonder zo'n woord telt het netwerk alleen als het minstens 60% zeker is (`shopPattern`), en anders
+  is het effen. Op 129 winkelfoto's kregen eerst 20 van de 48 effen stukken een patroon, nu 2. Van de stukken mét patroon klopt nu 72 van de 81, dat was 60.
 
 ## Welke kant is boven
 
@@ -278,6 +281,24 @@ Goed om te weten:
 - **De smaak is die van Polyvore rond 2015.** Het is een mening, geen wet.
 - **Twee bovenstukken over elkaar** komen te weinig voor; dat paar telt niet mee.
 - **De score is een percentage:** 80 betekent beter dan 80% van willekeurige combinaties van telefoonfoto's.
+
+## Luisteren: een zin wordt een opdracht
+
+`mobile/src/lib/ask.ts` leest een zin en maakt er een opdracht van: outfit, zoeken, aandoen, bewaren, was, schoon of tonen, met de dag, de
+gelegenheid, het weer en welke stukken er wel en niet bij moeten. Het zijn regels en woordenlijsten, geen model, dus het antwoord is er
+meteen en er gaat niets van je telefoon af.
+
+Googles open model Gemma 4 E2B (2,5 GB) is ernaast gelegd. Het draaide op een gewone processor, zonder bijtraining en met een korte uitleg erbij:
+
+| Test | `ask.ts` | Gemma 4 E2B |
+|---|---|---|
+| 40 zelfgeschreven zinnen (de regels zijn hierop gemaakt) | 40 | 17 |
+| Nieuwe zinnen, voordat de regels erop waren aangepast | 182 van 213 (85%) | 53 van 107 (50%), op de helft van dezelfde zinnen |
+| Tijd per zin | onder 1 ms | bijna 3 s |
+
+De nieuwe zinnen schreef Gemma zelf; onzin is er met de hand uitgehaald. De 31 missers zijn daarna gebruikt om de regels te verbeteren
+(nu 208 van 213), dus dat laatste getal zegt niets meer over nieuwe zinnen. Gemma past ook niet in een webapp op een iPhone, vanwege de
+download en het geheugen. In een echte app kan het later alsnog: het hoeft dan alleen dezelfde `Order` terug te geven.
 
 # 4. De kleermaker (3D)
 

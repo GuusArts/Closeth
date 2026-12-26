@@ -46,19 +46,31 @@ const MATERIALS: [RegExp, string][] = [
   [/\b(denim|spijker)/, "denim"], [/\b(zijden?|silk|seide)\b/, "zijde"], [/\bfleece\b/, "fleece"],
 ];
 
-export interface Hint { type?: string; color?: string; material?: string }
+const PATTERNS: [RegExp, string][] = [
+  [/(gestreept|streep|stripe|breton|gestreift)/, "striped"], [/(geruit|\bruit|\bcheck(ed|s)?\b|plaid|tartan|gingham|kariert)/, "checked"],
+  [/(bloem|floral|flower|blumen)/, "floral"], [/(luipaard|leopard|panter|zebra|tijger|\btiger|slangenprint|snake ?skin|dierenprint|animal print|cheetah)/, "animal"],
+  [/(\bstip|\bdots?\b|dotted|polka|gepunktet)/, "dotted"], [/(camouflage|\bcamo\b)/, "camouflage"], [/(opdruk|\bgraphic|\bprint\b)/, "graphic"], [/\b(effen|plain|solid)\b/, "solid"],
+];
+
+export interface Hint { type?: string; color?: string; material?: string; pattern?: string; /** Dit komt uit de naam bij een winkel. */ shop?: boolean }
 
 export function readTitle(title: string): Hint {
   const t = title.toLowerCase(), find = (list: [RegExp, string][]) => list.find(([re]) => re.test(t))?.[1];
   // Staan er meer soorten in ("shirt met spijkerjas-look"), dan telt de eerste uit de lijst.
-  return { type: find(TYPES), color: find(COLORS), material: find(MATERIALS) };
+  // Van kleuren telt degene die het eerst genoemd wordt: "White Black Gum" is een witte schoen.
+  const color = COLORS.map(([re, name]) => ({ at: t.search(re), name })).filter((c) => c.at >= 0).sort((a, b) => a.at - b.at)[0]?.name;
+  return { type: find(TYPES), color, material: find(MATERIALS), pattern: find(PATTERNS), shop: true };
 }
 
 /** Productnaam zonder merk ervoor en maat, kleurcode of winkelnaam erachter. */
 export function tidyTitle(title: string, brand?: string | null): string {
   let t = title.replace(/\s+/g, " ").split(/\s[|•–—]\s/)[0].trim();
   if (brand && t.toLowerCase().startsWith(brand.toLowerCase() + " ")) t = t.slice(brand.length).replace(/^[\s:,-]+/, "");
-  t = t.replace(/\s+-\s+(maat|size)\b.*$/i, "").trim() || title.trim();
-  if (t.length > 60) t = t.slice(0, 60).replace(/\s+\S*$/, "");
+  // Maten horen er niet bij: "Jeans - 32W x 32L - Medium" en "Hoodie xxl" zijn een jeans en een hoodie.
+  const size = String.raw`(?:(?:maat|size)\b.*|\d{2}w? ?[x/] ?\d{2}l?|(?:x{0,4}[sl]|m|small|medium|large|\d?x-?large|one size))`;
+  const end = new RegExp(String.raw`\s+-\s+${size}$|\s+(?:maat|size)\s+\S+$|\s+x{1,4}[sl]$`, "i");
+  for (let n = 0; n < 4 && end.test(t); n++) t = t.replace(end, "");
+  t = t.replace(/[\s:,-]+$/, "").trim() || title.trim();
+  if (t.length > 60) t = t.slice(0, 60).replace(/\s+\S*$/, "").replace(/[\s:,-]+$/, "");
   return t[0].toUpperCase() + t.slice(1);
 }

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-na
 import { Alert } from "@/lib/alert";
 import { formatPrice } from "@/lib/api";
 import { EXTRA_ROW, GROUPS, hangUp, rackGrid, SPOTS } from "@/lib/rack";
+import { plainName } from "@/lib/names";
 import { colors, fonts, PAGE, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
@@ -41,7 +42,7 @@ export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitI
       {pieces.map(({ spot, item }) => {
         const { label, hang } = GROUPS[spot], { height } = grid.rows[spot];
         return (
-          <Pressable key={spot} accessibilityRole="button" accessibilityLabel={`${label}: ${item.name ?? "kledingstuk"}`} onPress={() => open(item)} style={({ pressed }) => [styles.row, { height }, pressed && { opacity: 0.7 }]}>
+          <Pressable key={spot} accessibilityRole="button" accessibilityLabel={`${label}: ${plainName(item).toLowerCase()}`} onPress={() => open(item)} style={({ pressed }) => [styles.row, { height }, pressed && { opacity: 0.7 }]}>
             <Text style={[type.tag, styles.label]} maxFontSizeMultiplier={1.1}>
               {label}
             </Text>
@@ -55,7 +56,7 @@ export function OutfitRack({ items, outfitId }: { items: ClothingItem[]; outfitI
             </View>
             <View style={[styles.what, { left: grid.x + grid.col + space.md }]}>
               <Text style={styles.name} numberOfLines={2} maxFontSizeMultiplier={1.1}>
-                {item.name ?? "Kledingstuk"}
+                {plainName(item)}
               </Text>
               {item.owned === false && (
                 <Text style={[type.small, { textAlign: "right" }]} numberOfLines={2}>

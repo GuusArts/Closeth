@@ -62,8 +62,7 @@ function RootNavigator() {
             animation: "slide_from_bottom",
           }}
         />
-        <Stack.Screen name="wardrobe" options={{ title: "Alle kleding" }} />
-        <Stack.Screen name="log" options={{ title: "Draaglogboek" }} />
+        <Stack.Screen name="profile" options={{ title: "Jij" }} />
         <Stack.Screen name="item/[id]" options={{ title: "" }} />
         <Stack.Screen name="outfit/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="rondom" options={{ headerShown: false }} />

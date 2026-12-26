@@ -3,6 +3,7 @@ import type { UncertainField } from "@/lib/api";
 import { FABRIC_LABELS } from "@/lib/fabric";
 import { SEASON_ICONS } from "@/lib/icons";
 import { CATEGORY_SINGULAR, PATTERN_LABELS, SEASONS, SEASON_LABELS, type Season } from "@/lib/taxonomy";
+import { plainName } from "@/lib/names";
 import { colors, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Icon } from "./Icon";
@@ -29,8 +30,9 @@ export function WashLabel({ item: i, unsure = [], onEdit, onSeasons }: Props) {
   return (
     <View style={styles.label}>
       <Text style={type.display} accessibilityRole="header">
-        {i.name ?? "Wat is dit?"}
+        {i.category || i.name ? plainName(i) : "Wat is dit?"}
       </Text>
+      {i.name && i.name !== plainName(i) && <Text style={[type.small, { marginTop: -space.md }]}>{i.name}</Text>}
       <View style={styles.rows}>
         {rows.map(([name, value, maybe]) => (
           <Pressable key={name} accessibilityRole="button" accessibilityLabel={`${name}: ${value ?? "onbekend"}${maybe ? ", niet zeker" : ""}. Wijzigen`} onPress={onEdit} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>

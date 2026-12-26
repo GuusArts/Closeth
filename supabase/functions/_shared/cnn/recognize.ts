@@ -65,7 +65,7 @@ const ADJECTIVE: Record<string, string> = {
 };
 
 // Grenzen gekozen op de validatiefoto's (zie ml/README.md).
-export const LIMITS = { notClothing: 0.85, category: 0.6, type: 0.5, color: 0.4, secondColor: 0.7, pattern: 0.5, otherPattern: 0.6, material: 0.65 };
+export const LIMITS = { notClothing: 0.85, category: 0.6, type: 0.5, color: 0.4, secondColor: 0.7, pattern: 0.5, otherPattern: 0.6, material: 0.65, shopPattern: 0.6 };
 
 export type Recognition = Classification & {
   confidence: number;
@@ -150,7 +150,13 @@ export function interpret(s: Scores & { chroma?: number }, hint: Hint = {}): Rec
 
   // "Overig patroon" is een restklasse; bij een kreukel of schaduw slaat hij te snel aan.
   const patternP = softmax(s.patterns), other = spec.patterns.indexOf("other");
-  const pi = patternP[other] >= LIMITS.otherPattern ? other : best(patternP.map((v, i) => (i === other ? 0 : v)));
+  let pi = patternP[other] >= LIMITS.otherPattern ? other : best(patternP.map((v, i) => (i === other ? 0 : v)));
+  if (hint.shop) {
+    // Een winkel zet een patroon vrijwel altijd in de naam. Staat het er niet, dan moet het netwerk er zeker van zijn:
+    // op gladde winkelfoto's zag het anders bij 20 van 48 effen stukken iets wat er niet was (nu 2, zie ml/README.md).
+    const said = hint.pattern ? spec.patterns.indexOf(hint.pattern) : -1;
+    pi = said >= 0 ? said : pi !== other && patternP[pi] >= LIMITS.shopPattern ? pi : spec.patterns.indexOf("solid");
+  }
   const materialP = softmax(s.materials), mi = best(materialP);
   const material = hint.material
     ? hint.material
@@ -164,7 +170,7 @@ export function interpret(s: Scores & { chroma?: number }, hint: Hint = {}): Rec
   if (categoryP < LIMITS.category) uncertain.push("category");
   if (!sureType) uncertain.push("subcategory");
   if (colorP[order[0]] < LIMITS.color) uncertain.push("primary_color");
-  if (patternP[pi] < LIMITS.pattern) uncertain.push("pattern");
+  if (patternP[pi] < LIMITS.pattern && !hint.shop) uncertain.push("pattern");
   if (!material) uncertain.push("materials");
 
   const het = sureType ? info.het : category === "top" || category === "accessory";

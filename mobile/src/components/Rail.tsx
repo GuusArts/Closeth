@@ -3,6 +3,7 @@ import { Animated, Platform, Pressable, type ScrollView, StyleSheet, Text, View,
 import { click, tick } from "@/lib/feel";
 import { swayOf } from "@/lib/fabric";
 import { GROUPS, type RackGrid, type Spot } from "@/lib/rack";
+import { plainName } from "@/lib/names";
 import { colors, fonts, PAGE, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Cutout } from "./Cutout";
@@ -52,6 +53,11 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
   const seen = useRef(index);
   const count = useRef(items.length);
   const moved = useRef(0);
+  /** Hier schuift de rail zelf naartoe. Tot hij er is, telt wat er onderweg in het midden hangt niet als keuze. */
+  const goal = useRef<number | null>(null);
+  const free = () => {
+    goal.current = null;
+  };
   const list = useRef(items);
   useEffect(() => {
     list.current = items;
@@ -84,6 +90,7 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
     const way = index > seen.current ? 1 : -1;
     let settling: ReturnType<typeof setTimeout> | undefined;
     seen.current = index;
+    goal.current = grown ? null : index;
     if (grown) return scroller.current?.scrollTo({ x: index * step, animated: false });
     const timer = setTimeout(() => {
       scroller.current?.scrollTo({ x: index * step, animated: true });
@@ -92,6 +99,7 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
     }, delay);
     // Gleed het rek buiten beeld (bijvoorbeeld achter het 3D-scherm), dan kan het schuiven halverwege zijn blijven steken.
     const check = setTimeout(() => {
+      goal.current = null;
       if (seen.current === index && Date.now() - moved.current > 150) scroller.current?.scrollTo({ x: index * step, animated: false });
     }, delay + 900);
     return () => {
@@ -109,6 +117,10 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
       clearTimeout(timer);
       timer = setTimeout(() => {
         const next = Math.max(0, Math.min(items.length - 1, Math.round(value / step)));
+        if (goal.current !== null) {
+          if (goal.current === next) goal.current = null;
+          return;
+        }
         if (next === seen.current) return;
         const from = seen.current;
         seen.current = next;
@@ -172,6 +184,8 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
         scrollEventThrottle={16}
         scrollEnabled={!pinned}
         onScroll={onScroll}
+        onTouchStart={free}
+        onScrollBeginDrag={free}
       >
         {items.map((item, i) => {
           // Satijn zwaait ver en lang na, leer beweegt nauwelijks.
@@ -189,9 +203,10 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
               key={item?.id ?? "leeg"}
               accessibilityRole="button"
               accessibilityState={{ selected: i === index }}
-              accessibilityLabel={!item ? `Zonder ${label.toLowerCase()}` : i === index ? `${item.name ?? "Kledingstuk"}, gekozen. Tik om te bekijken` : `Kies ${item.name ?? "kledingstuk"}`}
+              accessibilityLabel={!item ? `Zonder ${label.toLowerCase()}` : i === index ? `${plainName(item)}, gekozen. Tik om te bekijken` : `Kies ${plainName(item).toLowerCase()}`}
               onPress={() => {
                 if (i !== index && pinned) return;
+                free();
                 if (i !== index) scroller.current?.scrollTo({ x: i * step, animated: true });
                 else if (item) onOpen(item);
               }}

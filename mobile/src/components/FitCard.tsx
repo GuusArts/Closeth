@@ -8,11 +8,14 @@ export function FitCard({ items, outfitId }: { items: ClothingItem[]; /** Bewaar
   const { feedback: f, error, loading } = useFit(items.map((i) => i.id), outfitId);
   if (items.length < 2) return null;
   if (!f) return <Text style={type.small}>{loading ? "Even passen of dit bij elkaar hoort…" : error}</Text>;
+  // Zonder patroon valt er over patronen niets te zeggen.
+  const printed = items.some((i) => i.pattern && i.pattern !== "solid");
+  const bars: [string, number][] = [["Kleur", f.color], ...(printed ? [["Patroon", f.pattern] as [string, number]] : []), ["Stijl", f.style]];
   const lines = [...f.good, ...f.improve];
   return (
     <View style={{ gap: space.lg }}>
       <View style={styles.bars}>
-        {([["Kleur", f.color], ["Patroon", f.pattern], ["Stijl", f.style]] as const).map(([name, value]) => (
+        {bars.map(([name, value]) => (
           <View key={name} style={styles.bar} accessible accessibilityLabel={`${name} ${value} van de 100`}>
             <View style={styles.head}>
               <Text style={type.small}>{name}</Text>

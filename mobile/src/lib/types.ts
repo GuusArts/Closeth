@@ -48,6 +48,8 @@ export interface ClothingItem {
   times_worn: number;
   /** Laatste dag dat je het droeg (jjjj-mm-dd). */
   last_worn?: string | null;
+  /** In de was: hangt even niet aan het rek. */
+  in_wash?: boolean;
   created_at: string;
   /** false = online winkelsuggestie, nog niet in je kast. */
   owned: boolean;
@@ -84,6 +86,13 @@ export interface Wear {
   worn_on: string;
   item_id: string;
   outfit_id: string | null;
+}
+
+/** Wat je voor een dag hebt klaargelegd. */
+export interface Plan {
+  day: string;
+  item_ids: string[];
+  occasion: string | null;
 }
 
 /** Je oordeel over een combinatie; item_ids is gesorteerd. */

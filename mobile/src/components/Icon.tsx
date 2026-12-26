@@ -4,6 +4,7 @@ import type { StyleProp, ViewStyle } from "react-native";
 
 // Diepe imports: alleen de gebruikte iconen komen in de bundle.
 import { ArrowSquareOutIcon } from "phosphor-react-native/src/icons/ArrowSquareOut";
+import { BookmarkSimpleIcon } from "phosphor-react-native/src/icons/BookmarkSimple";
 import { CalendarCheckIcon } from "phosphor-react-native/src/icons/CalendarCheck";
 import { CloudRainIcon } from "phosphor-react-native/src/icons/CloudRain";
 import { ShuffleIcon } from "phosphor-react-native/src/icons/Shuffle";
@@ -35,6 +36,8 @@ import { HoodieIcon } from "phosphor-react-native/src/icons/Hoodie";
 import { ImageIcon } from "phosphor-react-native/src/icons/Image";
 import { ImagesIcon } from "phosphor-react-native/src/icons/Images";
 import { LeafIcon } from "phosphor-react-native/src/icons/Leaf";
+import { LockersIcon } from "phosphor-react-native/src/icons/Lockers";
+import { KeyIcon } from "phosphor-react-native/src/icons/Key";
 import { MagicWandIcon } from "phosphor-react-native/src/icons/MagicWand";
 import { MagnifyingGlassIcon } from "phosphor-react-native/src/icons/MagnifyingGlass";
 import { MinusIcon } from "phosphor-react-native/src/icons/Minus";
@@ -57,6 +60,7 @@ import { TrashIcon } from "phosphor-react-native/src/icons/Trash";
 import { TShirtIcon } from "phosphor-react-native/src/icons/TShirt";
 import { UserCircleIcon } from "phosphor-react-native/src/icons/UserCircle";
 import { UserFocusIcon } from "phosphor-react-native/src/icons/UserFocus";
+import { WashingMachineIcon } from "phosphor-react-native/src/icons/WashingMachine";
 import { WarningCircleIcon } from "phosphor-react-native/src/icons/WarningCircle";
 import { WineIcon } from "phosphor-react-native/src/icons/Wine";
 import { XIcon } from "phosphor-react-native/src/icons/X";
@@ -67,6 +71,8 @@ import { colors } from "@/lib/theme";
 const ICONS = {
   // Navigatie
   wardrobe: CoatHangerIcon,
+  closet: LockersIcon,
+  password: KeyIcon,
   outfits: TShirtIcon,
   tryon: UserFocusIcon,
   profile: UserCircleIcon,
@@ -111,6 +117,8 @@ const ICONS = {
   filter: SlidersHorizontalIcon,
   noResults: FunnelIcon,
   favorite: HeartIcon,
+  keep: BookmarkSimpleIcon,
+  wash: WashingMachineIcon,
   delete: TrashIcon,
   edit: PencilSimpleIcon,
   reanalyse: ArrowsClockwiseIcon,

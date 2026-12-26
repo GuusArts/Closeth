@@ -2,7 +2,10 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ProfileButton } from "@/components/ProfileButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { Segments } from "@/components/Segments";
+import { WornDays } from "@/components/WornDays";
 import { useTabBarSpace } from "@/lib/layout";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
@@ -13,7 +16,11 @@ import { useOutfits } from "@/lib/data";
 import { setFavorite } from "@/lib/outfits";
 import { colors, PAGE, space } from "@/lib/theme";
 
+const VIEWS = [{ key: "saved", label: "Bewaard" }, { key: "worn", label: "Gedragen" }] as const;
+
+/** Wat je bewaarde, en wat je per dag droeg. */
 export default function Outfits() {
+  const [view, setView] = useState<(typeof VIEWS)[number]["key"]>("saved");
   const { data: outfits, loading, reload } = useOutfits();
   const [loved, setLoved] = useState(false);
   const tabSpace = useTabBarSpace();
@@ -24,7 +31,7 @@ export default function Outfits() {
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
       <FlatList
-        data={visible}
+        data={view === "saved" ? visible : []}
         keyExtractor={(o) => o.id}
         numColumns={2}
         columnWrapperStyle={{ gap: space.md }}
@@ -32,8 +39,9 @@ export default function Outfits() {
         refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.ink} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            <ScreenHeader title="Outfits" sub={outfits.length ? `${outfits.length} bewaard` : undefined} />
-            {outfits.some((o) => o.is_favorite) && (
+            <ScreenHeader title="Outfits" sub={outfits.length ? `${outfits.length} bewaard` : undefined} right={<ProfileButton />} />
+            <Segments options={VIEWS} value={view} onChange={setView} />
+            {view === "saved" && outfits.some((o) => o.is_favorite) && (
               <ChipRow>
                 <Chip label="Alles" selected={!loved} onPress={() => setLoved(false)} />
                 <Chip label="Favorieten" selected={loved} onPress={() => setLoved(true)} />
@@ -52,13 +60,15 @@ export default function Outfits() {
           />
         )}
         ListEmptyComponent={
-          loading ? (
+          view === "worn" ? (
+            <WornDays />
+          ) : loading ? (
             <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.ink} />
           ) : (
             <EmptyState
               icon="outfits"
               title="Nog geen outfits bewaard"
-              text="Kies een outfit aan het rek en bewaar hem. Dan vind je hem hier terug."
+              text="Hangt er iets moois aan het rek? Bewaar het met het vlaggetje bovenaan. Dan vind je het hier terug."
               action={<Button label="Naar het rek" icon="wardrobe" onPress={() => router.navigate("/(tabs)")} />}
             />
           )

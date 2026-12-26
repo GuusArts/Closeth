@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { OUTFIT_SELECT } from "./api";
 import { useWardrobeChanges } from "./changes";
 import { supabase } from "./supabase";
-import type { ClothingItem, Outfit, Profile, Taste, TryOnResult, Wear } from "./types";
+import type { ClothingItem, Outfit, Plan, Profile, Taste, TryOnResult, Wear } from "./types";
 
 interface QueryState<T> {
   data: T;
@@ -101,6 +101,23 @@ export function useOutfits() {
   });
 }
 
+/** De bewaarde outfits waar dit stuk in zit. */
+export function useOutfitsWith(itemId: string) {
+  return useFocusQuery<Outfit[]>(
+    [],
+    async () => {
+      const { data: links, error } = await supabase.from("outfit_items").select("outfit_id").eq("item_id", itemId);
+      if (error) throw error;
+      const ids = (links ?? []).map((l) => l.outfit_id as string);
+      if (!ids.length) return [];
+      const { data, error: failed } = await supabase.from("outfits").select(OUTFIT_SELECT).in("id", ids).order("created_at", { ascending: false }).limit(12);
+      if (failed) throw failed;
+      return (data ?? []) as unknown as Outfit[];
+    },
+    itemId,
+  );
+}
+
 export function useOutfit(id: string) {
   return useFocusQuery<Outfit | null>(
     null,
@@ -127,6 +144,19 @@ export function useWears(since: string) {
       return (data ?? []) as Wear[];
     },
     since,
+  );
+}
+
+/** Wat er klaarligt vanaf deze dag, eerste dag bovenaan. */
+export function usePlans(from: string) {
+  return useFocusQuery<Plan[]>(
+    [],
+    async () => {
+      const { data, error } = await supabase.from("plans").select("day, item_ids, occasion").gte("day", from).order("day");
+      if (error) throw error;
+      return (data ?? []) as Plan[];
+    },
+    from,
   );
 }
 

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { FitFeedback } from "@/lib/api";
 import { goesWith } from "@/lib/rack";
+import { plainName } from "@/lib/names";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Button } from "./Button";
@@ -84,7 +85,7 @@ export function AddSheet({ open, onClose, items, worn, extras, onToggle, feedbac
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ selected: on, disabled: full && !on }}
-                accessibilityLabel={`${item.name ?? "Kledingstuk"}${on ? ", zit erbij. Tik om weg te halen" : s !== undefined ? `, score wordt ${s}` : ""}`}
+                accessibilityLabel={`${plainName(item)}${on ? ", zit erbij. Tik om weg te halen" : s !== undefined ? `, score wordt ${s}` : ""}`}
                 disabled={full && !on}
                 onPress={() => onToggle(item)}
                 style={({ pressed }) => [{ width: cell, gap: 6 }, full && !on && { opacity: 0.4 }, pressed && { opacity: 0.75 }]}
@@ -102,7 +103,7 @@ export function AddSheet({ open, onClose, items, worn, extras, onToggle, feedbac
                   ) : null}
                 </View>
                 <Text style={[type.small, { color: colors.ink }]} numberOfLines={1}>
-                  {item.name ?? "Kledingstuk"}
+                  {plainName(item)}
                 </Text>
               </Pressable>
             );

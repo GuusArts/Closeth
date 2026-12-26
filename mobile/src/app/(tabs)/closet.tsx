@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { ChipRow } from "@/components/ChipRow";
@@ -19,8 +19,17 @@ import { EmptyState } from "@/components/EmptyState";
 import { Cutout } from "@/components/Cutout";
 import { ItemImage } from "@/components/ItemImage";
 import { NudgeCard } from "@/components/NudgeCard";
+import { ProfileButton } from "@/components/ProfileButton";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Alert } from "@/lib/alert";
+import { errorMessage } from "@/lib/api";
+import { matches, listen } from "@/lib/ask";
+import { setWash } from "@/lib/daily";
 import { useItems } from "@/lib/data";
+import { done } from "@/lib/feel";
+import { useTabBarSpace } from "@/lib/layout";
+import { plainName } from "@/lib/names";
 import { nudge } from "@/lib/nudge";
 import { openQuick } from "@/lib/quick";
 import { GROUPS, SPOTS } from "@/lib/rack";
@@ -33,27 +42,42 @@ import { SEASON_ICONS } from "@/lib/icons";
 const COLS = 3;
 type Line = { key: string; label: string; count: number } | { key: string; items: ClothingItem[] };
 
-/** Alle kleding, verdeeld per groep, met zoeken en seizoenen. */
-export default function Wardrobe() {
+/** Je kast: alle kleding per groep, met zoeken, seizoenen en wat er in de was zit. */
+export default function Closet() {
+  // Een ander scherm kan hier meteen naar iets laten zoeken.
+  const { q } = useLocalSearchParams<{ q?: string }>();
   const { data: items, loading, reload } = useItems();
   const [season, setSeason] = useState<Season | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(q ?? "");
+  const [asked, setAsked] = useState(q);
+  if (q !== asked) {
+    setAsked(q);
+    if (q !== undefined) setQuery(q);
+  }
+  const [washing, setWashing] = useState(false);
   const { width } = useWindowDimensions();
   const cell = Math.floor((width - PAGE * 2 - space.sm * (COLS - 1)) / COLS);
-  const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
+  const laundry = items.filter((i) => i.in_wash);
+  // De laatste is weer schoon: dan is er niets meer om op te filteren.
+  const onlyWash = washing && laundry.length > 0;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    // "Zwarte truien" gaat over kleur en soort, ook als het zo niet in de naam staat.
+    const { want } = q ? listen(q) : { want: [] };
     return items.filter((item) => {
+      if (onlyWash && !item.in_wash) return false;
       if (season && !item.seasons.includes(season)) return false;
       if (!q) return true;
-      const hay = [item.name, item.subcategory, item.primary_color, item.brand, ...item.colors, ...item.materials]
+      if (want.some((w) => matches(w, item))) return true;
+      const hay = [plainName(item), item.name, item.subcategory, item.primary_color, item.brand, ...item.colors, ...item.materials]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [items, season, query]);
+  }, [items, season, query, onlyWash]);
 
   // Per groep een kop met daaronder rijen van drie, in dezelfde volgorde als aan het rek.
   const lines = useMemo(() => {
@@ -67,10 +91,25 @@ export default function Wardrobe() {
       ]);
   }, [filtered]);
 
+  const [cleaning, setCleaning] = useState(false);
+  async function clean() {
+    setCleaning(true);
+    try {
+      await setWash(laundry.map((i) => i.id), false);
+      setWashing(false);
+      done();
+    } catch (err) {
+      Alert.alert("Opslaan mislukt", errorMessage(err));
+    } finally {
+      setCleaning(false);
+    }
+  }
+
   // Hangt er nog weinig, dan staat hier wat er mist.
   const tip = loading ? null : nudge(items);
   const header = (
     <View style={styles.header}>
+      <ScreenHeader title="Kast" sub={items.length ? `${items.length} ${items.length === 1 ? "stuk" : "stukken"}${laundry.length ? `, ${laundry.length} in de was` : ""}` : undefined} right={<ProfileButton />} />
       <View style={styles.search}>
         <Icon name="search" size={19} color={colors.muted} weight="regular" />
         <TextInput
@@ -84,20 +123,23 @@ export default function Wardrobe() {
         />
       </View>
       <ChipRow>
+        {laundry.length > 0 && <Chip icon="wash" label="In de was" selected={onlyWash} onPress={() => setWashing(!onlyWash)} />}
         {SEASONS.map((s) => (
           <Chip key={s} icon={SEASON_ICONS[s]} label={SEASON_LABELS[s]} selected={season === s} onPress={() => setSeason(season === s ? null : s)} />
         ))}
       </ChipRow>
-      {tip && items.length > 0 && !query && !season && <NudgeCard nudge={tip} style={{ marginTop: space.xs }} />}
+      {onlyWash && <Button label={laundry.length === 1 ? "Weer schoon" : "Alles weer schoon"} icon="check" onPress={clean} loading={cleaning} />}
+      {tip && items.length > 0 && !query && !season && !onlyWash && <NudgeCard nudge={tip} style={{ marginTop: space.xs }} />}
     </View>
   );
 
   return (
-    <View style={styles.root}>
+    <SafeAreaView style={styles.root} edges={["top"]}>
       <FlatList
         data={lines}
         keyExtractor={(line) => line.key}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+        contentContainerStyle={{ paddingBottom: tabSpace }}
+        keyboardShouldPersistTaps="handled"
         ListHeaderComponent={header}
         refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.ink} />}
         renderItem={({ item: line }) =>
@@ -121,7 +163,7 @@ export default function Wardrobe() {
             <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.ink} />
           ) : items.length === 0 ? (
             <EmptyState
-              icon="wardrobe"
+              icon="closet"
               title={tip!.title}
               text={tip!.text}
               action={<Button label={tip!.label} icon="search" onPress={() => openQuick()} />}
@@ -131,12 +173,7 @@ export default function Wardrobe() {
           )
         }
       />
-      {items.length > 0 && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Kleding ophangen" onPress={() => openQuick()} style={({ pressed }) => [styles.fab, { bottom: insets.bottom + space.xl }, pressed && { transform: [{ scale: 0.94 }] }]}>
-          <Icon name="add" size={24} color={colors.onInk} weight="bold" />
-        </Pressable>
-      )}
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -145,16 +182,21 @@ function ItemCard({ item, width }: { item: ClothingItem; width: number }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={item.name ?? "Kledingstuk"}
+      accessibilityLabel={`${plainName(item)}${item.in_wash ? ", in de was" : ""}`}
       onPress={() => router.push({ pathname: "/item/[id]", params: { id: item.id } })}
       style={({ pressed }) => [{ width, gap: 6 }, pressed && { transform: [{ scale: 0.97 }] }]}
     >
       {item.cutout_path ? (
         <View style={[styles.tile, { width, height }]}>
-          <Cutout item={item} width={width - 20} height={height - 20} />
+          <Cutout item={item} width={width - 20} height={height - 20} style={item.in_wash && { opacity: 0.35 }} />
         </View>
       ) : (
         <ItemImage path={item.image_path} style={{ width, height, borderRadius: radius.card }} />
+      )}
+      {item.in_wash && (
+        <View style={styles.wash}>
+          <Icon name="wash" size={16} color={colors.ink} weight="regular" />
+        </View>
       )}
       {item.ai_status !== "done" && (
         <View style={styles.badge}>
@@ -162,7 +204,7 @@ function ItemCard({ item, width }: { item: ClothingItem; width: number }) {
         </View>
       )}
       <Text style={styles.name} numberOfLines={1}>
-        {item.name ?? "Nieuw stuk"}
+        {item.category || item.name ? plainName(item) : "Nieuw stuk"}
       </Text>
     </Pressable>
   );
@@ -170,7 +212,7 @@ function ItemCard({ item, width }: { item: ClothingItem; width: number }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: { gap: space.md, paddingHorizontal: PAGE, paddingTop: space.sm },
+  header: { gap: space.md, paddingHorizontal: PAGE },
   search: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 50, paddingHorizontal: space.lg, borderRadius: radius.card, backgroundColor: colors.surface },
   searchInput: { flex: 1, minWidth: 0, fontFamily: fonts.body, fontSize: 16, color: colors.ink, paddingVertical: 10 },
   group: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginHorizontal: PAGE, marginTop: space.xl, marginBottom: space.md, paddingTop: space.md, borderTopWidth: 1, borderColor: colors.ink },
@@ -178,5 +220,5 @@ const styles = StyleSheet.create({
   tile: { borderRadius: radius.card, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   name: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18, color: colors.ink },
   badge: { position: "absolute", top: 6, left: 6 },
-  fab: { position: "absolute", right: PAGE, width: 56, height: 56, borderRadius: radius.card, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center", boxShadow: "0 8px 24px rgba(17,17,17,0.24)" },
+  wash: { position: "absolute", top: 8, right: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
 });

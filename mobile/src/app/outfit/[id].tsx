@@ -13,6 +13,7 @@ import { localDay, unwear, wear } from "@/lib/daily";
 import { useOutfit, useTaste } from "@/lib/data";
 import { deleteOutfit, setFavorite } from "@/lib/outfits";
 import { hangOnRack } from "@/lib/rack-request";
+import { plainName } from "@/lib/names";
 import { colors, PAGE, space, type } from "@/lib/theme";
 import { outfitItems } from "@/lib/types";
 
@@ -29,6 +30,7 @@ export default function OutfitDetail() {
   const items = outfitItems(outfit);
   // Een stuk uit de winkel kun je nog niet dragen.
   const wearable = items.filter((i) => i.owned !== false);
+  const washing = items.filter((i) => i.in_wash);
   const today = wearable.length > 0 && wearable.every((i) => i.last_worn === localDay());
 
   async function noteWear() {
@@ -85,18 +87,19 @@ export default function OutfitDetail() {
       <OutfitRack items={items} outfitId={id} />
 
       <View style={styles.body}>
+        <View style={styles.actions}>
+          {wearable.length === items.length && <Button label={today ? "Heb je aan" : "Dit doe ik aan"} icon={today ? "check" : undefined} variant={today ? "secondary" : "primary"} onPress={noteWear} loading={noting} />}
+          <View style={styles.pair}>
+            <Button label="Aan het rek" icon="wardrobe" variant="secondary" style={styles.half} onPress={() => hangOnRack(items)} />
+            <Button label="Pas op foto" icon="tryon" variant="secondary" style={styles.half} onPress={() => router.push({ pathname: "/tryon/[outfitId]", params: { outfitId: id } })} />
+          </View>
+          {washing.length > 0 && <Text style={[type.small, { textAlign: "center" }]}>{washing.map((i) => plainName(i)).join(" en ")} {washing.length > 1 ? "zitten" : "zit"} nog in de was</Text>}
+        </View>
         {outfit.reasoning && <Text style={type.body}>{outfit.reasoning}</Text>}
         <FitCard items={items} outfitId={id} />
         <VerdictRow items={items} taste={taste} onChange={reloadTaste} />
 
         <View style={styles.actions}>
-          {wearable.length === items.length && (
-            <Button label={today ? "Vandaag aan, tik om te wissen" : "Dit draag ik vandaag"} icon={today ? "check" : "log"} variant={today ? "secondary" : "primary"} onPress={noteWear} loading={noting} />
-          )}
-          <View style={styles.pair}>
-            <Button label="Aan het rek" icon="wardrobe" variant="secondary" style={styles.half} onPress={() => hangOnRack(items)} />
-            <Button label="Pas op foto" icon="tryon" variant="secondary" style={styles.half} onPress={() => router.push({ pathname: "/tryon/[outfitId]", params: { outfitId: id } })} />
-          </View>
           <Button label="Outfit verwijderen" variant="danger" onPress={confirmDelete} />
         </View>
       </View>

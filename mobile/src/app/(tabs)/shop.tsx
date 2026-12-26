@@ -6,6 +6,7 @@ import { Chip } from "@/components/Chip";
 import { ChipRow } from "@/components/ChipRow";
 import { Icon } from "@/components/Icon";
 import { JobTile } from "@/components/JobTile";
+import { ProfileButton } from "@/components/ProfileButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ShopCard } from "@/components/ShopCard";
 import { useItems, useShopItems } from "@/lib/data";
@@ -36,7 +37,7 @@ export default function Shop() {
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: PAGE, paddingBottom: tabSpace, gap: space.lg }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <ScreenHeader title="Winkel" sub="Probeer het bij je eigen kleren voor je koopt" />
+        <ScreenHeader title="Winkel" sub="Probeer het bij je eigen kleren voor je koopt" right={<ProfileButton />} />
         <Pressable accessibilityRole="search" accessibilityLabel="Zoek bij alle winkels" onPress={() => openQuick()} style={({ pressed }) => [styles.field, pressed && { transform: [{ scale: 0.985 }] }]}>
           <Icon name="search" size={20} color={colors.muted} weight="regular" />
           <Text style={styles.ask} numberOfLines={1}>

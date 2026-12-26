@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { click } from "@/lib/feel";
+import { plainName } from "@/lib/names";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Cutout } from "./Cutout";
@@ -26,7 +27,7 @@ const FOOT = 58;
 export function ItemStage({ item, width, onTurn, turning }: { item: ClothingItem; width: number; onTurn?: () => void; turning?: boolean }) {
   const height = (width * 5) / 4;
   const [look, setLook] = useState<Look>("hung");
-  const name = item.name ?? "Kledingstuk";
+  const name = plainName(item);
   if (!item.cutout_path) {
     return <ItemImage path={item.image_path} color={item.primary_color} style={[styles.photo, { width, height }]} accessibilityLabel={name} />;
   }

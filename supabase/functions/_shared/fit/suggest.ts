@@ -15,10 +15,14 @@ export interface Wish {
   /** Gevoelstemperatuur in graden; gaat voor op het seizoen. */
   temperature?: number;
   wet?: boolean;
+  /** Je vroeg er zelf om: dan telt warmte zwaarder dan wat het mooist staat. */
+  feel?: "warm" | "luchtig";
   /** Vandaag (jjjj-mm-dd), om net gedragen stukken even over te slaan. */
   today?: string;
   /** Deze stukken blijven hangen; de rest komt eromheen. */
   pins?: string[];
+  /** Uit elk van deze rijtjes moet er een bij, bijvoorbeeld al je groene truien. */
+  want?: string[][];
   /** Combinaties die je al zag, als gesorteerde id's met komma's ertussen. */
   seen?: string[];
   count?: number;
@@ -51,7 +55,10 @@ export function suggest(wardrobe: Piece[], wish: Wish, liking: Liking = () => 0)
     const kind = i.subcategory ?? "", formal = FORMALITY.indexOf(i.formality ?? "casual");
     let s = -Math.abs((formal < 0 ? 1 : formal) - level) * 1.8;
     // Een accessoire of schoen maakt je minder warm of koud dan een trui.
-    s -= Math.abs((i.warmth ?? 3) - warmth) * (i.category === "accessory" || i.category === "shoes" ? 0.4 : 0.9);
+    const off = Math.abs((i.warmth ?? 3) - warmth), small = i.category === "accessory" || i.category === "shoes";
+    s -= off * (small ? 0.4 : 0.9);
+    // Ver ernaast is erger dan een beetje: geen T-shirt als het vriest. Netjes gekleed gaat dat minder op, dan komt er een jas over je overhemd.
+    if (!small && (wish.feel || level < 2.5)) s -= Math.max(0, off - 1) ** 2 * (wish.feel ? 1.2 : 0.5);
     if (wish.season && i.seasons.length && !i.seasons.includes(wish.season)) s -= 2;
     if (wish.wet && /sandaal|sandalen|hak|suède|suede/i.test(`${kind} ${i.name ?? ""}`)) s -= 2;
     if (cold && /korte broek|shorts?\b|sandaal|sandalen/i.test(kind)) s -= 4;
@@ -65,7 +72,10 @@ export function suggest(wardrobe: Piece[], wish: Wish, liking: Liking = () => 0)
     }
     return s;
   };
-  const own = new Map(wardrobe.map((i) => [i.id, fits(i)]));
+  // Waar je om vraagt gaat voor op het weer en wat je net droeg.
+  const wanted = (wish.want ?? []).map((ids) => ids.filter((id) => wardrobe.some((i) => i.id === id))).filter((ids) => ids.length);
+  const asked = new Set(wanted.flat());
+  const own = new Map(wardrobe.map((i) => [i.id, asked.has(i.id) ? Math.max(6, fits(i) + 8) : fits(i)]));
 
   const pins = (wish.pins ?? []).flatMap((id) => wardrobe.find((i) => i.id === id) ?? []);
   const pinned = (...cats: string[]) => pins.find((i) => cats.includes(i.category ?? ""));
@@ -94,17 +104,25 @@ export function suggest(wardrobe: Piece[], wish: Wish, liking: Liking = () => 0)
 
   // 2. Daar de beste schoenen en, als het koud of nat is, een jas bij.
   const shoe = pinned("shoes"), coat = pinned("outerwear");
-  const shoes = shoe ? [shoe] : best(7, "shoes"), coats = coat ? [coat] : cold || wish.wet ? best(5, "outerwear") : [];
+  const coatAsked = wardrobe.some((i) => i.category === "outerwear" && asked.has(i.id));
+  const shoes = shoe ? [shoe] : best(7, "shoes"), coats = coat ? [coat] : cold || wish.wet || coatAsked ? best(5, "outerwear") : [];
   const rank = <T extends { value: number }>(list: T[]) => list.filter((c) => c.value > -Infinity).sort((a, b) => b.value - a.value);
   const top40 = rank(bases.map((items) => ({ items, ...total(items) }))).slice(0, 36);
-  const dressed = rank(top40.flatMap(({ items }) =>
+  const all = rank(top40.flatMap(({ items }) =>
     (shoes.length ? shoes : [undefined]).flatMap((s) =>
       (coats.length ? coats : [undefined]).map((c) => {
-        const all = [...items, s, c].filter((i): i is Piece => Boolean(i));
-        return { items: all, ...total(all) };
+        const worn = [...items, s, c].filter((i): i is Piece => Boolean(i));
+        return { items: worn, ...total(worn) };
       })
     )
   ));
+  // Wat je vroeg moet er ook echt in zitten, zolang dat samen kan. Een accessoire komt er hieronder nog bij.
+  const holds = (items: Piece[], ids: string[]) => items.some((i) => ids.includes(i.id));
+  const base = (ids: string[]) => ids.some((id) => wardrobe.find((i) => i.id === id)!.category !== "accessory");
+  const dressed = wanted.filter(base).reduce((list, ids) => {
+    const some = list.filter((c) => holds(c.items, ids));
+    return some.length ? some : list;
+  }, all);
 
   // 3. Een accessoire alleen als de outfit er beter van wordt.
   const extra = pinned("accessory"), rest = pins.filter((i) => ![top, bottom, shoe, coat, extra].includes(i));
@@ -117,23 +135,23 @@ export function suggest(wardrobe: Piece[], wish: Wish, liking: Liking = () => 0)
     const worth = (c: (typeof left)[number]) => c.value - c.items.reduce((n, i) => n + (pins.includes(i) ? 0 : (used.get(i.id) ?? 0) * (["top", "bottom", "dress"].includes(i.category!) ? 2.2 : 0.8)), 0);
     let k = 0, high = -Infinity;
     left.forEach((c, i) => { const w = worth(c); if (w > high) { high = w; k = i; } });
-    const base = left.splice(k, 1)[0];
-    let pick = { items: base.items, value: base.value, score: base.score };
+    const next = left.splice(k, 1)[0];
+    let pick = { items: next.items, value: next.value, score: next.score };
     if (extra || rest.length) {
-      const items = [...base.items, ...(extra ? [extra] : []), ...rest];
+      const items = [...next.items, ...(extra ? [extra] : []), ...rest];
       pick = { items, ...total(items) };
     } else {
       for (const a of accs) {
-        const items = [...base.items, a], next = total(items);
+        const items = [...next.items, a], more = total(items);
         // Zijn eigen minpunten tellen mee, dus hij moet de combinatie echt vooruit helpen.
-        if (next.value - (used.get(a.id) ?? 0) * 0.8 > pick.value) pick = { items, ...next };
+        if (more.value - (used.get(a.id) ?? 0) * 0.8 > pick.value) pick = { items, ...more };
       }
     }
     const key = signature(pick.items.map((i) => i.id));
     if (pick.value === -Infinity || seen.has(key)) continue;
     // Liever ophouden dan met iets komen dat echt niet past. Bij een vastgespeld stuk ligt de lat
     // lager, want dat heb je zelf gekozen, en het allereerste voorstel ermee mag altijd.
-    if ((out.length || before) && (pick.score ?? 50) < (pins.length ? 25 : 50)) continue;
+    if ((out.length || before) && (pick.score ?? 50) < (pins.length || wanted.length ? 25 : 50)) continue;
     seen.add(key);
     pick.items.forEach((i) => used.set(i.id, (used.get(i.id) ?? 0) + 1));
     out.push({ items: pick.items, score: pick.score });

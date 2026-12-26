@@ -89,6 +89,8 @@ serve(async (req) => {
     const { is_clothing, confidence, uncertain, ...fields } = interpret(together, hint);
     if (item.shop_title) fields.name = tidyTitle(item.shop_title, item.brand);
     fields.brand ??= item.brand;
+    // Het netwerk kent alleen een pet; een muts is een stuk warmer.
+    if (hint.type === "pet" && /muts|beanie|mütze/i.test(item.shop_title)) Object.assign(fields, { subcategory: "muts", warmth: 4, seasons: ["autumn", "winter"] });
 
     // De beste uitsnede wint; een foto waarop geen kleding te zien is, kan niet winnen.
     const none = (p: { seen?: Seen }) => (p.seen && interpret(merge([p.seen])).is_clothing ? 0 : 1);

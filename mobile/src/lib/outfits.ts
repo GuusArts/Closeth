@@ -1,3 +1,4 @@
+import { plainName } from "./names";
 import { supabase } from "./supabase";
 import type { ClothingItem } from "./types";
 
@@ -16,8 +17,8 @@ const ORDER = ["dress", "top", "bottom", "outerwear", "shoes", "accessory"];
 /** Bewaart een zelf samengestelde outfit en geeft het id terug. */
 export async function saveOutfit(userId: string, items: ClothingItem[], opts: { name?: string; occasion?: string } = {}): Promise<string> {
   const ordered = [...items].sort((a, b) => ORDER.indexOf(a.category ?? "") - ORDER.indexOf(b.category ?? ""));
-  const short = (i?: ClothingItem) => (i?.subcategory ?? i?.name ?? "outfit").toLowerCase();
-  const auto = ordered.length > 1 ? `${short(ordered[0])} met ${short(ordered[1])}` : short(ordered[0]);
+  // "Grijze trui met zwarte jeans": dan weet je later nog welke het was.
+  const auto = ordered.slice(0, 2).map(plainName).join(" met ").toLowerCase();
   const { data, error } = await supabase
     .from("outfits")
     .insert({ user_id: userId, name: opts.name?.trim() || auto[0].toUpperCase() + auto.slice(1), occasion: opts.occasion ?? null, source: "manual" })

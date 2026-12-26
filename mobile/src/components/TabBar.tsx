@@ -8,7 +8,7 @@ import { openQuick } from "@/lib/quick";
 import { colors, fonts, radius, TAB_BAR } from "@/lib/theme";
 import { Icon, type IconName } from "./Icon";
 
-const ICONS: Record<string, IconName> = { index: "wardrobe", outfits: "stack", shop: "shop", profile: "profile" };
+const ICONS: Record<string, IconName> = { index: "wardrobe", closet: "closet", outfits: "stack", shop: "shop" };
 
 /** Tabbalk met in het midden de knop om overal snel iets op te hangen of te passen. */
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {

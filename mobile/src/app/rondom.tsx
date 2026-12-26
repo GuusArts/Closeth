@@ -17,6 +17,7 @@ import { click } from "@/lib/feel";
 import { saveOutfit } from "@/lib/outfits";
 import { hangOnRack } from "@/lib/rack-request";
 import { openQuick } from "@/lib/quick";
+import { plainName } from "@/lib/names";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
@@ -207,7 +208,7 @@ export default function Around() {
                 key={item.id}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={`${item.name ?? "Kledingstuk"}${on ? ", aan" : ""}`}
+                accessibilityLabel={`${plainName(item)}${on ? ", aan" : ""}`}
                 onPress={() => toggle(item)}
                 style={({ pressed }) => [styles.option, on && styles.optionOn, pressed && { opacity: 0.7 }]}
               >

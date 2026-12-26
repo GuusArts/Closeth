@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Alert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api";
 import { setVerdict, type Verdict } from "@/lib/daily";
+import { plainName } from "@/lib/names";
 import { colors, space, type } from "@/lib/theme";
 import type { ClothingItem, Taste } from "@/lib/types";
 import { Button } from "./Button";
@@ -23,7 +24,7 @@ export function VerdictRow({ items, taste, onChange }: Props) {
   const ids = items.map((i) => i.id);
   const mine = taste.find((t) => key(t.item_ids) === key(ids))?.verdict;
   const never = taste.filter((t) => t.verdict === "never" && t.item_ids.every((id) => ids.includes(id)));
-  const nameOf = (id: string) => (items.find((i) => i.id === id)?.name ?? "stuk").toLowerCase();
+  const nameOf = (id: string) => plainName(items.find((i) => i.id === id) ?? {}).toLowerCase();
   if (items.length < 2) return null;
 
   async function change(list: string[], verdict: Verdict | null) {
@@ -58,7 +59,7 @@ export function VerdictRow({ items, taste, onChange }: Props) {
           <Text style={type.h3}>Welke stukken wil je nooit meer samen zien?</Text>
           <View style={styles.row}>
             {items.map((i) => (
-              <Chip key={i.id} label={i.name ?? "Kledingstuk"} selected={picking.includes(i.id)} onPress={() => toggle(i.id)} />
+              <Chip key={i.id} label={plainName(i)} selected={picking.includes(i.id)} onPress={() => toggle(i.id)} />
             ))}
           </View>
           <Button label="Nooit meer samen" onPress={() => change(picking, "never")} loading={busy} disabled={picking.length < 2} />

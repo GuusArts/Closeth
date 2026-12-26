@@ -1,4 +1,4 @@
-// Het weer van vandaag, rechtstreeks vanaf de telefoon bij Open-Meteo (gratis, zonder sleutel).
+// Het weer van vandaag en morgen, rechtstreeks vanaf de telefoon bij Open-Meteo (gratis, zonder sleutel).
 // We vragen om een plaatsnaam in plaats van je locatie: dan is er geen toestemming nodig.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
@@ -16,7 +16,7 @@ export interface Weather {
 }
 
 const PLACE_KEY = "weer.plaats";
-const CACHE_KEY = "weer.vandaag";
+const CACHE_KEY = "weer.dagen";
 const TIMEOUT = 8000;
 
 async function getJson<T>(url: string): Promise<T> {
@@ -54,32 +54,34 @@ export async function findPlace(name: string): Promise<Place | undefined> {
   return r && { name: r.name, lat: Math.round(r.latitude * 100) / 100, lon: Math.round(r.longitude * 100) / 100 };
 }
 
-async function fetchWeather(p: Place): Promise<Weather> {
+/** Vandaag en morgen. */
+async function fetchWeather(p: Place): Promise<Weather[]> {
   const { hourly, daily } = await getJson<{
     hourly: { apparent_temperature: number[] };
     daily: { weather_code: number[]; temperature_2m_min: number[]; temperature_2m_max: number[]; precipitation_sum: number[] };
   }>(
-    `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&forecast_days=1` +
+    `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&forecast_days=2` +
       "&hourly=apparent_temperature&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_sum",
   );
   // Overdag, van 8 tot 20 uur: de nacht doet er voor je kleren niet toe.
-  const day = hourly.apparent_temperature.slice(8, 21).filter((v) => typeof v === "number");
-  if (day.length === 0) throw new Error("geen weergegevens");
-  const feels = Math.round(day.reduce((a, b) => a + b, 0) / day.length);
-  const sky = skyOf(daily.weather_code[0]);
-  const wet = daily.precipitation_sum[0] >= 1;
-  return {
-    feels,
-    low: Math.round(daily.temperature_2m_min[0]),
-    high: Math.round(daily.temperature_2m_max[0]),
-    sky,
-    wet,
-  };
+  const days = daily.weather_code.flatMap((code, n): Weather[] => {
+    const hours = hourly.apparent_temperature.slice(n * 24 + 8, n * 24 + 21).filter((v) => typeof v === "number");
+    if (hours.length === 0) return [];
+    return [{
+      feels: Math.round(hours.reduce((a, b) => a + b, 0) / hours.length),
+      low: Math.round(daily.temperature_2m_min[n]),
+      high: Math.round(daily.temperature_2m_max[n]),
+      sky: skyOf(code),
+      wet: daily.precipitation_sum[n] >= 1,
+    }];
+  });
+  if (days.length === 0) throw new Error("geen weergegevens");
+  return days;
 }
 
-interface State { place?: Place; weather?: Weather; error?: string; loading: boolean }
+interface State { place?: Place; days?: Weather[]; error?: string; loading: boolean }
 
-/** Weer van vandaag voor de bewaarde plaats; een uur lang uit het geheugen. */
+/** Weer van vandaag en morgen voor de bewaarde plaats; een uur lang uit het geheugen. */
 export function useWeather() {
   const [state, setState] = useState<State>({ loading: true });
 
@@ -87,11 +89,11 @@ export function useWeather() {
     setState({ place, loading: true });
     const key = `${localDay()} ${place.lat} ${place.lon}`;
     try {
-      const cached = JSON.parse((await AsyncStorage.getItem(CACHE_KEY)) ?? "null") as { key: string; at: number; weather: Weather } | null;
-      if (cached?.key === key && Date.now() - cached.at < 3_600_000) return setState({ place, weather: cached.weather, loading: false });
-      const weather = await fetchWeather(place);
-      setState({ place, weather, loading: false });
-      await AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ key, at: Date.now(), weather }));
+      const cached = JSON.parse((await AsyncStorage.getItem(CACHE_KEY)) ?? "null") as { key: string; at: number; days: Weather[] } | null;
+      if (cached?.key === key && Date.now() - cached.at < 3_600_000) return setState({ place, days: cached.days, loading: false });
+      const days = await fetchWeather(place);
+      setState({ place, days, loading: false });
+      await AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ key, at: Date.now(), days }));
     } catch {
       setState({ place, loading: false, error: "Het weer ophalen lukt nu niet. Closeth gaat uit van het seizoen." });
     }
