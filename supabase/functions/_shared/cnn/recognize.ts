@@ -311,8 +311,9 @@ function one(photo: Pixels, whole: Mask, kinds: Mask, chosen: Found, found: Foun
   const mask = pieceMask(photo, kinds, chosen, found, box, near, part === photo ? whole : outline(part)), scores = run(toInput(turnPhoto(alone(part, mask), turn), spec.input)), may = TYPES_OF(chosen.piece);
   // Welk soort stuk het is weten we al; het herkennen kiest alleen nog welk type daarbinnen.
   const types = scores.types.map((v, i) => (may.includes(spec.types[i]) ? v : -40));
-  // Beige bij lamplicht, met een roze sok erin, noemt het netwerk roze. De stof zelf is dan eerder geel dan rood.
-  const [red, yellow] = tone(part, mask), pink = spec.colors.indexOf("roze"), colors = scores.colors.map((v, i) => (i === pink && yellow > 1.6 * Math.abs(red) ? -6 : v));
+  // Beige bij lamplicht, met een roze sok erin, noemt het netwerk roze of geel. De stof zelf is dan eerder geel dan rood, en flets.
+  const [red, yellow] = tone(part, mask), warm = yellow > 1.6 * Math.abs(red), pale = Math.hypot(red, yellow) < 20;
+  const wrong = [...(warm ? ["roze"] : []), ...(warm && pale ? ["geel", "oranje"] : [])], colors = scores.colors.map((v, i) => (wrong.includes(spec.colors[i]) ? -6 : v));
   return {
     ...scores, types, colors, chroma: Math.hypot(red, yellow), photo: turnPhoto(part, turn), mask: turnMask(mask, turn), turn, crop: box,
     ...(from !== undefined && { before: { ...run(toInput(turnPhoto(photo, from), spec.input)), chroma: chroma(photo, whole) } }),
