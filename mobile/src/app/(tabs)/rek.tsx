@@ -17,7 +17,7 @@ import { Rail } from "@/components/Rail";
 import { fitWord, SCORE_DOT, ScoreDot } from "@/components/ScoreDot";
 import { TodaySheet } from "@/components/TodaySheet";
 import { Alert } from "@/lib/alert";
-import { errorMessage, formatPrice, markOwned, prepareItems, type Wish } from "@/lib/api";
+import { errorMessage, formatPrice, markOwned, type Wish } from "@/lib/api";
 import { matches, type Order, sayWant } from "@/lib/ask";
 import { useUserId } from "@/lib/auth";
 import { useWardrobeChanges } from "@/lib/changes";
@@ -25,6 +25,7 @@ import { dayOf, layOut, localDay, putBack, setWash, tomorrow, unwear, washable, 
 import { useItems } from "@/lib/data";
 import { click, done } from "@/lib/feel";
 import { forgetIdeas, nextIdea } from "@/lib/ideas";
+import { freshen, useFreshening } from "@/lib/freshen";
 import { forgetItem } from "@/lib/intake";
 import { plainName } from "@/lib/names";
 import { basics, nudge } from "@/lib/nudge";
@@ -93,7 +94,7 @@ function RailScreen() {
   const [saving, setSaving] = useState(false);
   const [keeping, setKeeping] = useState(false);
   const [flying, setFlying] = useState<ClothingItem[] | null>(null);
-  const [cutting, setCutting] = useState(0);
+  const cutting = useFreshening();
   const greeted = useRef(false);
 
   const items = useMemo(() => [...guests.filter((g) => !owned.some((i) => i.id === g.id)), ...owned], [guests, owned]);
@@ -101,23 +102,8 @@ function RailScreen() {
   // Stukken die nog niet uitgeknipt zijn (bv. van voor deze versie) alsnog klaarmaken.
   useFocusEffect(
     useCallback(() => {
-      let cancelled = false;
-      (async () => {
-        try {
-          for (let round = 0; round < 60 && !cancelled; round++) {
-            const { pending, done } = await prepareItems();
-            if (done > 0 && !cancelled) await reload();
-            if (!cancelled) setCutting(pending);
-            if (pending === 0) return;
-          }
-        } catch {
-          // Niet erg: zonder uitknippen hangt de gewone foto aan de rail.
-        }
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }, [reload]),
+      freshen();
+    }, []),
   );
   useWardrobeChanges(forgetIdeas);
   const loadDays = useCallback(async () => {

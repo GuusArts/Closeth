@@ -33,7 +33,8 @@ serve(async (req) => {
   if (body.prepare === true) {
     const { data, error } = await supabase
       .from("clothing_items").select("id, category, image_path, fit_vector, fit_version")
-      .not("image_path", "is", null).or(`fit_version.is.null,fit_version.neq.${FIT_VERSION}`).limit(50);
+      .not("image_path", "is", null).or(`fit_version.is.null,fit_version.neq.${FIT_VERSION}`)
+      .order("created_at", { ascending: false }).limit(50); // het nieuwste eerst: daar kijk je naar
     if (error) throw error;
     const items = (data ?? []) as Row[];
     return { pending: await ensureVectors(supabase, auth, items), done: Math.min(items.length, PER_REQUEST) };

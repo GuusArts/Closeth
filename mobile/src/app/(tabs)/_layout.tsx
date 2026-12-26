@@ -2,6 +2,7 @@ import { Tabs } from "expo-router/tabs";
 import { useEffect } from "react";
 import { TabBar } from "@/components/TabBar";
 import { useUserId } from "@/lib/auth";
+import { freshen } from "@/lib/freshen";
 import { resumeIntake } from "@/lib/intake";
 import { colors } from "@/lib/theme";
 
@@ -10,6 +11,7 @@ export default function TabsLayout() {
   // Wat de vorige keer nog niet af was, gaat vanzelf verder.
   useEffect(() => {
     resumeIntake(userId).catch(() => undefined);
+    freshen();
   }, [userId]);
   return (
     <Tabs
