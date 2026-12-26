@@ -45,6 +45,7 @@ import { PantsIcon } from "phosphor-react-native/src/icons/Pants";
 import { PencilSimpleIcon } from "phosphor-react-native/src/icons/PencilSimple";
 import { PushPinIcon } from "phosphor-react-native/src/icons/PushPin";
 import { PlusIcon } from "phosphor-react-native/src/icons/Plus";
+import { ShoppingBagIcon } from "phosphor-react-native/src/icons/ShoppingBag";
 import { SignOutIcon } from "phosphor-react-native/src/icons/SignOut";
 import { SlidersHorizontalIcon } from "phosphor-react-native/src/icons/SlidersHorizontal";
 import { SneakerIcon } from "phosphor-react-native/src/icons/Sneaker";
@@ -140,6 +141,7 @@ const ICONS = {
   light: SunIcon,
 
   // Winkel
+  bag: ShoppingBagIcon,
   shop: StorefrontIcon,
   external: ArrowSquareOutIcon,
   paste: ClipboardTextIcon,

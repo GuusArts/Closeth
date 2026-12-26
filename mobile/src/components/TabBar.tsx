@@ -8,10 +8,12 @@ import { openQuick } from "@/lib/quick";
 import { colors, fonts, radius, TAB_BAR } from "@/lib/theme";
 import { Icon, type IconName } from "./Icon";
 
-const ICONS: Record<string, IconName> = { index: "wardrobe", closet: "closet", outfits: "stack", shop: "shop" };
+const ICONS: Record<string, IconName> = { index: "wardrobe", closet: "closet", outfits: "stack", shop: "bag" };
 
-/** Tabbalk met in het midden de knop om overal snel iets op te hangen of te passen. */
+/** Tabbalk met in het midden de knop om overal snel iets op te hangen. */
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  // Bij Shoppen hangt de plus iets op proef, overal anders in je kast.
+  const shopping = state.routes[state.index]?.name === "shop";
   const busy = useIntake().filter((j) => j.state === "busy" || j.state === "waiting").length;
   return (
     <View style={[styles.wrap, { paddingBottom: insets.bottom }]}>
@@ -25,10 +27,10 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
                 <View style={styles.tab}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={busy ? `Snel iets ophangen of passen, ${busy} bezig` : "Snel iets ophangen of passen"}
+                    accessibilityLabel={`${shopping ? "Iets op proef hangen" : "Iets in je kast hangen"}${busy ? `, ${busy} bezig` : ""}`}
                     onPress={() => {
                       click();
-                      openQuick();
+                      openQuick({}, shopping ? "shop" : "kast");
                     }}
                     style={({ pressed }) => [styles.add, pressed && { transform: [{ scale: 0.92 }] }]}
                   >

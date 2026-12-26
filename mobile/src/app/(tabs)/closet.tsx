@@ -18,6 +18,7 @@ import { ChipRow } from "@/components/ChipRow";
 import { EmptyState } from "@/components/EmptyState";
 import { Cutout } from "@/components/Cutout";
 import { ItemImage } from "@/components/ItemImage";
+import { JobTile } from "@/components/JobTile";
 import { NudgeCard } from "@/components/NudgeCard";
 import { ProfileButton } from "@/components/ProfileButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -28,6 +29,7 @@ import { matches, listen } from "@/lib/ask";
 import { setWash } from "@/lib/daily";
 import { useItems } from "@/lib/data";
 import { done } from "@/lib/feel";
+import { useIntake } from "@/lib/intake";
 import { useTabBarSpace } from "@/lib/layout";
 import { plainName } from "@/lib/names";
 import { nudge } from "@/lib/nudge";
@@ -107,6 +109,8 @@ export default function Closet() {
 
   // Hangt er nog weinig, dan staat hier wat er mist.
   const tip = loading ? null : nudge(items);
+  // Wat je net ophing en nog gestreken wordt, of niet lukte.
+  const hanging = useIntake().filter((j) => j.owned && j.state !== "done" && !items.some((i) => i.id === j.item?.id));
   const header = (
     <View style={styles.header}>
       <ScreenHeader title="Kast" sub={items.length ? `${items.length} ${items.length === 1 ? "stuk" : "stukken"}${laundry.length ? `, ${laundry.length} in de was` : ""}` : undefined} right={<ProfileButton />} />
@@ -129,6 +133,13 @@ export default function Closet() {
         ))}
       </ChipRow>
       {onlyWash && <Button label={laundry.length === 1 ? "Weer schoon" : "Alles weer schoon"} icon="check" onPress={clean} loading={cleaning} />}
+      {hanging.length > 0 && (
+        <View style={styles.hanging}>
+          {hanging.map((job) => (
+            <JobTile key={job.id} job={job} width={(width - PAGE * 2 - space.lg * 2) / 3} />
+          ))}
+        </View>
+      )}
       {tip && items.length > 0 && !query && !season && !onlyWash && <NudgeCard nudge={tip} style={{ marginTop: space.xs }} />}
     </View>
   );
@@ -213,6 +224,7 @@ function ItemCard({ item, width }: { item: ClothingItem; width: number }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   header: { gap: space.md, paddingHorizontal: PAGE },
+  hanging: { flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, rowGap: space.md, overflow: "hidden", marginTop: space.sm },
   search: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 50, paddingHorizontal: space.lg, borderRadius: radius.card, backgroundColor: colors.surface },
   searchInput: { flex: 1, minWidth: 0, fontFamily: fonts.body, fontSize: 16, color: colors.ink, paddingVertical: 10 },
   group: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginHorizontal: PAGE, marginTop: space.xl, marginBottom: space.md, paddingTop: space.md, borderTopWidth: 1, borderColor: colors.ink },

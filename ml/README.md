@@ -302,6 +302,12 @@ De nieuwe zinnen schreef Gemma zelf; onzin is er met de hand uitgehaald. De 31 m
 (nu 208 van 213), dus dat laatste getal zegt niets meer over nieuwe zinnen. Gemma past ook niet in een webapp op een iPhone, vanwege de
 download en het geheugen. In een echte app kan het later alsnog: het hoeft dan alleen dezelfde `Order` terug te geven.
 
+Nagekeken op 26 december 2026: Gemma 4 is nog steeds de nieuwste algemene versie. De twee grootste (31B en 26B A4B) draaien gratis
+bij Google via de Gemini API, maar dan gaan je vragen naar Google, en in Europa mag een app voor gebruikers daar alleen de
+betaalde variant voor gebruiken. EmbeddingGemma 2 (740M, tekst en beeld) is te groot voor een serverfunctie van 256 MB. De app
+gebruikt daarom geen Gemma.
+
+
 # 4. De kleermaker (3D)
 
 Voor 3D moet de app weten waar de hals, oksels, boorden en zoom zitten. Een netwerk van 991.477 getallen

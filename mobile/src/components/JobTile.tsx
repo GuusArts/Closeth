@@ -14,7 +14,7 @@ import { Icon } from "./Icon";
 const KIND: Record<string, HangerKind> = { bottom: "clips", accessory: "hook" };
 
 /** Een stuk in de ophangrij: eerst je foto aan een hanger, en zodra het klaar is het uitgeknipte stuk zelf. */
-export function JobTile({ job, width }: { job: Job; width: number }) {
+export function JobTile({ job, width, bare }: { job: Job; width: number; /** Alleen het stuk aan de hanger; de tekst staat er dan naast. */ bare?: boolean }) {
   const ready = job.state === "done" && Boolean(job.item?.cutout_path), failed = job.state === "failed";
   const drop = useSharedValue(0), swing = useSharedValue(0), shown = useSharedValue(ready ? 1 : 0);
 
@@ -71,26 +71,26 @@ export function JobTile({ job, width }: { job: Job; width: number }) {
             </Animated.View>
           )}
         </Animated.View>
-        <View style={styles.caption}>
+        {!bare && <View style={styles.caption}>
           {job.state === "busy" && <ActivityIndicator size="small" color={colors.muted} style={{ transform: [{ scale: 0.75 }] }} />}
           {unsure && <View style={styles.unsure} />}
           {failed && <Icon name={job.item ? "edit" : "reanalyse"} size={15} color={colors.ink} weight="bold" />}
           <Text style={[ready || failed ? type.bodyMedium : type.small, { flexShrink: 1, fontSize: 14, lineHeight: 18, textAlign: "center" }]} numberOfLines={ready ? 2 : 1}>
             {label}
           </Text>
-        </View>
-        {failed && job.error && (
+        </View>}
+        {failed && job.error && !bare && (
           <Text style={[type.small, { color: colors.muted, textAlign: "center" }]} numberOfLines={3}>
             {job.error}
           </Text>
         )}
       </Pressable>
-      {rough && job.item && (
+      {rough && job.item && !bare && (
         <Pressable accessibilityRole="button" hitSlop={6} onPress={() => router.push({ pathname: "/item/[id]", params: { id: job.item!.id, zoek: "1" } })} style={styles.better}>
           <Text style={[type.link, { fontSize: 13, lineHeight: 18 }]}>Betere foto</Text>
         </Pressable>
       )}
-      {failed && (
+      {failed && !bare && (
         <Pressable accessibilityRole="button" accessibilityLabel="Uit de rij halen" hitSlop={8} onPress={() => dismissJob(job.id)} style={styles.drop}>
           <Icon name="close" size={14} color={colors.ink} weight="bold" />
         </Pressable>

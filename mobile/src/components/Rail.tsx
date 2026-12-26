@@ -86,12 +86,25 @@ export function Rail({ spot, grid, width, items, index, onPick, onOpen, pinned, 
   useEffect(() => {
     const grown = count.current !== items.length;
     count.current = items.length;
-    if (seen.current === index) return;
+    if (!grown && seen.current === index) return;
     const way = index > seen.current ? 1 : -1;
     let settling: ReturnType<typeof setTimeout> | undefined;
     seen.current = index;
-    goal.current = grown ? null : index;
-    if (grown) return scroller.current?.scrollTo({ x: index * step, animated: false });
+    goal.current = index;
+    if (grown) {
+      // Een browser houdt bij een extra stuk het oude in het midden; wij willen het gekozen stuk daar.
+      const put = () => scroller.current?.scrollTo({ x: index * step, animated: false });
+      put();
+      const again = setTimeout(put, 60);
+      const last = setTimeout(() => {
+        put();
+        goal.current = null;
+      }, 260);
+      return () => {
+        clearTimeout(again);
+        clearTimeout(last);
+      };
+    }
     const timer = setTimeout(() => {
       scroller.current?.scrollTo({ x: index * step, animated: true });
       tick();

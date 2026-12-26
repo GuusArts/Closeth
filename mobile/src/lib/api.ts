@@ -188,6 +188,27 @@ export function suggestOutfits(wish: Wish & { pins?: string[]; today?: string; s
   return invoke<{ outfits: Suggested[] }>("rate-outfit", { suggest: true, ...wish });
 }
 
+/** Een stuk uit de winkel naast je eigen kast. */
+export interface Judged {
+  id: string;
+  /** Met hoeveel van je eigen stukken het samengaat, en met hoeveel we het vergeleken. */
+  goes: number;
+  of: number;
+  /** Een eigen stuk van dezelfde soort en kleur. */
+  twin: { id: string; name: string } | null;
+  /** De beste outfits ermee, uit je eigen kast. */
+  outfits: { item_ids: string[]; score: number | null }[];
+}
+
+/** Past dit bij wat je al hebt? Hooguit vier stukken tegelijk. */
+export async function judgeItems(ids: string[], season: Season): Promise<Judged[]> {
+  for (let round = 0; round < 12; round++) {
+    const res = await invoke<{ pending?: number; verdicts?: Judged[] }>("rate-outfit", { judge: ids, season });
+    if (res.verdicts) return res.verdicts;
+  }
+  throw new AppError("Het vergelijken met je kast duurt te lang. Probeer het later nog eens.");
+}
+
 export interface ShopIdea {
   name: string;
   category: Category;

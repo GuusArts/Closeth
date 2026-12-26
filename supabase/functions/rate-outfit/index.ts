@@ -6,8 +6,12 @@
 // POST { suggest: true, pins?, want?, avoid?, occasion?, season?, temperature?, wet?, feel?, today?, seen?, count? }
 // want: rijtjes id's waar er telkens een van bij moet; avoid: id's die nu niet mogen. Wat in de was zit doet niet mee.
 // Antwoord: { outfits: [{ item_ids, feedback }] }, beste eerst. Er wordt niets bewaard.
+//
+// POST { judge: string[], season? } voor stukken uit de winkel: past dit bij wat je al hebt?
+// Antwoord: { pending: n } of { verdicts: [{ id, goes, of, twin, outfits: [{ item_ids, score }] }] }
 import { additions, feedback, type FeedbackItem } from "../_shared/fit/feedback.ts";
 import { canRate, FIT_VERSION } from "../_shared/fit/score.ts";
+import { judge } from "../_shared/fit/judge.ts";
 import { ensureVectors, PER_REQUEST } from "../_shared/fit/vectors.ts";
 import { type Piece, suggest } from "../_shared/fit/suggest.ts";
 import { HttpError, serve } from "../_shared/http.ts";
@@ -65,6 +69,22 @@ serve(async (req) => {
         return { item_ids: items.map((i) => i.id), feedback: rated.length >= 2 ? { ...feedback(rated, mine), adds: additions(rated, mine) } : null };
       }),
     };
+  }
+
+  if (Array.isArray(body.judge)) {
+    const asked = uuids(body.judge, 4);
+    if (!asked.length) return { verdicts: [] };
+    const [{ data, error }, liking] = await Promise.all([
+      supabase.from("clothing_items").select(`${FIELDS}, warmth, last_worn, fabric`).not("category", "is", null)
+        .or(`owned.eq.true,id.in.(${asked.join(",")})`).limit(400),
+      loadTaste(supabase),
+    ]);
+    if (error) throw error;
+    const all = (data ?? []) as unknown as (Piece & Row)[], pieces = all.filter((i) => asked.includes(i.id));
+    const pending = await ensureVectors(supabase, auth, pieces);
+    if (pending > 0) return { pending };
+    const mine = all.filter((i) => i.owned !== false), season = SEASONS.includes(body.season) ? body.season : undefined;
+    return { pending: 0, verdicts: pieces.map((p) => judge(p, mine, season, (ids) => (liking.forbidden(ids) ? undefined : liking.score(ids)))) };
   }
 
   let ids: string[] = Array.isArray(body.item_ids) ? body.item_ids : [];

@@ -9,10 +9,13 @@ Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
   zwart", "iets warmers", "niet die jas", "mijn grijze trui zit in de was". Dat begrijpt de telefoon zelf, zonder internet en zonder taalmodel.
 - **Dit doe ik aan.** Een tik noteert wat je draagt; voor morgen legt dezelfde knop je kleren klaar. Wat in de was zit komt
   niet in een voorstel. Bij Outfits staat wat je bewaarde en, onder Gedragen, wat je per dag aanhad.
-- **Je kast in de balk onderin.** Vandaag, Kast, toevoegen, Outfits en Winkel. Jouw gegevens zitten achter het poppetje rechtsboven.
-- **Kleding uit de winkel.** Achter de plus in de balk onderin zoek je bij heel veel winkels tegelijk, of je plakt een
-  link, een foto of de stijlcode van het label (zoals DD1391-100). Tik op een stuk en Closeth zoekt de mooiste losse productfoto, knipt en strijkt die, en hangt hem op:
-  meteen in je kast, of op proef aan het rek tussen je eigen kleren.
+- **Je kast in de balk onderin.** Vandaag, Kast, toevoegen, Outfits en Shoppen. Jouw gegevens zitten achter het poppetje rechtsboven.
+- **Shoppen.** Een eigen tabblad voor als je in de winkel staat of online kijkt. Maak een foto, plak een link of typ de
+  stijlcode van het label (zoals DD1391-100), en het stuk hangt op proef. Closeth legt het naast je eigen kleren en zegt
+  Doen, Twijfel, Laat maar hangen of Heb je al zoiets, met hoeveel van je stukken het samengaat, de mooiste outfit ermee en
+  wat alles op proef samen kost. Het oordeel komt van het eigen pasmodel, niet van een taalmodel.
+- **Kleding die je al hebt.** Achter de plus in de balk onderin zoek je bij heel veel winkels tegelijk naar wat er al in je
+  kast hangt. Tik op een stuk en Closeth zoekt de mooiste losse productfoto, knipt en strijkt die, en hangt hem op.
 - **Elke stof gedraagt zich anders.** Elk stuk heeft een stof (denim, brei, leer, satijn en nog negen). Die bepaalt hoe het
   gestreken wordt, hoe het aan de hanger zwaait en hoe stijf het in 3D valt. Klopt hij niet, dan kies je hem zelf bij Bewerk.
 - **Eigen foto's.** Klik door met de camera, of kies een stapel foto's: elke foto is een nieuw stuk. Uitknippen,

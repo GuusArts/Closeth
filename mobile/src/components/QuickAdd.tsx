@@ -5,18 +5,17 @@ import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } fr
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Alert } from "@/lib/alert";
-import { errorMessage, formatPrice, pickImages, type PickSource } from "@/lib/api";
+import { errorMessage, formatPrice } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { useWardrobeChanges } from "@/lib/changes";
 import { click } from "@/lib/feel";
 import { findProducts, type Gender, readLink, thumb } from "@/lib/find";
+import { grabPasted, grabPhoto } from "@/lib/grab";
 import { hangPhotos, hangProduct, type Job, retryJob, useIntake } from "@/lib/intake";
 import { basics, nudge } from "@/lib/nudge";
 import { openOutside } from "@/lib/outside";
-import { readPasted } from "@/lib/pasted";
 import { linkIn, type Product } from "@/lib/product";
-import { closeQuick, useQuick } from "@/lib/quick";
+import { closeQuick, type Grabbed, type Place, useQuick } from "@/lib/quick";
 import { hangOnRack } from "@/lib/rack-request";
 import { supabase } from "@/lib/supabase";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
@@ -46,11 +45,11 @@ const worn = (p: Product) => p.clean !== undefined && p.clean < 0.7;
 
 /** De lade achter de plus: zoek, plak of fotografeer iets, tik erop, en het hangt. Passen gaat meteen door naar het rek. */
 export function QuickAdd() {
-  const { open, query, turn } = useQuick();
+  const { open, query, photo, note, place, turn } = useQuick();
   const { height } = useWindowDimensions();
   return (
     <Sheet open={open} onClose={closeQuick} style={{ height: Math.round(height * 0.9), paddingBottom: 0, paddingTop: space.lg }}>
-      {turn > 0 && <Quick key={turn} first={query} open={open} />}
+      {turn > 0 && <Quick key={turn} start={{ query, photo, note }} place={place} open={open} />}
     </Sheet>
   );
 }
@@ -70,14 +69,14 @@ function useCloset() {
   return items;
 }
 
-function Quick({ first, open }: { first?: string; open: boolean }) {
+function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boolean }) {
   const userId = useUserId();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const closet = useCloset();
   const jobs = useIntake();
-  const [text, setText] = useState(first ?? "");
-  const [found, setFound] = useState<Found>(first ? { kind: "busy" } : { kind: "start" });
+  const [text, setText] = useState(start.query ?? "");
+  const [found, setFound] = useState<Found>(start.query || start.photo ? { kind: "busy" } : start.note ? { kind: "note", text: start.note } : { kind: "start" });
   /** true: het hangt al in je kast. false: eerst passen. */
   const [choice, setChoice] = useState<boolean>();
   const [gender, setGender] = useState<Gender>();
@@ -86,22 +85,14 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
   /** Wat je hier al ophing: het adres of de foto, en de plek in de ophangrij. */
   const [taken, setTaken] = useState<Record<string, string>>({});
   const [trying, setTrying] = useState<string>();
-  const asked = useRef(0), typed = useRef(first ?? "");
-  // Met een lege kast heb je niets om bij te passen; dan hang je eerst op wat je al hebt.
-  const own = choice ?? (closet !== undefined && closet.length < 3);
+  const asked = useRef(0), typed = useRef(start.query ?? "");
+  const shopping = place === "shop";
+  // Zoek je iets voor een gat aan je rek, dan pas je het eerst. Met een lege kast heb je niets om bij te passen.
+  const own = !shopping && (choice ?? (place === "kast" || (closet !== undefined && closet.length < 3)));
+  /** Je blijft hier en tikt er zo nog een paar bij; ze hangen vast op. */
+  const many = own || shopping;
 
-  useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((kept) => {
-        const { own: o, gender: g } = JSON.parse(kept ?? "{}") as { own?: boolean; gender?: Gender };
-        setChoice(o);
-        setGender(g);
-        if (first) search({ query: first, gender: g });
-      })
-      .catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const remember = (next: { own?: boolean; gender?: Gender }) => AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => undefined);
+  const remember = (next: { gender?: Gender }) => AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => undefined);
 
   async function search(ask: { query?: string; photo?: string; gender?: Gender }) {
     const nth = ++asked.current;
@@ -127,32 +118,12 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
     setFound({ kind: "start" });
   }
 
-  // Zoekt vanzelf zodra je even stopt met typen.
-  const settle = useEffectEvent((value: string) => {
-    if (value === typed.current) return;
-    typed.current = value;
-    if (/^https?:\/\//i.test(value)) return follow(value);
-    if (value.length >= 3) search({ query: value, gender });
-  });
-  useEffect(() => {
-    const value = text.trim(), timer = setTimeout(() => settle(value), PAUSE);
-    return () => clearTimeout(timer);
-  }, [text]);
-
   function onType(value: string) {
     setSnap(undefined);
     setText(value);
     if (!value.trim()) clear();
   }
-  function submit(value: string) {
-    const v = value.trim();
-    if (!v) return;
-    typed.current = v;
-    setSnap(undefined);
-    setText(v);
-    if (linkIn(v)) follow(v);
-    else search({ query: v, gender });
-  }
+  const submit = (value: string) => value.trim() && begin({ query: value.trim() });
 
   /** Een link is al een keuze: dat stuk gaat meteen aan de hanger. */
   async function follow(value: string) {
@@ -166,7 +137,9 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
     if (nth !== asked.current) return;
     if (product) {
       setFound({ kind: "list", products: [product], searchUrl: link });
-      return take(product);
+      take(product);
+      if (shopping) closeQuick();
+      return;
     }
     if (Platform.OS !== "web") {
       // Deze winkel wil een echte browser: dan bladeren we er gewoon heen, met de ophangknop eronder.
@@ -176,54 +149,69 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
     setFound({ kind: "note", text: "Deze winkel laat zich niet uitlezen. Maak een schermafdruk van de productfoto en kies die hier bij Foto." });
   }
 
-  async function paste() {
-    click();
-    let copied;
-    try {
-      copied = await readPasted();
-    } catch {
-      return setFound({ kind: "note", text: "Plakken mag niet van je browser. Houd het zoekveld ingedrukt en kies Plak." });
-    }
-    if (copied.image) return look(copied.image);
-    if (copied.text?.trim()) return submit(copied.text.trim().slice(0, 1500));
-    setFound({ kind: "note", text: "Er is nog niets gekopieerd. Kopieer een link of een foto uit een winkel en tik nog eens." });
-  }
-
   function look(photo: string) {
     typed.current = "";
     setText("");
     setSnap(photo);
     search({ photo });
   }
-  async function pick(source: PickSource) {
-    try {
-      const [photo] = await pickImages(source, 1);
-      if (photo) look(photo);
-    } catch (err) {
-      setFound({ kind: "note", text: errorMessage(err) });
+  /** Verder met een foto, een link, een zoekwoord of een melding. */
+  function begin({ photo, query, note }: Grabbed, g = gender) {
+    if (photo) return look(photo);
+    if (note) return setFound({ kind: "note", text: note });
+    if (query && linkIn(query)) return follow(query);
+    if (query) {
+      typed.current = query;
+      setText(query);
+      setSnap(undefined);
+      search({ query, gender: g });
     }
   }
-  function photograph() {
+
+  useEffect(() => {
+    AsyncStorage.getItem(KEY)
+      .then((kept) => {
+        const { gender: g } = JSON.parse(kept ?? "{}") as { gender?: Gender };
+        setGender(g);
+        begin(start, g);
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Zoekt vanzelf zodra je even stopt met typen.
+  const settle = useEffectEvent((value: string) => {
+    if (value === typed.current) return;
+    typed.current = value;
+    if (/^https?:\/\//i.test(value)) return follow(value);
+    if (value.length >= 3) search({ query: value, gender });
+  });
+  useEffect(() => {
+    const value = text.trim(), timer = setTimeout(() => settle(value), PAUSE);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  async function grab(what: () => Promise<Grabbed | undefined>) {
     click();
-    // Een telefoonbrowser vraagt zelf al of je de camera of je foto's wilt.
-    if (Platform.OS === "web") return pick("library");
-    Alert.alert("Zoek met een foto", "Van het stuk zelf, of een schermafdruk uit een winkel.", [
-      { text: "Camera", onPress: () => pick("camera") },
-      { text: "Galerij", onPress: () => pick("library") },
-      { text: "Annuleren", style: "cancel" },
-    ]);
+    const got = await what();
+    if (got) begin(got);
   }
+  const paste = () => grab(grabPasted), photograph = () => grab(grabPhoto);
 
   function hang(key: string, id: string) {
     click();
     setTaken((v) => ({ ...v, [key]: id }));
-    if (!own) setTrying(id);
+    if (!many) setTrying(id);
   }
   const take = (product: Product) => {
-    if (own && taken[product.url]) return;
+    if (many && taken[product.url]) return;
     hang(product.url, hangProduct(userId, product, own));
   };
-  const takeSnap = () => snap && !taken[snap] && hang(snap, hangPhotos(userId, [[snap]], own)[0]);
+  function takeSnap() {
+    if (!snap || taken[snap]) return;
+    hang(snap, hangPhotos(userId, [[snap]], own)[0]);
+    if (shopping) closeQuick();
+  }
 
   const job = jobs.find((j) => j.id === trying), tried = open && job?.state === "done" ? job.item : undefined;
   useEffect(() => {
@@ -235,7 +223,9 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
     return () => clearTimeout(timer);
   }, [tried]);
 
-  const cell = (width - PAGE * 2 - space.sm * (COLS - 1)) / COLS, tip = closet && nudge(closet), added = own ? Object.keys(taken).length : 0;
+  /** Nog niets om mee te zoeken: dan staan de manieren om te beginnen er. */
+  const idle = found.kind === "start" || (found.kind === "note" && !text.trim() && !snap);
+  const cell = (width - PAGE * 2 - space.sm * (COLS - 1)) / COLS, tip = closet && nudge(closet), added = many ? Object.keys(taken).length : 0;
   return (
     <>
       <View style={styles.head}>
@@ -249,7 +239,7 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
         <Fitting job={job} onMore={() => setTrying(undefined)} />
       ) : (
         <>
-          <View role="tablist" style={styles.switch}>
+          {!shopping && <View role="tablist" style={styles.switch}>
             {[false, true].map((mine) => (
               <Pressable
                 key={String(mine)}
@@ -258,14 +248,13 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
                 onPress={() => {
                   click();
                   setChoice(mine);
-                  remember({ own: mine, gender });
                 }}
                 style={[styles.side, own === mine && styles.sideOn]}
               >
                 <Text style={[type.h3, own !== mine && { color: colors.muted }]}>{mine ? "Heb ik al" : "Eerst passen"}</Text>
               </Pressable>
             ))}
-          </View>
+          </View>}
 
           <View style={styles.field}>
             {snap ? <Image source={{ uri: snap }} style={styles.snap} contentFit="cover" /> : <Icon name="search" size={20} color={colors.muted} weight="regular" />}
@@ -286,7 +275,7 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
                 <Icon name="close" size={18} color={colors.ink} weight="regular" />
               </Pressable>
             )}
-            {!text && !snap && found.kind !== "start" && (
+            {!text && !snap && !idle && (
               <Pressable accessibilityRole="button" accessibilityLabel="Zoek met een foto" onPress={photograph} style={styles.inField}>
                 <Icon name="camera" size={21} color={colors.ink} weight="regular" />
               </Pressable>
@@ -294,23 +283,28 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
           </View>
 
           <ScrollView style={styles.body} contentContainerStyle={{ gap: space.lg, paddingBottom: insets.bottom + (added ? 96 : space.xl) }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-            {found.kind === "start" && (
+            {found.kind === "note" && idle && (
+              <View style={styles.note}>
+                <Text style={type.body}>{found.text}</Text>
+              </View>
+            )}
+            {idle && (
               <Animated.View entering={FadeIn.duration(200)} style={{ gap: space.lg }}>
                 <View style={{ flexDirection: "row", gap: space.md }}>
                   <Way icon="camera" label="Foto" hint="van het stuk of je scherm" onPress={photograph} />
                   <Way icon="paste" label="Plak" hint="een link uit een winkel" onPress={paste} />
                 </View>
-                <Text style={[type.small, { color: colors.muted, marginTop: -space.xs }]}>Sta je in de winkel? Typ de code van het label, dan zoek ik precies dat stuk.</Text>
-                {tip && (
+                <Text style={[type.small, { color: colors.muted, marginTop: -space.xs }]}>Met de code van het label zoek ik precies dat stuk.</Text>
+                {tip && !shopping && (
                   <View style={{ gap: 3, marginTop: space.xs }}>
                     <Text style={type.h2}>{tip.title}</Text>
                     <Text style={[type.body, { color: colors.muted }]}>{tip.text}</Text>
                   </View>
                 )}
                 <ChipRow wrap>
-                  {closet && basics(closet).map((b) => <Chip key={b} label={b} onPress={() => submit(b.toLowerCase())} />)}
+                  {closet && !shopping && basics(closet).map((b) => <Chip key={b} label={b} onPress={() => submit(b.toLowerCase())} />)}
                 </ChipRow>
-                <Pressable
+                {!shopping && <Pressable
                   accessibilityRole="button"
                   onPress={() => {
                     closeQuick();
@@ -319,11 +313,11 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
                   style={styles.plain}
                 >
                   <Text style={type.link}>Zelf foto&apos;s maken van je kleren</Text>
-                </Pressable>
+                </Pressable>}
               </Animated.View>
             )}
 
-            {found.kind !== "start" && !snap && !/^https?:/i.test(text) && !("exact" in found && found.exact) && (
+            {!idle && !snap && !/^https?:/i.test(text) && !("exact" in found && found.exact) && (
               <ChipRow>
                 {GENDERS.map((g) => (
                   <Chip
@@ -332,7 +326,7 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
                     selected={gender === g.key}
                     onPress={() => {
                       setGender(g.key);
-                      remember({ own: choice, gender: g.key });
+                      remember({ gender: g.key });
                       if (text.trim()) search({ query: text.trim(), gender: g.key });
                     }}
                   />
@@ -351,7 +345,7 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
             )}
 
             {found.kind === "busy" && <Waiting cell={cell} />}
-            {found.kind === "note" && (
+            {found.kind === "note" && !idle && (
               <View style={styles.note}>
                 <Text style={type.body}>{found.text}</Text>
                 {found.url && (
@@ -370,7 +364,7 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
                       <Text style={[type.small, styles.worn, i > 0 && { marginTop: space.sm }]}>Gedragen op de foto. Vind ik er geen losse foto bij, dan knipt hij minder netjes uit.</Text>
                     )}
                     <Animated.View entering={FadeInDown.delay(Math.min(i, 9) * 32).duration(240)}>
-                      <Tile product={p} width={cell} job={jobs.find((j) => j.id === taken[p.url])} taken={own && Boolean(taken[p.url])} onPress={() => take(p)} />
+                      <Tile product={p} width={cell} job={jobs.find((j) => j.id === taken[p.url])} taken={many && Boolean(taken[p.url])} onPress={() => take(p)} />
                     </Animated.View>
                   </Fragment>
                 ))}
@@ -380,7 +374,7 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
 
           {added > 0 && (
             <Animated.View entering={FadeInDown.springify().damping(18).stiffness(170).mass(1)} exiting={FadeOut.duration(120)} style={[styles.foot, { bottom: insets.bottom + space.md }]}>
-              <Text style={[type.h3, { flex: 1, color: colors.onInk }]}>{added === 1 ? "1 stuk hangt zo in je kast" : `${added} stukken hangen zo in je kast`}</Text>
+              <Text style={[type.h3, { flex: 1, color: colors.onInk }]}>{added === 1 ? "1 stuk hangt zo" : `${added} stukken hangen zo`} {shopping ? "op proef" : "in je kast"}</Text>
               <Pressable accessibilityRole="button" onPress={closeQuick} style={({ pressed }) => [styles.ready, pressed && { transform: [{ scale: 0.96 }] }]}>
                 <Text style={type.h3}>Klaar</Text>
               </Pressable>

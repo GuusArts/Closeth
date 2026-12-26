@@ -228,7 +228,7 @@ function RailScreen() {
         hang(list);
         // Eerlijk zijn als er niets hangt dat echt voor sporten bedoeld is.
         if (/sport/i.test(wish.occasion ?? "") && !list.some((i) => i.formality === "sport"))
-          setNote((v) => v ?? { text: "nog geen sportkleding in je kast, zoek iets", onPress: () => openQuick("sportbroek") });
+          setNote((v) => v ?? { text: "nog geen sportkleding in je kast, zoek iets", onPress: () => openQuick("sportbroek", "rek") });
       }
     } catch {
       grab(spots);
@@ -365,7 +365,7 @@ function RailScreen() {
   function obey(o: Order) {
     setSheet(null);
     setNote(null);
-    if (o.act === "search") return openQuick(o.query);
+    if (o.act === "search") return openQuick(o.query, "rek");
     if (o.act === "show") return router.navigate({ pathname: "/closet", params: { q: o.query } });
     if (o.act === "save") return complete ? void save() : setNote({ text: "er hangt nog geen hele outfit om te bewaren" });
     if (o.act === "wear") return complete && !settled ? void settle() : undefined;
@@ -383,7 +383,7 @@ function RailScreen() {
     }
     const missing = o.want.filter((w) => !owned.some((i) => matches(w, i))), want = o.want.filter((w) => !missing.includes(w));
     // "Ik wil een zwarte jas", en die heb je niet: dan zoeken we hem bij de winkels.
-    if (o.open && missing.length) return openQuick(o.query);
+    if (o.open && missing.length) return openQuick(o.query, "rek");
 
     // Een nieuwe dag of gelegenheid begint opnieuw; anders komt het bij wat je al vroeg.
     const fresh = Boolean(o.day || o.occasion), old = fresh ? undefined : today.asked, said = o.feel || o.temperature !== undefined || o.wet || want.length || o.avoid.length;
@@ -405,7 +405,7 @@ function RailScreen() {
     if (!held.length) setExtraIds([]);
     suggest({ wish: wishOf(next), spots: held, fixed: held.flatMap((spot) => pick(spot) ?? []) });
     const dirty = want.find((w) => owned.filter((i) => matches(w, i)).every((i) => i.in_wash));
-    if (missing.length) setNote({ text: `geen ${sayWant(missing[0])} in je kast, zoek er een`, onPress: () => openQuick(sayWant(missing[0])) });
+    if (missing.length) setNote({ text: `geen ${sayWant(missing[0])} in je kast, zoek er een`, onPress: () => openQuick(sayWant(missing[0]), "rek") });
     else if (dirty) setNote({ text: `je ${sayWant(dirty)} zit nog in de was` });
   }
 
@@ -484,7 +484,7 @@ function RailScreen() {
                   onOpen={open}
                   pinned={pins.includes(spot)}
                   onPin={() => pin(spot)}
-                  onFill={empty ? undefined : () => openQuick(WANTED[spot])}
+                  onFill={empty ? undefined : () => openQuick(WANTED[spot], "rek")}
                   delay={i * STAGGER}
                 />
               ),
