@@ -199,6 +199,8 @@ Een productfoto is scherper en rechter dan een foto van je bed, dus daar gaat he
 - `closer` in `catalog.ts` vraagt de winkel alleen het deel van de foto waar het stuk op staat, zodat alle pixels naar de stof gaan.
 - `plain.ts` gebruikt de egale achtergrond: resten daarvan gaan weg, en witte strepen of zolen van schoenen komen terug.
 - Er wordt zachter gestreken (`care(stof, true)`), want de winkel heeft het al gedaan.
+- **Kleur:** een winkel schrijft zelf op welke foto bij welke kleur hoort. Foto's van een andere kleur doen niet mee (`readFile`). Van 76 stukken
+  die in meer kleuren te koop zijn, zat er eerst bij 42 een verkeerde kleur tussen de gekozen foto's, nu bij geen.
 - **Patroon:** het netwerk leerde van gewone foto's en ziet op een gladde productfoto te vaak iets wat er niet is. De naam van de winkel
   gaat daarom voor ("gestreept", "ruit"); zonder zo'n woord telt het netwerk alleen als het minstens 60% zeker is (`shopPattern`), en anders
   is het effen. Op 129 winkelfoto's kregen eerst 20 van de 48 effen stukken een patroon, nu 2. Van de stukken mét patroon klopt nu 72 van de 81, dat was 60.
