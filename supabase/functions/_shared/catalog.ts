@@ -231,7 +231,9 @@ export async function sortShots(images: string[], like?: string, sizes?: Map<str
   // De foto waar je op tikte krijgt voorrang: die verwacht je ook aan het rek.
   const name = (url: string) => url.split("?")[0].split("/").at(-1);
   const worth = (s: Shot | undefined, i: number) => (s ? s.clean - 0.6 * Math.max(0, Math.min(1, want ? apart(s.tone, want.tone) - 0.5 : 0)) - 0.02 * i + (like && name(all[i]) === name(like) ? 0.2 : 0) : -1);
-  const order = all.map((url, i) => ({ url, shot: shots[i], w: worth(shots[i], i), clean: shots[i]?.clean ?? 0 })).sort((a, b) => b.w - a.w);
+  // Een foto met iemand erin in een heel andere kleur is bijna zeker een andere variant: die doet niet mee.
+  const same = (s: Shot | undefined, url: string) => !s || !want || s.clean >= 0.7 || (like && name(url) === name(like)) || apart(s.tone, want.tone) <= 1;
+  const order = all.map((url, i) => ({ url, shot: shots[i], w: worth(shots[i], i), clean: shots[i]?.clean ?? 0 })).filter((o) => same(o.shot, o.url)).sort((a, b) => b.w - a.w);
   return { images: order.map((o) => closer(o.url, o.shot, sizes?.get(o.url))), clean: order[0]?.clean ?? 0, tone: want?.tone };
 }
 
@@ -264,8 +266,13 @@ const whole = (src: string) => (src.startsWith("//") ? `https:${src}` : src);
 export async function readFile(file: File, link: URL, like?: string): Promise<{ title: string; brand?: string; material?: string; images: string[]; clean: number; tone?: number[] } | undefined> {
   const images = [...new Set((file.images ?? []).filter((s) => typeof s === "string").map(whole))].filter((s) => s.startsWith("https:"));
   if (!file.title || !images.length) return undefined;
-  const id = link.searchParams.get("variant"), own = file.variants?.find((v) => String(v.id) === id)?.featured_image?.src;
+  const name = (url: string) => url.split("?")[0].split("/").at(-1), all = file.variants ?? [];
+  const id = link.searchParams.get("variant") ?? String(all.find((v) => like && v.featured_image?.src && name(v.featured_image.src) === name(like))?.id ?? "");
+  const own = all.find((v) => String(v.id) === id)?.featured_image?.src;
+  // De winkel zegt zelf welke foto bij welke kleur hoort. Tik je op de camel jas, dan mag de paarse er niet tussen zitten.
+  const mine = new Set(own ? sameColor(file, id).map((v) => v.id) : []), good = new Set(all.flatMap((v) => (mine.has(v.id) && v.featured_image?.src ? [name(v.featured_image.src)] : [])));
+  const wrong = new Set(own ? all.flatMap((v) => (!mine.has(v.id) && v.featured_image?.src && !good.has(name(v.featured_image.src)) ? [name(v.featured_image.src)] : [])) : []);
   const sizes = new Map((file.media ?? []).flatMap((m) => (m.src && m.width && m.height ? [[whole(m.src), { width: m.width, height: m.height }] as const] : [])));
-  const sorted = await sortShots(images, own ? whole(own) : like ?? images[0], sizes);
+  const sorted = await sortShots(images.filter((s) => !wrong.has(name(s))), own ? whole(own) : like ?? images[0], sizes);
   return { title: file.title, brand: file.vendor || undefined, material: madeOf(file.description ?? ""), ...sorted };
 }

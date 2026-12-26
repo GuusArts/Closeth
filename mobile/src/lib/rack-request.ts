@@ -16,7 +16,9 @@ const tell = () => listeners.forEach((l) => l());
 export function hangOnRack(items: ClothingItem[], build = false) {
   waiting = { items, build };
   tell();
-  router.dismissTo("/(tabs)");
+  // Vanaf elk scherm en elk tabblad naar het rek: eerst terug naar de balk onderin, dan naar Vandaag.
+  if (router.canDismiss()) router.dismissAll();
+  router.navigate("/");
 }
 
 export function takeRackRequest() {

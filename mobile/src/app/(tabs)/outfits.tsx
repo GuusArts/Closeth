@@ -69,7 +69,7 @@ export default function Outfits() {
               icon="outfits"
               title="Nog geen outfits bewaard"
               text="Hangt er iets moois aan het rek? Bewaar het met het vlaggetje bovenaan. Dan vind je het hier terug."
-              action={<Button label="Naar het rek" icon="wardrobe" onPress={() => router.navigate("/(tabs)")} />}
+              action={<Button label="Naar het rek" icon="wardrobe" onPress={() => router.navigate("/")} />}
             />
           )
         }

@@ -63,7 +63,7 @@ export function WornDays() {
         icon="log"
         title="Nog niets gedragen"
         text="Tik op het rek op 'Dit doe ik aan'. Dan zie je hier wat je vaak draagt, wat blijft hangen en wat in de was moet."
-        action={<Button label="Naar het rek" icon="wardrobe" onPress={() => router.navigate("/(tabs)")} />}
+        action={<Button label="Naar het rek" icon="wardrobe" onPress={() => router.navigate("/")} />}
       />
     );
   }

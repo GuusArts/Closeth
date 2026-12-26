@@ -64,7 +64,9 @@ export function readTitle(title: string): Hint {
 
 /** Productnaam zonder merk ervoor en maat, kleurcode of winkelnaam erachter. */
 export function tidyTitle(title: string, brand?: string | null): string {
-  let t = title.replace(/\s+/g, " ").split(/\s[|•–—]\s/)[0].trim();
+  // "Miss | Wollen jas": het deel waar het kledingstuk in staat telt, niet de naam ervoor.
+  const parts = title.replace(/\s+/g, " ").split(/\s[|•–—]\s/).map((p) => p.trim()).filter(Boolean);
+  let t = parts.find((p) => readTitle(p).type) ?? parts[0] ?? title.trim();
   if (brand && t.toLowerCase().startsWith(brand.toLowerCase() + " ")) t = t.slice(brand.length).replace(/^[\s:,-]+/, "");
   // Maten horen er niet bij: "Jeans - 32W x 32L - Medium" en "Hoodie xxl" zijn een jeans en een hoodie.
   const size = String.raw`(?:(?:maat|size)\b.*|\d{2}w? ?[x/] ?\d{2}l?|(?:x{0,4}[sl]|m|small|medium|large|\d?x-?large|one size))`;
