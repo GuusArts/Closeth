@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { ItemStage } from "@/components/ItemStage";
+import { PieceChoice } from "@/components/PieceChoice";
 import { MiniLook } from "@/components/MiniLook";
 import { ScoreDot } from "@/components/ScoreDot";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -24,12 +25,13 @@ import { opinion, useVerdicts } from "@/lib/verdict";
 /** Een stuk dat je op proef hebt: zou je het kopen, en hoe draag je het met je eigen kleren? */
 export default function ShopItem() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: item, loading } = useItem(id);
+  const { data: item, loading, reload } = useItem(id);
   const { data: closet } = useItems();
   const verdict = useVerdicts(item?.category ? [id] : []).of(id);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState<"owned" | "delete" | null>(null);
+  const [taking, setTaking] = useState(false);
 
   if (loading && !item) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.ink} />;
   if (!item) return <Text style={[type.body, { padding: space.xl }]}>Dit stuk is er niet meer.</Text>;
@@ -71,7 +73,8 @@ export default function ShopItem() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ paddingHorizontal: PAGE, paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.xxxl, gap: space.md }}>
       <IconButton icon="back" accessibilityLabel="Terug" onPress={() => router.back()} />
-      <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={width - PAGE * 2} />
+      <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={width - PAGE * 2} busy={taking} />
+      <PieceChoice item={item} disabled={busy !== null} onBusy={setTaking} onTaken={reload} />
       <View style={styles.title}>
         <Text style={[type.display, { flex: 1 }]} accessibilityRole="header">
           {name}

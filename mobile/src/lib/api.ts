@@ -7,7 +7,7 @@ import { shrink } from "./shrink";
 import type { Bucket } from "./storage";
 import { supabase } from "./supabase";
 import type { Category, Season } from "./taxonomy";
-import type { ClothingItem, ItemPhoto, TryOnResult } from "./types";
+import type { ClothingItem, ItemPhoto, TryOnResult, Piece } from "./types";
 
 /** Fout met een Nederlandse, toonbare melding en optioneel HTTP-status. */
 export class AppError extends Error {
@@ -137,6 +137,9 @@ export async function classifyItem(itemId: string, opts: { keepFields?: boolean;
 
 /** Draait de gekozen foto een kwartslag verder en knipt hem opnieuw uit. */
 export const turnItem = (itemId: string) => invoke<{ ok: boolean }>("classify-item", { item_id: itemId, turn: true });
+
+/** Neemt een ander stuk van de gekozen foto: de broek in plaats van de schoen. */
+export const takePiece = (itemId: string, piece: Piece) => invoke<{ ok: boolean }>("classify-item", { item_id: itemId, piece });
 
 /** Strijkt de gekozen foto opnieuw, bijvoorbeeld omdat je een andere stof koos. */
 export const ironItem = (itemId: string) => invoke<{ ok: boolean }>("classify-item", { item_id: itemId, iron: true });

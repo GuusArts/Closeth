@@ -301,14 +301,11 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
                   style={({ pressed }) => [styles.scan, pressed && { transform: [{ scale: 0.98 }] }]}
                 >
                   <Icon name="scan" size={26} color={colors.onInk} weight="regular" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[type.h3, { color: colors.onInk }]}>Scan een label</Text>
-                    <Text style={[type.small, { color: colors.onInkMuted }]}>In de winkel, of van iets dat je al hebt</Text>
-                  </View>
+                  <Text style={[type.h3, { color: colors.onInk }]}>Scan een label</Text>
                 </Pressable>
                 <View style={{ flexDirection: "row", gap: space.md, marginTop: -space.xs }}>
-                  <Way icon="camera" label="Foto" hint="van het stuk of je scherm" onPress={photograph} />
-                  <Way icon="paste" label="Plak" hint="een link uit een winkel" onPress={paste} />
+                  <Way icon="camera" label="Foto" onPress={photograph} />
+                  <Way icon="paste" label="Plak link" onPress={paste} />
                 </View>
                 {tip && !shopping && (
                   <View style={{ gap: 3, marginTop: space.xs }}>
@@ -317,7 +314,7 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
                   </View>
                 )}
                 <ChipRow wrap>
-                  {closet && !shopping && basics(closet).map((b) => <Chip key={b} label={b} onPress={() => submit(b.toLowerCase())} />)}
+                  {closet && !shopping && basics(closet).slice(0, 4).map((b) => <Chip key={b} label={b} onPress={() => submit(b.toLowerCase())} />)}
                 </ChipRow>
                 {!shopping && <Pressable
                   accessibilityRole="button"
@@ -440,14 +437,11 @@ function Tile({ product, width, job, taken, onPress }: { product: Product; width
   );
 }
 
-function Way({ icon, label, hint, onPress }: { icon: IconName; label: string; hint: string; onPress: () => void }) {
+function Way({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${hint}`} onPress={onPress} style={({ pressed }) => [styles.way, pressed && { transform: [{ scale: 0.97 }] }]}>
-      <Icon name={icon} size={24} color={colors.ink} weight="regular" />
-      <View>
-        <Text style={type.h3}>{label}</Text>
-        <Text style={[type.small, { fontSize: 12, lineHeight: 16 }]}>{hint}</Text>
-      </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.way, pressed && { transform: [{ scale: 0.97 }] }]}>
+      <Icon name={icon} size={22} color={colors.ink} weight="regular" />
+      <Text style={type.h3}>{label}</Text>
     </Pressable>
   );
 }
@@ -486,8 +480,8 @@ const styles = StyleSheet.create({
   // Winkelfoto's zijn bijna altijd op wit; zo zie je geen balken.
   shown: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   check: { position: "absolute", right: 8, bottom: 8, width: 38, height: 38, borderRadius: 19, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" },
-  scan: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, borderRadius: radius.card, backgroundColor: colors.ink },
-  way: { flex: 1, minHeight: 100, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, justifyContent: "space-between", gap: space.md },
+  scan: { minHeight: 60, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.md, borderRadius: radius.card, backgroundColor: colors.ink },
+  way: { flex: 1, minHeight: 54, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, borderRadius: radius.card, backgroundColor: colors.surface },
   note: { padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, gap: space.xs },
   plain: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   mine: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },

@@ -10,7 +10,11 @@ import { OutfitCard } from "@/components/OutfitCard";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { StatusBadge } from "@/components/StatusBadge";
+import { PieceChoice } from "@/components/PieceChoice";
+import { Sheet } from "@/components/Sheet";
 import { WashLabel } from "@/components/WashLabel";
+import { Icon, type IconName } from "@/components/Icon";
+import { IconButton } from "@/components/IconButton";
 import { addPhotos, choosePhoto, classifyItem, errorMessage, filesOfItem, ironItem, MAX_PHOTOS, pickImages, type PickSource, turnItem } from "@/lib/api";
 import { PhotoFinder } from "@/components/PhotoFinder";
 import { PhotoStrip, photosOf } from "@/components/PhotoStrip";
@@ -19,10 +23,10 @@ import { wardrobeChanged } from "@/lib/changes";
 import { useItem, useOutfitsWith } from "@/lib/data";
 import { click, done } from "@/lib/feel";
 import { fabricOf } from "@/lib/fabric";
+import { plainName } from "@/lib/names";
 import { hangOnRack } from "@/lib/rack-request";
 import { forgetSignedUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
-import { FORMALITY_LABELS, type Season } from "@/lib/taxonomy";
 import { colors, fonts, PAGE, space, type } from "@/lib/theme";
 
 /** Zijn de woorden waar de stof uit volgt hetzelfde gebleven? */
@@ -36,7 +40,8 @@ export default function ItemDetail() {
   const [editing, setEditing] = useState(false);
   const stage = useWindowDimensions().width - PAGE * 2;
   const [fields, setFields] = useState<ItemFields | null>(null);
-  const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo" | "turn" | "wash">(null);
+  const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo" | "turn" | "wash" | "piece">(null);
+  const [fixing, setFixing] = useState(false);
   const [finding, setFinding] = useState(Boolean(zoek));
 
   if (loading && !item) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.ink} />;
@@ -58,12 +63,6 @@ export default function ItemDetail() {
     setBusy(null);
     setEditing(false);
     router.setParams({ unsure: undefined });
-    wardrobeChanged();
-  }
-
-  async function setSeasons(seasons: Season[]) {
-    const { error } = await supabase.from("clothing_items").update({ seasons }).eq("id", id);
-    if (error) Alert.alert("Opslaan mislukt", error.message);
     wardrobeChanged();
   }
 
@@ -124,6 +123,12 @@ export default function ItemDetail() {
     reload();
   }
 
+  /** Eerst de lade dicht: er kan maar een tegelijk open. */
+  function fix(what: () => void) {
+    setFixing(false);
+    setTimeout(what, 260);
+  }
+
   function askPhoto() {
     Alert.alert("Nog een foto", "Een andere ondergrond geeft vaak een mooiere uitsnede.", [
       { text: "Camera", onPress: () => addPhoto("camera") },
@@ -167,24 +172,33 @@ export default function ItemDetail() {
           ),
         }}
       />
-      <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={stage} onTurn={busy && busy !== "turn" ? undefined : turn} turning={busy === "turn"} />
-      <View style={{ marginTop: space.md, gap: space.sm }}>
-        <PhotoStrip
-          item={item}
-          disabled={busy !== null}
-          onAdd={askPhoto}
-          onSearch={() => setFinding(true)}
-          onChoose={async (p) => {
-            try {
-              await choosePhoto(id, p);
-            } catch (err) {
-              Alert.alert("Kiezen mislukt", errorMessage(err));
-            }
-            reload();
-          }}
-        />
-        {busy === "photo" && <Text style={type.small}>Foto uitknippen, strijken en vergelijken…</Text>}
-      </View>
+      <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={stage} busy={busy === "turn" || busy === "photo" || busy === "piece" || busy === "classify"} />
+      <Sheet open={fixing} onClose={() => setFixing(false)}>
+        <Text style={type.h2} accessibilityRole="header">
+          Foto verbeteren
+        </Text>
+        {photosOf(item).length > 1 && (
+          <PhotoStrip
+            item={item}
+            disabled={busy !== null}
+            onChoose={async (p) => {
+              setFixing(false);
+              try {
+                await choosePhoto(id, p);
+              } catch (err) {
+                Alert.alert("Kiezen mislukt", errorMessage(err));
+              }
+              reload();
+            }}
+          />
+        )}
+        <View>
+          <Fix icon="search" label="Zoek een mooiere foto" onPress={() => fix(() => setFinding(true))} />
+          <Fix icon="camera" label="Maak nog een foto" onPress={() => fix(askPhoto)} />
+          {item.cutout_path && <Fix icon="turn" label="Draai een kwartslag" onPress={() => fix(turn)} />}
+          <Fix icon="reanalyse" label="Bekijk hem opnieuw" onPress={() => fix(reclassify)} />
+        </View>
+      </Sheet>
       <PhotoFinder
         item={item}
         open={finding}
@@ -202,23 +216,29 @@ export default function ItemDetail() {
           <Button label="Opslaan" onPress={save} loading={busy === "save"} style={{ marginTop: space.xl }} />
         </View>
       ) : (
-        <>
-          {item.category && (
-            <View style={styles.main}>
-              <Button label="Kies hier een outfit bij" icon="wardrobe" onPress={() => hangOnRack([item], true)} />
-              {item.owned !== false && <Button label={item.in_wash ? "Weer schoon" : "In de was"} icon={item.in_wash ? "check" : "wash"} variant="secondary" onPress={wash} loading={busy === "wash"} />}
-              {item.in_wash && <Text style={[type.small, { textAlign: "center" }]}>Zit in de was en komt nu niet in een voorstel</Text>}
+        <View style={{ gap: space.lg, marginTop: space.lg }}>
+          <PieceChoice item={item} disabled={busy !== null} onBusy={(on) => setBusy(on ? "piece" : null)} onTaken={reload} />
+          <View style={{ gap: 2 }}>
+            <Text style={type.display} accessibilityRole="header">
+              {item.category || item.name ? plainName(item) : "Wat is dit?"}
+            </Text>
+            <Text style={type.small}>
+              {[item.name && item.name !== plainName(item) && item.name, item.in_wash ? "In de was" : item.last_worn ? `${item.times_worn}× gedragen, laatst ${dayLabel(item.last_worn)}` : "Nog niet gedragen"].filter(Boolean).join(" · ")}
+            </Text>
+          </View>
+          {item.ai_status !== "done" && (
+            <View style={{ gap: space.sm }}>
+              <StatusBadge status={item.ai_status} />
+              {item.ai_status === "failed" && item.ai_error && <Text style={[type.small, { color: colors.danger }]}>{item.ai_error}</Text>}
             </View>
           )}
-          <View style={{ marginTop: space.xl, marginBottom: item.ai_status === "done" ? 0 : space.md, gap: space.sm }}>
-            <StatusBadge status={item.ai_status} />
-            {item.ai_status === "failed" && item.ai_error && <Text style={[type.small, { color: colors.danger }]}>{item.ai_error}</Text>}
-          </View>
-          <WashLabel item={item} unsure={unsure?.split(",")} onEdit={edit} onSeasons={setSeasons} />
-          <View style={styles.facts}>
-            {item.formality && <Text style={type.small}>{FORMALITY_LABELS[item.formality]}</Text>}
-            <Text style={type.small}>{item.last_worn ? `${item.times_worn}× gedragen, laatst ${dayLabel(item.last_worn)}` : "Nog niet gedragen"}</Text>
-          </View>
+          {item.category && (
+            <View style={styles.main}>
+              <Button label="Kies hier een outfit bij" onPress={() => hangOnRack([item], true)} style={{ flex: 1 }} />
+              {item.owned !== false && (busy === "wash" ? <ActivityIndicator color={colors.ink} style={{ width: 52 }} /> : <IconButton icon={item.in_wash ? "check" : "wash"} accessibilityLabel={item.in_wash ? "Weer schoon" : "In de was"} onPress={wash} size={52} />)}
+            </View>
+          )}
+          <WashLabel item={item} unsure={unsure?.split(",")} onEdit={edit} />
 
           {outfits.length > 0 && (
             <>
@@ -232,24 +252,27 @@ export default function ItemDetail() {
           )}
 
           <View style={styles.actions}>
-            <Button
-              label="Opnieuw herkennen"
-              icon="reanalyse"
-              variant="secondary"
-              onPress={reclassify}
-              loading={busy === "classify"}
-            />
-            <Button label="Verwijderen" icon="delete" variant="danger" onPress={confirmDelete} loading={busy === "delete"} />
+            <Button label="Foto verbeteren" variant="ghost" onPress={() => setFixing(true)} disabled={busy !== null} />
+            <Button label="Verwijderen" variant="danger" onPress={confirmDelete} loading={busy === "delete"} />
           </View>
-        </>
+        </View>
       )}
     </Screen>
   );
 }
 
+function Fix({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.fix, pressed && { opacity: 0.5 }]}>
+      <Icon name={icon} size={22} color={colors.ink} weight="regular" />
+      <Text style={type.bodyMedium}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  facts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: space.sm, paddingTop: space.md },
-  main: { gap: space.sm, marginTop: space.lg },
-  actions: { gap: space.md, marginTop: space.xxl },
+  main: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  actions: { flexDirection: "row", justifyContent: "space-between", marginTop: space.md, marginHorizontal: -space.xl },
+  fix: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: space.md, borderBottomWidth: 1, borderColor: colors.line },
   headerAction: { marginRight: Platform.OS === "web" ? PAGE : 0, fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink, textDecorationLine: "underline" },
 });

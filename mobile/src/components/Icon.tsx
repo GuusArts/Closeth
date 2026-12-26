@@ -24,6 +24,7 @@ import { CheckIcon } from "phosphor-react-native/src/icons/Check";
 import { CloudSunIcon } from "phosphor-react-native/src/icons/CloudSun";
 import { CoatHangerIcon } from "phosphor-react-native/src/icons/CoatHanger";
 import { CoffeeIcon } from "phosphor-react-native/src/icons/Coffee";
+import { CubeIcon } from "phosphor-react-native/src/icons/Cube";
 import { ConfettiIcon } from "phosphor-react-native/src/icons/Confetti";
 import { DressIcon } from "phosphor-react-native/src/icons/Dress";
 import { ExportIcon } from "phosphor-react-native/src/icons/Export";
@@ -131,6 +132,7 @@ const ICONS = {
   edit: PencilSimpleIcon,
   reanalyse: ArrowsClockwiseIcon,
   turn: ArrowClockwiseIcon,
+  cube: CubeIcon,
   shuffle: ShuffleIcon,
   stack: StackIcon,
   pin: PushPinIcon,

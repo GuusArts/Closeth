@@ -13,7 +13,13 @@ export interface ItemPhoto {
   shop?: boolean;
   /** Zoveel kwartslagen met de klok mee staat het stuk op deze foto rechtop. */
   turn?: number;
+  /** Welk stuk van de foto dit is, en wat er nog meer op staat: bij een schoen aan je voet ook je broek en je sok. */
+  piece?: Piece;
+  pieces?: Piece[];
 }
+
+/** Wat het uitknippen uit elkaar houdt op een foto (supabase/functions/_shared/cnn/parts.ts). */
+export type Piece = "boven" | "jas" | "jurk" | "onder" | "schoen" | "sok" | "tas" | "hoofd" | "overig";
 
 export interface ClothingItem {
   id: string;

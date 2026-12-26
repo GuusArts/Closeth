@@ -13,11 +13,13 @@ interface Props {
   /** "glass" voor knoppen die op een foto liggen, "white" voor knoppen op een grijs vlak. */
   variant?: "surface" | "glass" | "white";
   color?: string;
+  /** Zo hoog als de knop ernaast. */
+  size?: number;
   style?: StyleProp<ViewStyle>;
 }
 
 /** Knop van 44px met een icoon. */
-export function IconButton({ icon, weight = "regular", accessibilityLabel, onPress, variant = "surface", color = colors.ink, style }: Props) {
+export function IconButton({ icon, weight = "regular", accessibilityLabel, onPress, variant = "surface", color = colors.ink, size = 44, style }: Props) {
   const content = icon === "3D" ? <Text style={[styles.word, { color }]}>3D</Text> : <Icon name={icon} size={20} color={color} weight={weight} />;
   return (
     <Pressable
@@ -33,7 +35,7 @@ export function IconButton({ icon, weight = "regular", accessibilityLabel, onPre
           <View>{content}</View>
         </Glass>
       ) : (
-        <View style={[styles.base, styles.surface, variant === "white" && { backgroundColor: colors.bg }]}>{content}</View>
+        <View style={[styles.base, { width: size, height: size }, styles.surface, variant === "white" && { backgroundColor: colors.bg }]}>{content}</View>
       )}
     </Pressable>
   );

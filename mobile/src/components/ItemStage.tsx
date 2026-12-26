@@ -6,7 +6,6 @@ import { colors, fonts, radius, space, type } from "@/lib/theme";
 import type { ClothingItem } from "@/lib/types";
 import { Cutout } from "./Cutout";
 import { Hanger, type HangerKind } from "./Hanger";
-import { IconButton } from "./IconButton";
 import { ItemImage } from "./ItemImage";
 import { Stage3D } from "./Stage3D";
 import { usePieces } from "./stage3d";
@@ -24,7 +23,7 @@ const DROP: Record<HangerKind, number> = { shoulders: 0.2, clips: 0.29, hook: 0.
 const FOOT = 58;
 
 /** Eén kledingstuk groot in beeld: gestreken aan de rail, rondom in 3D, of de foto zoals je hem maakte. */
-export function ItemStage({ item, width, onTurn, turning }: { item: ClothingItem; width: number; onTurn?: () => void; turning?: boolean }) {
+export function ItemStage({ item, width, busy }: { item: ClothingItem; width: number; /** Er wordt opnieuw geknipt. */ busy?: boolean }) {
   const height = (width * 5) / 4;
   const [look, setLook] = useState<Look>("hung");
   const name = plainName(item);
@@ -67,15 +66,9 @@ export function ItemStage({ item, width, onTurn, turning }: { item: ClothingItem
           </Pressable>
         ))}
       </View>
-      {onTurn && look !== "3d" && (
-        <View style={styles.turn}>
-          {turning ? (
-            <View style={styles.turning}>
-              <ActivityIndicator color={colors.ink} />
-            </View>
-          ) : (
-            <IconButton icon="turn" variant="white" accessibilityLabel="Kwartslag draaien" onPress={onTurn} />
-          )}
+      {busy && (
+        <View style={styles.busy}>
+          <ActivityIndicator color={colors.ink} />
         </View>
       )}
     </View>
@@ -122,8 +115,7 @@ const styles = StyleSheet.create({
   solid: { ...StyleSheet.absoluteFill, bottom: FOOT },
   note: { ...type.small, position: "absolute", right: space.lg, bottom: space.md + 13, pointerEvents: "none" },
   switch: { position: "absolute", left: space.md, bottom: space.md, flexDirection: "row", padding: 3, borderRadius: radius.card, backgroundColor: colors.bg },
-  turn: { position: "absolute", right: space.md, bottom: space.md },
-  turning: { width: 44, height: 44, borderRadius: radius.card, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
+  busy: { position: "absolute", right: space.md, bottom: space.md, width: 44, height: 44, borderRadius: radius.card, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
   tab: { height: 38, minWidth: 56, paddingHorizontal: space.md, borderRadius: radius.card - 3, alignItems: "center", justifyContent: "center" },
   tabOn: { backgroundColor: colors.ink },
   tabText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink },

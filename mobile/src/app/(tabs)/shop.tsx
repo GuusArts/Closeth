@@ -77,14 +77,11 @@ export default function Shop() {
           style={({ pressed }) => [styles.scan, pressed && { transform: [{ scale: 0.98 }] }]}
         >
           <Icon name="scan" size={30} color={colors.onInk} weight="regular" />
-          <View style={{ flex: 1 }}>
-            <Text style={[type.h2, { color: colors.onInk }]}>Scan een label</Text>
-            <Text style={[type.small, { color: colors.onInkMuted }]}>Ik lees het kaartje en zoek het stuk erbij</Text>
-          </View>
+          <Text style={[type.h2, { color: colors.onInk }]}>Scan een label</Text>
         </Pressable>
         <View style={styles.ways}>
-          <Way icon="camera" label="Maak een foto" hint="van het stuk zelf" onPress={() => grab(grabPhoto)} />
-          <Way icon="paste" label="Plak een link" hint="uit een webshop" onPress={() => grab(grabPasted)} />
+          <Way icon="camera" label="Foto" onPress={() => grab(grabPhoto)} />
+          <Way icon="paste" label="Plak link" onPress={() => grab(grabPasted)} />
         </View>
         <Pressable accessibilityRole="search" accessibilityLabel="Zoek bij alle winkels" onPress={() => open()} style={({ pressed }) => [styles.field, pressed && { transform: [{ scale: 0.985 }] }]}>
           <Icon name="search" size={20} color={colors.muted} weight="regular" />
@@ -114,11 +111,13 @@ export default function Shop() {
           <View style={{ gap: space.md, marginTop: space.md }}>
             <Text style={type.h2}>Iets moois gezien?</Text>
             <Text style={[type.body, { color: colors.muted }]}>Hang het hier op proef. Ik leg het naast je eigen kleren en zeg eerlijk of je het moet kopen.</Text>
-            <ChipRow wrap>
-              {TRY.map((t) => (
-                <Chip key={t} label={t} onPress={() => open(t.toLowerCase())} />
-              ))}
-            </ChipRow>
+            {!ideas && !thinking && (
+              <ChipRow wrap>
+                {TRY.map((t) => (
+                  <Chip key={t} label={t} onPress={() => open(t.toLowerCase())} />
+                ))}
+              </ChipRow>
+            )}
           </View>
         )}
         {loading && trials.length === 0 && <ActivityIndicator color={colors.ink} />}
@@ -143,7 +142,7 @@ export default function Shop() {
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={type.h3}>{idea.name}</Text>
-                <Text style={type.small} numberOfLines={3}>
+                <Text style={type.small} numberOfLines={2}>
                   {idea.reasoning}
                 </Text>
               </View>
@@ -165,23 +164,20 @@ export default function Shop() {
   );
 }
 
-function Way({ icon, label, hint, onPress }: { icon: IconName; label: string; hint: string; onPress: () => void }) {
+function Way({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${hint}`} onPress={onPress} style={({ pressed }) => [styles.way, pressed && { transform: [{ scale: 0.97 }] }]}>
-      <Icon name={icon} size={26} color={colors.ink} weight="regular" />
-      <View>
-        <Text style={type.h3}>{label}</Text>
-        <Text style={type.small}>{hint}</Text>
-      </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.way, pressed && { transform: [{ scale: 0.97 }] }]}>
+      <Icon name={icon} size={22} color={colors.ink} weight="regular" />
+      <Text style={type.h3}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  scan: { minHeight: 88, flexDirection: "row", alignItems: "center", gap: space.lg, paddingHorizontal: space.lg, borderRadius: radius.card, backgroundColor: colors.ink },
+  scan: { minHeight: 76, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.md, borderRadius: radius.card, backgroundColor: colors.ink },
   ways: { flexDirection: "row", gap: space.md, marginTop: -space.xs },
-  way: { flex: 1, height: 104, justifyContent: "space-between", padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface },
+  way: { flex: 1, height: 54, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, borderRadius: radius.card, backgroundColor: colors.surface },
   field: { height: 54, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, marginTop: -space.xs },
   ask: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.muted },
   head: { flexDirection: "row", alignItems: "baseline", gap: space.md, marginTop: space.md },
