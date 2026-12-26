@@ -19,7 +19,7 @@ export function fabricOf(item: Words, guess: Record<string, number> = {}): Fabri
     if (/muts|sjaal|want|handschoen/.test(all)) return "brei";
     return null;
   }
-  const kind = `${item.subcategory ?? ""} ${item.name ?? ""}`.toLowerCase(), made = (item.materials ?? []).join(" ").toLowerCase(), all = `${kind} ${made}`;
+  const kind = `${item.subcategory ?? ""} ${item.name ?? ""}`.toLowerCase(), made = (item.materials ?? []).join(" ").toLowerCase(), main = (item.materials?.[0] ?? "").toLowerCase(), all = `${kind} ${made}`;
   const is = (r: RegExp) => r.test(all), sort = (r: RegExp) => r.test(kind);
   const saw = (m: string, least: number) => !made && (guess[m] ?? 0) >= least;
   if (is(/\bjeans?\b|denim|spijker/)) return "denim";
@@ -29,7 +29,7 @@ export function fabricOf(item: Words, guess: Record<string, number> = {}): Fabri
   if (is(/zijde|silk|satijn|satin/)) return "satijn";
   if (is(/linnen|linen/)) return "linnen";
   if (sort(/dons|puffer|\bdown\b|padded|quilted|bodywarmer|gewatteerd|winterjas|parka/) && !is(/\bwol|wool/)) return saw("wol", 0.45) ? "wol" : "dons";
-  if (sort(/regenjas|windjack|windbreaker|rain|shell|bomber|trainingsjack|track ?jacket|nylon/) || /nylon|polyamide/.test(made)) return "nylon";
+  if (sort(/regenjas|windjack|windbreaker|rain|shell|bomber|trainingsjack|track ?jacket|nylon/) || /nylon|polyamide/.test(main)) return "nylon";
   if (sort(/canvas|twill|ripstop|\bduck\b|cargo|chino|workwear|werkbroek/)) return "keper";
   if (sort(/\bknit|gebreid|kabeltrui|cable/)) return "brei";
   if (sort(/hoodie|\bhood\b|hooded|sweat|fleece|jogg|legging|sport|t-?shirt|\btee\b|polo|long ?sleeve|hemdje|crew/)) return "tricot";

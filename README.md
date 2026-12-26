@@ -2,6 +2,11 @@
 
 Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
 
+- **Start laat zien wat je kunt.** Bovenaan hangt je outfit van vandaag, met het weer en je plannen ernaast. Daaronder staat
+  alles op een rij, met steeds in een regel wat het doet: in de winkel, je kast en je outfits.
+- **Scan een label.** Sta je in de winkel, richt dan de camera op het kaartje. Closeth leest merk, naam, code, prijs en stof,
+  zoekt het stuk erbij en hangt het op proef of in je kast. Kent geen winkel de code, dan maak je een foto van het stuk
+  en gaan de gegevens van het label mee. Het lezen gebeurt op je telefoon; daarvoor gaat er geen beeld van de camera weg.
 - **Outfits kiezen aan het rek.** Elke kledinggroep heeft zijn eigen rail: jassen, boven, onder, schoenen en
   accessoires. Er hangt meteen een voorstel voor het weer en waar je heen gaat. Zet vast wat moet blijven, schuif
   zelf, of tik op Verras me. De rode draad en de score laten zien hoe goed het past.
@@ -9,9 +14,9 @@ Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
   zwart", "iets warmers", "niet die jas", "mijn grijze trui zit in de was". Dat begrijpt de telefoon zelf, zonder internet en zonder taalmodel.
 - **Dit doe ik aan.** Een tik noteert wat je draagt; voor morgen legt dezelfde knop je kleren klaar. Wat in de was zit komt
   niet in een voorstel. Bij Outfits staat wat je bewaarde en, onder Gedragen, wat je per dag aanhad.
-- **Je kast in de balk onderin.** Vandaag, Kast, toevoegen, Outfits en Shoppen. Jouw gegevens zitten achter het poppetje rechtsboven.
-- **Shoppen.** Een eigen tabblad voor als je in de winkel staat of online kijkt. Maak een foto, plak een link of typ de
-  stijlcode van het label (zoals DD1391-100), en het stuk hangt op proef. Closeth legt het naast je eigen kleren en zegt
+- **Je kast in de balk onderin.** Start, Kast, toevoegen, Outfits en Shoppen. Het rek open je door op Start op je outfit te tikken. Jouw gegevens zitten achter het poppetje rechtsboven.
+- **Shoppen.** Een eigen tabblad voor als je in de winkel staat of online kijkt. Scan het label, maak een foto, plak een link of typ
+  de stijlcode (zoals DD1391-100), en het stuk hangt op proef. Closeth legt het naast je eigen kleren en zegt
   Doen, Twijfel, Laat maar hangen of Heb je al zoiets, met hoeveel van je stukken het samengaat, de mooiste outfit ermee en
   wat alles op proef samen kost. Het oordeel komt van het eigen pasmodel, niet van een taalmodel.
 - **Kleding die je al hebt.** Achter de plus in de balk onderin zoek je bij heel veel winkels tegelijk naar wat er al in je
@@ -69,6 +74,7 @@ Closeth draait voor eigen gebruik volledig gratis:
 | App op je telefoon | Expo Go (App Store / Play Store) | Geen Apple-ontwikkelaarsaccount nodig. |
 | Kleding herkennen | **Eigen neuraal netwerk (CNN)** in de serverfunctie | Geen sleutel of quotum, en je foto's gaan nergens anders heen. Zie `ml/README.md`. |
 | Kleding uitknippen en strijken | **Eigen model** in de serverfunctie | Je kleding hangt los aan de rail, zonder kreukels. De gewone foto blijft bewaard. |
+| Labels lezen | PP-OCRv6 en zxing, in de browser van je telefoon | Gratis en zonder sleutel. De eerste keer haalt hij zo'n 10 MB op, daarna staat het klaar. Licenties: `mobile/public/scan/v1/LICENTIES.md`. |
 | Outfits beoordelen | **Eigen pasmodel** in de serverfunctie | Score, uitleg en een ruiltip uit je eigen kast. Zie `ml/README.md`. |
 | Outfits bedenken | **Eigen pasmodel**, op dezelfde plek | Kijkt naar weer, gelegenheid, seizoen, wat je net droeg en je smaak. Een voorstel duurt een tiende seconde. |
 | Winkels en links | Je telefoon opent de winkel zelf | De app leest alleen naam, merk, prijs en foto's van de productpagina die je bekijkt. |

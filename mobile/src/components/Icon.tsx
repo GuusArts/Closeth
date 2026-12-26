@@ -64,6 +64,10 @@ import { UserFocusIcon } from "phosphor-react-native/src/icons/UserFocus";
 import { WashingMachineIcon } from "phosphor-react-native/src/icons/WashingMachine";
 import { WarningCircleIcon } from "phosphor-react-native/src/icons/WarningCircle";
 import { WineIcon } from "phosphor-react-native/src/icons/Wine";
+import { BarcodeIcon } from "phosphor-react-native/src/icons/Barcode";
+import { HouseIcon } from "phosphor-react-native/src/icons/House";
+import { LightningIcon } from "phosphor-react-native/src/icons/Lightning";
+import { MoonStarsIcon } from "phosphor-react-native/src/icons/MoonStars";
 import { XIcon } from "phosphor-react-native/src/icons/X";
 
 import { colors } from "@/lib/theme";
@@ -71,6 +75,7 @@ import { colors } from "@/lib/theme";
 /** Semantische icoonnamen: schermen kiezen een betekenis, niet een tekening. */
 const ICONS = {
   // Navigatie
+  home: HouseIcon,
   wardrobe: CoatHangerIcon,
   closet: LockersIcon,
   password: KeyIcon,
@@ -112,6 +117,8 @@ const ICONS = {
   add: PlusIcon,
   remove: MinusIcon,
   camera: CameraIcon,
+  scan: BarcodeIcon,
+  torch: LightningIcon,
   library: ImagesIcon,
   image: ImageIcon,
   search: MagnifyingGlassIcon,
@@ -135,6 +142,7 @@ const ICONS = {
   weather: CloudSunIcon,
   rain: CloudRainIcon,
   log: CalendarCheckIcon,
+  tomorrow: MoonStarsIcon,
   compose: SquaresFourIcon,
   fullBody: FrameCornersIcon,
   background: SquareIcon,

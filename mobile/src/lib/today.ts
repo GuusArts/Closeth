@@ -24,6 +24,8 @@ export type Day = "vandaag" | "morgen";
 export type Asked = Pick<Order, "feel" | "temperature" | "wet" | "want" | "avoid">;
 
 const KEY = "vandaag.gelegenheid";
+/** Start en het rek hebben het over dezelfde dag: kies je op de een iets, dan weet de ander het ook. */
+const others = new Set<() => void>();
 export const dateOf = (day: Day) => (day === "morgen" ? tomorrow() : localDay());
 /** Zonder weerbericht: hoe het in dit seizoen meestal aanvoelt. */
 const USUAL = { winter: 4, spring: 12, summer: 21, autumn: 11 } as const;
@@ -79,8 +81,8 @@ export function useToday() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((v) => {
+    const load = () =>
+      AsyncStorage.getItem(KEY).then((v) => {
         // Per datum bewaard: een feest van gisteren zegt niets over vandaag, maar wat je voor morgen koos wel.
         const saved: Partial<Record<Day, Occasion>> = {};
         for (const part of (v ?? "").split(",")) {
@@ -89,9 +91,15 @@ export function useToday() {
           if (when && OCCASIONS.some((o) => o.key === key)) saved[when] = key as Occasion;
         }
         setOccasions(saved);
-      })
+      });
+    const again = () => void load().catch(() => undefined);
+    load()
       .catch(() => undefined)
       .finally(() => setReady(true));
+    others.add(again);
+    return () => {
+      others.delete(again);
+    };
   }, []);
 
   const occasion = occasions[day] ?? "gewoon";
@@ -104,7 +112,9 @@ export function useToday() {
       if (next.occasion) {
         setOccasions(all);
         const text = (Object.entries(all) as [Day, Occasion][]).map(([d, o]) => `${dateOf(d)} ${o}`).join(",");
-        AsyncStorage.setItem(KEY, text).catch(() => undefined);
+        AsyncStorage.setItem(KEY, text)
+          .then(() => others.forEach((tell) => tell()))
+          .catch(() => undefined);
       }
       return { day: when, occasion: all[when] ?? "gewoon", weather: forecast.days?.[when === "morgen" ? 1 : 0], asked: next.asked };
     },
@@ -117,5 +127,5 @@ export function useToday() {
   const said = sayAsked(asked), degrees = weather && `${weather.feels}° en ${sky}`;
   // Zonder plannen is de regel een vraag, zodat je weet dat je hier iets kunt zeggen.
   const line = said ? said.charAt(0).toUpperCase() + said.slice(1) : occasion === "gewoon" ? (degrees ? `${degrees}. Wat ga je doen?` : "Wat ga je doen?") : (degrees ?? "Tik om te wijzigen");
-  return { day, occasion, asked, set, forecast, weather, title, line, ready: ready && !forecast.loading };
+  return { day, occasion, asked, set, forecast, weather, sky, title, line, ready: ready && !forecast.loading };
 }

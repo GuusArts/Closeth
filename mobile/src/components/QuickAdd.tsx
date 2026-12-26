@@ -290,11 +290,26 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
             )}
             {idle && (
               <Animated.View entering={FadeIn.duration(200)} style={{ gap: space.lg }}>
-                <View style={{ flexDirection: "row", gap: space.md }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Scan een label met de camera"
+                  onPress={() => {
+                    click();
+                    closeQuick();
+                    router.push({ pathname: "/scan", params: { place: own ? "kast" : "shop" } });
+                  }}
+                  style={({ pressed }) => [styles.scan, pressed && { transform: [{ scale: 0.98 }] }]}
+                >
+                  <Icon name="scan" size={26} color={colors.onInk} weight="regular" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[type.h3, { color: colors.onInk }]}>Scan een label</Text>
+                    <Text style={[type.small, { color: colors.onInkMuted }]}>In de winkel, of van iets dat je al hebt</Text>
+                  </View>
+                </Pressable>
+                <View style={{ flexDirection: "row", gap: space.md, marginTop: -space.xs }}>
                   <Way icon="camera" label="Foto" hint="van het stuk of je scherm" onPress={photograph} />
                   <Way icon="paste" label="Plak" hint="een link uit een winkel" onPress={paste} />
                 </View>
-                <Text style={[type.small, { color: colors.muted, marginTop: -space.xs }]}>Met de code van het label zoek ik precies dat stuk.</Text>
                 {tip && !shopping && (
                   <View style={{ gap: 3, marginTop: space.xs }}>
                     <Text style={type.h2}>{tip.title}</Text>
@@ -471,7 +486,8 @@ const styles = StyleSheet.create({
   // Winkelfoto's zijn bijna altijd op wit; zo zie je geen balken.
   shown: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   check: { position: "absolute", right: 8, bottom: 8, width: 38, height: 38, borderRadius: 19, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" },
-  way: { flex: 1, minHeight: 104, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, justifyContent: "space-between", gap: space.md },
+  scan: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, borderRadius: radius.card, backgroundColor: colors.ink },
+  way: { flex: 1, minHeight: 100, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, justifyContent: "space-between", gap: space.md },
   note: { padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, gap: space.xs },
   plain: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   mine: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },

@@ -13,6 +13,9 @@ import type { Product } from "./product";
 import { supabase } from "./supabase";
 import type { ClothingItem, ItemPhoto } from "./types";
 
+/** Wat er op het label stond. Dat gaat voor op wat een winkel of het netwerk denkt. */
+export interface Facts { title?: string; brand?: string; price?: number; currency?: string; materials?: string[] }
+
 export interface Job {
   id: string;
   /** Foto's op het toestel, of adressen van productfoto's. */
@@ -26,6 +29,7 @@ export interface Job {
   quality?: number;
   error?: string;
   product?: Product;
+  facts?: Facts;
   /** false: iets uit de winkel dat je eerst wilt proeven. */
   owned: boolean;
 }
@@ -73,7 +77,7 @@ async function work(id: string) {
 
       let item = job.item;
       if (!item) {
-        const p = job.product;
+        const p = job.product, f = job.facts;
         const { data, error } = await supabase
           .from("clothing_items")
           .insert({
@@ -81,7 +85,13 @@ async function work(id: string) {
             image_path: ready[0].path,
             photos: ready,
             owned: job.owned,
-            ...(p && { shop_title: p.title, shop_url: p.url, shop_source: p.source ?? null, brand: p.brand ?? null, price: p.price ?? null, currency: p.currency ?? null, ...(p.material && { materials: [p.material] }) }),
+            ...((p || f) && {
+              shop_title: p?.title ?? f?.title ?? null,
+              brand: p?.brand ?? f?.brand ?? null,
+              ...(f?.price ? { price: f.price, currency: f.currency ?? null } : { price: p?.price ?? null, currency: p?.currency ?? null }),
+              ...((f?.materials?.length || p?.material) && { materials: f?.materials?.length ? f.materials : [p!.material] }),
+            }),
+            ...(p && { shop_url: p.url, shop_source: p.source ?? null }),
           })
           .select()
           .single();
@@ -124,16 +134,16 @@ function push(added: Omit<Job, "id" | "sent" | "state" | "uncertain">[]): string
 }
 
 /** Hangt eigen foto's op; elke binnenste lijst is een kledingstuk. Geeft de id's terug. owned: false is eerst passen. */
-export function hangPhotos(userId: string, pieces: string[][], owned = true): string[] {
+export function hangPhotos(userId: string, pieces: string[][], owned = true, facts?: Facts): string[] {
   user = userId;
-  return push(pieces.map((photos) => ({ photos: photos.slice(0, MAX_PHOTOS), owned })));
+  return push(pieces.map((photos) => ({ photos: photos.slice(0, MAX_PHOTOS), owned, facts })));
 }
 
 /** Hangt een product uit een winkel op: in je kast, of eerst op proef. */
-export function hangProduct(userId: string, product: Product, owned: boolean): string {
+export function hangProduct(userId: string, product: Product, owned: boolean, facts?: Facts): string {
   user = userId;
   // Drie foto's is genoeg om de mooiste uitsnede te kiezen; meer zijn meestal details.
-  return push([{ photos: product.images.slice(0, 3), product, owned }])[0];
+  return push([{ photos: product.images.slice(0, 3), product, owned, facts }])[0];
 }
 
 /** Nog een foto van hetzelfde stuk. */

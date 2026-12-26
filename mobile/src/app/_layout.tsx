@@ -62,6 +62,7 @@ function RootNavigator() {
             animation: "slide_from_bottom",
           }}
         />
+        <Stack.Screen name="scan" options={{ headerShown: false, animation: "slide_from_bottom", contentStyle: { backgroundColor: colors.ink } }} />
         <Stack.Screen name="profile" options={{ title: "Jij" }} />
         <Stack.Screen name="item/[id]" options={{ title: "" }} />
         <Stack.Screen name="outfit/[id]" options={{ headerShown: false }} />

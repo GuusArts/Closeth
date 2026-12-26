@@ -67,8 +67,23 @@ export default function Shop() {
       <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: PAGE, paddingBottom: tabSpace, gap: space.lg }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <ScreenHeader title="Shoppen" sub="Past het bij wat je al hebt?" right={<ProfileButton />} />
 
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Scan een label, je staat in de winkel"
+          onPress={() => {
+            click();
+            router.push({ pathname: "/scan", params: { place: "shop" } });
+          }}
+          style={({ pressed }) => [styles.scan, pressed && { transform: [{ scale: 0.98 }] }]}
+        >
+          <Icon name="scan" size={30} color={colors.onInk} weight="regular" />
+          <View style={{ flex: 1 }}>
+            <Text style={[type.h2, { color: colors.onInk }]}>Scan een label</Text>
+            <Text style={[type.small, { color: colors.onInkMuted }]}>Ik lees het kaartje en zoek het stuk erbij</Text>
+          </View>
+        </Pressable>
         <View style={styles.ways}>
-          <Way icon="camera" label="Maak een foto" hint="je staat in de winkel" main onPress={() => grab(grabPhoto)} />
+          <Way icon="camera" label="Maak een foto" hint="van het stuk zelf" onPress={() => grab(grabPhoto)} />
           <Way icon="paste" label="Plak een link" hint="uit een webshop" onPress={() => grab(grabPasted)} />
         </View>
         <Pressable accessibilityRole="search" accessibilityLabel="Zoek bij alle winkels" onPress={() => open()} style={({ pressed }) => [styles.field, pressed && { transform: [{ scale: 0.985 }] }]}>
@@ -150,14 +165,13 @@ export default function Shop() {
   );
 }
 
-function Way({ icon, label, hint, main, onPress }: { icon: IconName; label: string; hint: string; main?: boolean; onPress: () => void }) {
-  const tone = main ? colors.onInk : colors.ink;
+function Way({ icon, label, hint, onPress }: { icon: IconName; label: string; hint: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${hint}`} onPress={onPress} style={({ pressed }) => [styles.way, main && { backgroundColor: colors.ink }, pressed && { transform: [{ scale: 0.97 }] }]}>
-      <Icon name={icon} size={26} color={tone} weight="regular" />
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${hint}`} onPress={onPress} style={({ pressed }) => [styles.way, pressed && { transform: [{ scale: 0.97 }] }]}>
+      <Icon name={icon} size={26} color={colors.ink} weight="regular" />
       <View>
-        <Text style={[type.h3, { color: tone }]}>{label}</Text>
-        <Text style={[type.small, main && { color: colors.onInkMuted }]}>{hint}</Text>
+        <Text style={type.h3}>{label}</Text>
+        <Text style={type.small}>{hint}</Text>
       </View>
     </Pressable>
   );
@@ -165,8 +179,9 @@ function Way({ icon, label, hint, main, onPress }: { icon: IconName; label: stri
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  ways: { flexDirection: "row", gap: space.md },
-  way: { flex: 1, height: 116, justifyContent: "space-between", padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface },
+  scan: { minHeight: 88, flexDirection: "row", alignItems: "center", gap: space.lg, paddingHorizontal: space.lg, borderRadius: radius.card, backgroundColor: colors.ink },
+  ways: { flexDirection: "row", gap: space.md, marginTop: -space.xs },
+  way: { flex: 1, height: 104, justifyContent: "space-between", padding: space.lg, borderRadius: radius.card, backgroundColor: colors.surface },
   field: { height: 54, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.card, backgroundColor: colors.surface, marginTop: -space.xs },
   ask: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.muted },
   head: { flexDirection: "row", alignItems: "baseline", gap: space.md, marginTop: space.md },

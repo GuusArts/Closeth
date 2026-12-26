@@ -49,8 +49,9 @@ serve(async (req) => {
 
   const photos: (Photo & { seen?: Seen; failed?: boolean; /** De uitsnede die vervangen is. */ old?: string })[] =
     (item.photos?.length ? item.photos : [{ path: item.image_path }]).slice(0, MAX_PHOTOS);
-  // De winkel schrijft erbij waar het van is; dat staat al klaar als het stuk nieuw is.
-  const told = item.materials?.[0], hint = item.shop_title ? { ...readTitle(item.shop_title), ...(told && { material: told }) } : {};
+  // De winkel of het label zegt waar het van is; dat staat al klaar als het stuk nieuw is.
+  const told: string[] = item.shop_title || !item.category ? item.materials ?? [] : [];
+  const hint = { ...(item.shop_title && readTitle(item.shop_title)), ...(told[0] && { material: told[0] }) };
   const save = (fields: Record<string, unknown>) => supabase.from("clothing_items").update(fields).eq("id", item_id);
 
   try {
@@ -89,6 +90,7 @@ serve(async (req) => {
     const { is_clothing, confidence, uncertain, ...fields } = interpret(together, hint);
     if (item.shop_title) fields.name = tidyTitle(item.shop_title, item.brand);
     fields.brand ??= item.brand;
+    if (told.length > 1) fields.materials = told;
     // Het netwerk kent alleen een pet; een muts is een stuk warmer.
     if (hint.type === "pet" && /muts|beanie|mütze/i.test(item.shop_title)) Object.assign(fields, { subcategory: "muts", warmth: 4, seasons: ["autumn", "winter"] });
 

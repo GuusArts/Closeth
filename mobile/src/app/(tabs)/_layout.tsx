@@ -16,7 +16,9 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
     >
-      <Tabs.Screen name="index" options={{ title: "Vandaag" }} />
+      <Tabs.Screen name="index" options={{ title: "Start" }} />
+      {/* Geen knop onderin: TabBar laat hem weg, want href: null zou je hier naar Start terugsturen. */}
+      <Tabs.Screen name="rek" options={{ title: "Rek" }} />
       <Tabs.Screen name="closet" options={{ title: "Kast" }} />
       <Tabs.Screen name="outfits" options={{ title: "Outfits" }} />
       <Tabs.Screen name="shop" options={{ title: "Shoppen" }} />

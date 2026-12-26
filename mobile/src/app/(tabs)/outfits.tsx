@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -20,7 +20,13 @@ const VIEWS = [{ key: "saved", label: "Bewaard" }, { key: "worn", label: "Gedrag
 
 /** Wat je bewaarde, en wat je per dag droeg. */
 export default function Outfits() {
-  const [view, setView] = useState<(typeof VIEWS)[number]["key"]>("saved");
+  // Vanaf Start ga je meteen naar wat je droeg, of naar wat je bewaarde.
+  const { toon, t } = useLocalSearchParams<{ toon?: string; t?: string }>(), asked = toon && toon + t;
+  const [view, setView] = useState<(typeof VIEWS)[number]["key"]>("saved"), [shown, setShown] = useState<string>();
+  if (asked !== shown) {
+    setShown(asked);
+    setView(toon === "gedragen" ? "worn" : "saved");
+  }
   const { data: outfits, loading, reload } = useOutfits();
   const [loved, setLoved] = useState(false);
   const tabSpace = useTabBarSpace();
@@ -69,7 +75,7 @@ export default function Outfits() {
               icon="outfits"
               title="Nog geen outfits bewaard"
               text="Hangt er iets moois aan het rek? Bewaar het met het vlaggetje bovenaan. Dan vind je het hier terug."
-              action={<Button label="Naar het rek" icon="wardrobe" onPress={() => router.navigate("/")} />}
+              action={<Button label="Naar het rek" icon="wardrobe" onPress={() => router.navigate("/rek")} />}
             />
           )
         }

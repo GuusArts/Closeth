@@ -47,7 +47,7 @@ type Line = { key: string; label: string; count: number } | { key: string; items
 /** Je kast: alle kleding per groep, met zoeken, seizoenen en wat er in de was zit. */
 export default function Closet() {
   // Een ander scherm kan hier meteen naar iets laten zoeken.
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q, was, t } = useLocalSearchParams<{ q?: string; was?: string; t?: string }>();
   const { data: items, loading, reload } = useItems();
   const [season, setSeason] = useState<Season | null>(null);
   const [query, setQuery] = useState(q ?? "");
@@ -56,7 +56,12 @@ export default function Closet() {
     setAsked(q);
     if (q !== undefined) setQuery(q);
   }
-  const [washing, setWashing] = useState(false);
+  const [washing, setWashing] = useState(false), [sent, setSent] = useState<string>();
+  const wash = was && was + t;
+  if (wash !== sent) {
+    setSent(wash);
+    setWashing(Boolean(was));
+  }
   const { width } = useWindowDimensions();
   const cell = Math.floor((width - PAGE * 2 - space.sm * (COLS - 1)) / COLS);
   const tabSpace = useTabBarSpace();

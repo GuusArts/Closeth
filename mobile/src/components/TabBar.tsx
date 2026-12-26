@@ -8,18 +8,20 @@ import { openQuick } from "@/lib/quick";
 import { colors, fonts, radius, TAB_BAR } from "@/lib/theme";
 import { Icon, type IconName } from "./Icon";
 
-const ICONS: Record<string, IconName> = { index: "wardrobe", closet: "closet", outfits: "stack", shop: "bag" };
+const ICONS: Record<string, IconName> = { index: "home", closet: "closet", outfits: "stack", shop: "bag" };
 
 /** Tabbalk met in het midden de knop om overal snel iets op te hangen. */
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   // Bij Shoppen hangt de plus iets op proef, overal anders in je kast.
-  const shopping = state.routes[state.index]?.name === "shop";
+  const here = state.routes[state.index]?.name, shopping = here === "shop";
+  // Het rek hoort bij Start: het heeft geen eigen knop, en Start brengt je terug.
+  const tabs = state.routes.filter((r) => ICONS[r.name]);
   const busy = useIntake().filter((j) => j.state === "busy" || j.state === "waiting").length;
   return (
     <View style={[styles.wrap, { paddingBottom: insets.bottom }]}>
       <View role="tablist" style={styles.row}>
-        {state.routes.map((route, index) => {
-          const focused = index === state.index;
+        {tabs.map((route, index) => {
+          const on = route.key === state.routes[state.index]?.key, focused = on || (route.name === "index" && here === "rek");
           const label = descriptors[route.key].options.title ?? route.name;
           return (
             <Fragment key={route.key}>
@@ -49,7 +51,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
                 accessibilityState={{ selected: focused }}
                 onPress={() => {
                   const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-                  if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+                  if (!on && !event.defaultPrevented) navigateToTab(route.key);
                 }}
                 onLongPress={() => emitter.emit({ type: "tabLongPress", target: route.key })}
                 style={styles.tab}

@@ -81,6 +81,9 @@ async function fetchWeather(p: Place): Promise<Weather[]> {
 
 interface State { place?: Place; days?: Weather[]; error?: string; loading: boolean }
 
+/** Start en het rek laten allebei het weer zien: zet je op de een je plaats, dan weet de ander het ook. */
+const others = new Set<(place: Place) => void>();
+
 /** Weer van vandaag en morgen voor de bewaarde plaats; een uur lang uit het geheugen. */
 export function useWeather() {
   const [state, setState] = useState<State>({ loading: true });
@@ -103,6 +106,10 @@ export function useWeather() {
     AsyncStorage.getItem(PLACE_KEY)
       .then((v) => (v ? load(JSON.parse(v) as Place) : setState({ loading: false })))
       .catch(() => setState({ loading: false }));
+    others.add(load);
+    return () => {
+      others.delete(load);
+    };
   }, [load]);
 
   const setPlace = useCallback(
@@ -113,6 +120,7 @@ export function useWeather() {
         if (!place) return setState((s) => ({ ...s, loading: false, error: `Geen plaats gevonden met de naam ${name.trim()}.` }));
         await AsyncStorage.setItem(PLACE_KEY, JSON.stringify(place));
         await load(place);
+        others.forEach((tell) => tell !== load && tell(place));
       } catch {
         setState((s) => ({ ...s, loading: false, error: "Zoeken lukt nu niet. Probeer het straks nog eens." }));
       }

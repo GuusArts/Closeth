@@ -67,6 +67,19 @@ function Dots({ mid, half, y, pinned }: { mid: number; half: number; y: number; 
   ));
 }
 
+/** De draad in het klein, voor op Start: van de roede langs je outfit, en dan naar de score. */
+export function ShortThread({ mid, half, floor, to, width, score }: { mid: number; half: number; floor: number; to: number; width: number; score: number }) {
+  return (
+    <>
+      <Svg width={width} height={to} style={styles.over} pointerEvents="none" accessible={false}>
+        <Span mid={mid} half={half} a={0} b={floor} score={score} />
+        <Path d={finish(mid, half, floor, floor, to)} fill="none" stroke={colors.thread} strokeWidth={2.5} strokeLinecap="round" />
+      </Svg>
+      <Dots mid={mid} half={half} y={0} pinned={false} />
+    </>
+  );
+}
+
 interface Props {
   /** Het midden, en hoe ver de draden daar links en rechts vandaan lopen. */
   mid: number;
