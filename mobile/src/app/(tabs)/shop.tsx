@@ -45,7 +45,7 @@ export default function Shop() {
 
   // Wat er net bij kwam staat bovenaan, en houdt zijn plek als het klaar is.
   const trials = [
-    ...jobs.map((job) => ({ key: job.id, job, item: wishes.find((w) => w.id === job.item?.id) })).filter((t) => t.job.state !== "done" || t.item),
+    ...jobs.map((job) => ({ key: job.id, job, item: wishes.find((w) => w.id === job.item?.id) ?? (job.state === "done" ? job.item : undefined) })),
     ...wishes.filter((w) => !jobs.some((j) => j.item?.id === w.id)).map((item) => ({ key: item.id, job: undefined, item })),
   ];
   const best = bestBuy(wishes.flatMap((w) => verdicts.of(w.id) ?? [])), total = together(wishes);

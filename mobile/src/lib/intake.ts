@@ -152,6 +152,9 @@ export function retryJob(id: string) {
 /** Haalt een kaartje uit de rij; het kledingstuk zelf blijft bestaan. */
 export const dismissJob = (id: string) => set(jobs.filter((j) => j.id !== id));
 
+/** Gekocht of toch niet: dan hangt het ook niet meer in de rij. */
+export const forgetItem = (itemId: string) => set(jobs.filter((j) => j.item?.id !== itemId));
+
 /** Ruimt op wat klaar is, bijvoorbeeld als het toevoegscherm dichtgaat. */
 export const clearDone = () => set(jobs.filter((j) => j.state !== "done"));
 

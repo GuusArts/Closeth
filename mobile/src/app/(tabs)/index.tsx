@@ -25,6 +25,7 @@ import { dayOf, layOut, localDay, putBack, setWash, tomorrow, unwear, washable, 
 import { useItems } from "@/lib/data";
 import { click, done } from "@/lib/feel";
 import { forgetIdeas, nextIdea } from "@/lib/ideas";
+import { forgetItem } from "@/lib/intake";
 import { plainName } from "@/lib/names";
 import { basics, nudge } from "@/lib/nudge";
 import { saveOutfit } from "@/lib/outfits";
@@ -289,6 +290,7 @@ function RailScreen() {
     setKeeping(true);
     try {
       await markOwned(item.id);
+      forgetItem(item.id);
       await reload();
       setGuests((v) => v.filter((g) => g.id !== item.id));
       done();

@@ -14,6 +14,7 @@ import { errorMessage, formatPrice, markOwned, removeSuggestion } from "@/lib/ap
 import { wardrobeChanged } from "@/lib/changes";
 import { useItem, useItems } from "@/lib/data";
 import { done } from "@/lib/feel";
+import { forgetItem } from "@/lib/intake";
 import { plainName } from "@/lib/names";
 import { openOutside } from "@/lib/outside";
 import { hangOnRack } from "@/lib/rack-request";
@@ -42,6 +43,7 @@ export default function ShopItem() {
     setBusy("owned");
     try {
       await markOwned(item.id);
+      forgetItem(item.id);
       done();
       wardrobeChanged();
       router.replace({ pathname: "/item/[id]", params: { id: item.id } });
@@ -56,6 +58,7 @@ export default function ShopItem() {
     setBusy("delete");
     try {
       await removeSuggestion(item);
+      forgetItem(item.id);
       wardrobeChanged();
       router.back();
     } catch (err) {

@@ -2,7 +2,9 @@ import { router } from "expo-router";
 import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withSpring, ZoomIn } from "react-native-reanimated";
-import { formatPrice, type Judged } from "@/lib/api";
+import { Alert } from "@/lib/alert";
+import { errorMessage, formatPrice, type Judged, removeSuggestion } from "@/lib/api";
+import { wardrobeChanged } from "@/lib/changes";
 import { dismissJob, type Job, retryJob } from "@/lib/intake";
 import { plainName } from "@/lib/names";
 import { colors, fonts, radius, space, type } from "@/lib/theme";
@@ -13,6 +15,18 @@ import { JobTile } from "./JobTile";
 import { MiniLook } from "./MiniLook";
 
 const W = 136, H = 180;
+
+/** Weg is echt weg: ook als er al iets van bewaard was. */
+async function drop(job: Job) {
+  dismissJob(job.id);
+  if (!job.item) return;
+  try {
+    await removeSuggestion(job.item);
+  } catch (err) {
+    Alert.alert("Weghalen mislukt", errorMessage(err));
+  }
+  wardrobeChanged();
+}
 
 interface Props {
   item?: ClothingItem;
@@ -27,42 +41,22 @@ interface Props {
 
 /** Een stuk op proef: hoe het staat bij je eigen kleren, en of je het zou moeten kopen. */
 export function TrialCard({ item, job, verdict, closet, best }: Props) {
-  const busy = job && job.state !== "done", failed = job?.state === "failed";
-  if (busy || !item) {
-    const title = job?.product?.title ?? "Jouw foto";
-    return (
-      <Animated.View layout={LinearTransition.springify().damping(18).stiffness(170).mass(1)} exiting={FadeOut.duration(140)} style={styles.card}>
-        <View style={styles.plane}>{job && <JobTile job={job} width={112} bare />}</View>
-        <View style={styles.words}>
-          <Text style={type.h2}>{failed ? "Dat ging niet goed" : "Even strijken"}</Text>
-          <Text style={type.bodyMedium} numberOfLines={2}>
-            {title}
-          </Text>
-          <Text style={type.small}>{failed ? job?.error : "Daarna zeg ik of het bij je kast past."}</Text>
-          {failed && job && (
-            <View style={styles.actions}>
-              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => retryJob(job.id)}>
-                <Text style={type.link}>Nog eens</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => dismissJob(job.id)}>
-                <Text style={type.link}>Weg</Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
-      </Animated.View>
-    );
-  }
-
-  const o = verdict && opinion(verdict), look = verdict?.outfits[0]?.item_ids.flatMap((id) => (id === item.id ? item : closet.find((c) => c.id === id)) ?? []) ?? [];
+  const failed = job?.state === "failed", ready = item && (!job || job.state === "done") ? item : undefined;
+  const o = ready && verdict && opinion(verdict);
+  const look = (ready && verdict?.outfits[0]?.item_ids.flatMap((id) => (id === ready.id ? ready : closet.find((c) => c.id === id)) ?? [])) || [];
   // Twee zwarte jassen naast elkaar: dan zegt de naam van de winkel meer dan "Zwarte jas".
-  const price = formatPrice(item), name = item.name ?? plainName(item);
+  const name = ready ? (ready.name ?? plainName(ready)) : (job?.product?.title ?? "Jouw foto"), price = ready && formatPrice(ready), shop = ready?.shop_source;
+  const strange = ready && !ready.category;
+  const title = failed ? "Dat ging niet goed" : strange ? "Wat is dit?" : ready ? (o?.title ?? "Even passen") : "Even strijken";
+  const text = failed ? job?.error : strange ? "Ik herken er geen kleding in. Probeer een foto van alleen het stuk." : ready ? (o?.text ?? "Ik leg het naast je eigen kleren.") : "Daarna zeg ik of het bij je kast past.";
   return (
     <Animated.View layout={LinearTransition.springify().damping(18).stiffness(170).mass(1)} entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)}>
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={[name, price, o?.title, o?.text].filter(Boolean).join(". ")}
-        onPress={() => router.push({ pathname: "/shop/[id]", params: { id: item.id } })}
+        accessibilityRole={failed ? "none" : "button"}
+        accessibilityLabel={failed ? undefined : [name, price, title, text].filter(Boolean).join(". ")}
+        accessibilityState={{ busy: !ready && !failed }}
+        disabled={!ready && !failed}
+        onPress={() => ready && router.push({ pathname: "/shop/[id]", params: { id: ready.id } })}
         style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.985 }] }]}
       >
         <View style={styles.plane}>
@@ -70,8 +64,10 @@ export function TrialCard({ item, job, verdict, closet, best }: Props) {
             <Lift key={look.map((i) => i.id).join()}>
               <MiniLook items={look} width={W - 14} height={H - 14} />
             </Lift>
+          ) : job ? (
+            <JobTile job={job} width={112} bare />
           ) : (
-            <Cutout item={item} width={W - 34} height={H - 44} />
+            ready && <Cutout item={ready} width={W - 34} height={H - 44} />
           )}
           {o?.score !== undefined && (
             <Animated.View entering={ZoomIn.delay(220).springify().damping(11).stiffness(190).mass(1)} style={styles.score}>
@@ -81,12 +77,22 @@ export function TrialCard({ item, job, verdict, closet, best }: Props) {
         </View>
         <View style={styles.words}>
           {best && <Text style={styles.best}>Beste koop</Text>}
-          <Text style={type.h2}>{o?.title ?? "Even passen"}</Text>
+          <Text style={type.h2}>{title}</Text>
           <Text style={type.bodyMedium} numberOfLines={2}>
             {name}
           </Text>
-          {(price || item.shop_source) && <Text style={[type.small, { color: colors.ink }]}>{[price, item.shop_source].filter(Boolean).join(", ")}</Text>}
-          <Text style={[type.small, { marginTop: 2 }]}>{o?.text ?? "Ik leg het naast je eigen kleren."}</Text>
+          {(price || shop) && <Text style={[type.small, { color: colors.ink }]}>{[price, shop].filter(Boolean).join(", ")}</Text>}
+          <Text style={[type.small, { marginTop: 2 }]}>{text}</Text>
+          {failed && job && (
+            <View style={styles.actions}>
+              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => retryJob(job.id)}>
+                <Text style={type.link}>Nog eens</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => drop(job)}>
+                <Text style={type.link}>Weg</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       </Pressable>
     </Animated.View>
