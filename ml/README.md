@@ -50,10 +50,11 @@ Zwakke plekken: hoodies, blazers en het verschil tussen soorten jassen. Marinebl
 | [Clothing dataset for second-hand fashion](https://huggingface.co/datasets/wargoninnovation/clothingdatasetsecondhand) (Wargön Innovation, [origineel](https://zenodo.org/records/13788681)) | type, patroon, kleur en materiaal | CC BY 4.0 (naamsvermelding) |
 | [Fashion Product Images](https://huggingface.co/datasets/benitomartin/fashion-product-images-small-384x512) | schoenen en accessoires | herkomst webwinkelfoto's, geen licentie vermeld op deze kopie |
 | [Maryland Polyvore](https://github.com/xthan/polyvore-dataset) (Han e.a., 2017) | complete outfits: het pasmodel en laarzen | Apache 2.0 op de dataset; de productfoto's zelf komen van webwinkels |
+| [Fashionpedia](https://fashionpedia.github.io/home/) (Jia e.a., 2020) | welk soort kleding ergens zit, op foto's van mensen | annotaties CC BY 4.0; de foto's komen van Flickr en andere sites, met per foto een eigen licentie, ook niet-commerciële |
 | [Imagenette](https://github.com/fastai/imagenette) | voorbeelden van "geen kleding" en achtergronden | deelverzameling van ImageNet, voor onderzoek |
 
 Voor eigen gebruik is dit prima. Wil je de app commercieel aanbieden, train dan
-opnieuw zonder de productfoto's, Polyvore en Imagenette.
+opnieuw zonder de productfoto's, Polyvore, Imagenette en Fashionpedia-foto's met een niet-commerciële licentie.
 
 ## Zelf trainen
 
@@ -81,10 +82,10 @@ venv/bin/python evaluate.py run data && venv/bin/python export.py run
 
 ## Online zetten
 
-De getallen van de netwerken zijn samen 10 MB en Supabase neemt zonder Docker maar 5 MB per upload aan. Daarom gaan ze
-niet mee: `net.ts`, `scissors.ts` en `points.ts` halen hun getallen van GitHub, op een vaste commit. Na het trainen:
+De getallen van de netwerken zijn samen 14 MB en Supabase neemt zonder Docker maar 5 MB per upload aan. Daarom gaan ze
+niet mee: `net.ts`, `scissors.ts`, `kinds.ts` en `points.ts` halen hun getallen van GitHub, op een vaste commit. Na het trainen:
 
-1. Commit en push het nieuwe `weights.ts`, `scissors_weights.ts` of `points_weights.ts`.
+1. Commit en push het nieuwe `weights.ts`, `scissors_weights.ts`, `kinds_weights.ts` of `points_weights.ts`.
 2. Zet de code van die commit in de importregel bovenin het bijbehorende bestand.
 3. Upload de functies opnieuw (zie de hoofd-README).
 
@@ -151,7 +152,41 @@ stof, dan mist dat stukje ook in de uitsnede.
 venv/bin/python worn_masks.py data/fpi2 gedragen && venv/bin/python distill.py maskers,gedragen data run2 28 3 verder
 ```
 
-Daarna, in de app:
+### Welk stuk op de foto
+
+Een foto van de schoen aan je voet laat ook je broek en je sok zien. Het uitknipnetwerk ziet dat als een stuk: zo'n
+sneaker werd een bovenstuk, op zijn kop aan een hanger. Een tweede netwerk (`kinds.ts`) zegt daarom
+per punt welk soort kleding daar zit, en `parts.ts` maakt er losse stukken van en kiest er een: het stuk dat er het meest
+helemaal op staat. Zit er in de omtrek van het uitknipnetwerk niets anders dan dat ene stuk, dan verandert er niets.
+Anders kijken beide netwerken nog een keer van dichtbij, en herkent het herkennen alleen nog dat stuk. De andere stukken
+worden een keuze in de app ("Welk stuk bedoel je?").
+
+- **Netwerk**: MobileNetV3-Large zoals die op ImageNet geleerd heeft, met een klein opbouwdeel (320 naar 80 punten). Alleen de
+  laatste lagen leren mee. Het uitknipnetwerk zelf hiervoor bijscholen leerde trager en maakte losse stukken slechter.
+- **Voorbeelden**: Fashionpedia (9000 foto's, plus 6500 uitsneden van dichtbij met schoenen, sokken, tassen en hoeden), de losse
+  en gedragen stukken van hierboven, en losse stukken geplakt op echte vloeren en bedden.
+
+Gemeten op foto's die niet in de training zitten:
+
+| | Alleen uitknippen | Met `kinds.ts` |
+| --- | --- | --- |
+| Foto's van mensen (140): overlap met een echt kledingstuk | 43,8% | 49,8% |
+| waarvan het stuk goed los komt (overlap boven 70%) | 21% | 34% |
+| Losse en gedragen stukken van hierboven (152): overlap | 95,1% | 94,9% |
+
+Van die 152 kregen er drie een andere uitsnede: een werd beter, twee (een jurk met een andere onderkant en een drukke rok) werden
+in tweeën geknipt. Daarom staat er bij een bovenstuk met een onderstuk altijd "Jurk" als keuze bij: dan horen ze bij elkaar.
+Wat moeilijk blijft: kleine figuren op straat, donkere foto's, en dunne bandjes. Een dikke sneaker lijkt van veraf soms een
+tas; zitten die twee aan elkaar vast, dan beslist de blik van dichtbij (`settle`).
+
+```bash
+venv/bin/python part_views.py fashionpedia soorten 9000 && venv/bin/python part_views.py fashionpedia soorten 6500 klein
+venv/bin/python train_kinds.py maskers,gedragen soorten data run3 22 && venv/bin/python train_kinds.py maskers,gedragen soorten data run3 20 4 verder
+```
+
+### Nawerken
+
+In de app:
 
 - **Nawerken** (`refine.ts`): de rand volgt de kleuren van de foto zelf, op dubbele scherpte.
 - **Schone rand** (`cleanRim` in `cutout.ts`): in randpixels zit nog wat achtergrond gemengd; die krijgen de kleur van de stof ernaast.

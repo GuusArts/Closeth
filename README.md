@@ -2,8 +2,8 @@
 
 Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
 
-- **Start laat zien wat je kunt.** Bovenaan hangt je outfit van vandaag, met het weer en je plannen ernaast. Daaronder staat
-  alles op een rij, met steeds in een regel wat het doet: in de winkel, je kast en je outfits.
+- **Start is een ding tegelijk.** Je outfit van vandaag hangt er groot, met de score en twee knoppen: Iets anders en Dit doe ik
+  aan. Eronder vier kleine knoppen: een label scannen, morgen klaarleggen, 3D en passen op je foto. Scrollen hoeft niet.
 - **Scan een label.** Sta je in de winkel, richt dan de camera op het kaartje. Closeth leest merk, naam, code, prijs en stof,
   zoekt het stuk erbij en hangt het op proef of in je kast. Kent geen winkel de code, dan maak je een foto van het stuk
   en gaan de gegevens van het label mee. Het lezen gebeurt op je telefoon; daarvoor gaat er geen beeld van de camera weg.
@@ -25,8 +25,9 @@ Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
   gestreken wordt, hoe het aan de hanger zwaait en hoe stijf het in 3D valt. Klopt hij niet, dan kies je hem zelf bij Bewerk.
 - **Eigen foto's.** Klik door met de camera, of kies een stapel foto's: elke foto is een nieuw stuk. Uitknippen,
   strijken en herkennen gaat op de achtergrond, met een eigen neuraal netwerk. Ligt een stuk op zijn kant, dan draait
-  Closeth het rechtop; met de draaiknop bij het stuk kan het ook zelf.
-- **Een betere foto.** Is een foto niet mooi genoeg, tik dan bij het stuk op Zoek. Closeth zoekt met je foto hetzelfde
+  Closeth het rechtop. Draag je het stuk op de foto, dan neemt Closeth alleen het stuk dat er helemaal op staat: van een
+  schoen aan je voet dus de schoen, niet je broek. Bedoelde je een ander stuk, dan tik je dat bij het stuk aan.
+- **Een betere foto.** Is een foto niet mooi genoeg, tik dan bij het stuk op Foto verbeteren. Closeth zoekt met je foto hetzelfde
   stuk bij winkels. Staat hij er niet bij, dan kan het ook met Google.
 
 - `mobile/`: Expo (React Native) app

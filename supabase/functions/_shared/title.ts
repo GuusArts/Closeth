@@ -52,7 +52,7 @@ const PATTERNS: [RegExp, string][] = [
   [/(\bstip|\bdots?\b|dotted|polka|gepunktet)/, "dotted"], [/(camouflage|\bcamo\b)/, "camouflage"], [/(opdruk|\bgraphic|\bprint\b)/, "graphic"], [/\b(effen|plain|solid)\b/, "solid"],
 ];
 
-export interface Hint { type?: string; color?: string; material?: string; pattern?: string; /** Dit komt uit de naam bij een winkel. */ shop?: boolean }
+export interface Hint { type?: string; color?: string; material?: string; pattern?: string; /** Dit komt uit de naam bij een winkel. */ shop?: boolean; /** Welk stuk van de foto het is (cnn/parts.ts). */ piece?: string }
 
 export function readTitle(title: string): Hint {
   const t = title.toLowerCase(), find = (list: [RegExp, string][]) => list.find(([re]) => re.test(t))?.[1];

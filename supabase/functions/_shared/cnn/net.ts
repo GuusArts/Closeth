@@ -170,6 +170,7 @@ export interface Decoder { side: Conv[]; mix: Conv[][]; last: Conv }
 /** Bouwt uit grove, slimme en fijne, domme tussenresultaten een scherp beeld op. */
 function decode(taps: Tensor[], d: Decoder, from: Bank): Mask {
   let x = pointwise(taps[taps.length - 1], d.side[taps.length - 1], from);
+  for (const l of d.mix[taps.length - 1] ?? []) x = conv(x, l, from);
   for (let k = taps.length - 2; k >= 0; k--) {
     x = double(x, pointwise(taps[k], d.side[k], from));
     for (const l of d.mix[k]) x = conv(x, l, from);
@@ -217,7 +218,7 @@ function walk(layers: Layer[], from: Bank, x: Tensor) {
   return { v, embedding, taps };
 }
 
-/** Een MobileNet dat alleen een masker maakt. */
+/** Een MobileNet dat alleen een masker maakt, of meer maskers achter elkaar (kinds.ts). */
 export function runMask(net: { input: number; layers: Layer[]; decoder: Decoder }, from: Bank, input: Float32Array): Mask {
   return decode(walk(net.layers, from, { data: input, c: 3, n: net.input }).taps, net.decoder, from);
 }

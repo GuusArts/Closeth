@@ -7,7 +7,9 @@ import type { CATEGORIES, Classification } from "../taxonomy.ts";
 import { care, type Fabric } from "../fabric.ts";
 import { decode, type Pixels, toInput } from "./image.ts";
 import type { Press } from "./iron.ts";
+import { kindsOf } from "./kinds.ts";
 import { type Mask, run, type Scores, spec } from "./net.ts";
+import { agrees, alike, alone, around, type Box, choices, crop, type Found, findPieces, type Piece, pick, pieceMask, settle } from "./parts.ts";
 import { outline } from "./scissors.ts";
 import type { Hint } from "../title.ts";
 import { type Turn, turnMask, turnPhoto } from "./turn.ts";
@@ -55,6 +57,22 @@ const INFO: Record<string, TypeInfo> = {
   sieraad: { label: "sieraad", het: true, category: "accessory", formality: "smart_casual", warmth: 1, seasons: ALL },
 };
 
+/** Welke soorten bij een stuk van de foto horen. */
+const TYPES_OF = (piece: Piece): string[] => {
+  const of: Partial<Record<Piece, Category>> = { boven: "top", jas: "outerwear", jurk: "dress", onder: "bottom", schoen: "shoes" };
+  if (piece === "tas") return ["tas"];
+  if (piece === "hoofd") return ["pet"];
+  return Object.keys(INFO).filter((t) => INFO[t].category === (of[piece] ?? "accessory") && (of[piece] || !["tas", "pet"].includes(t)));
+};
+/** Welk stuk van de foto we zoeken als we al weten wat het is. */
+export function pieceFor(category: string | null | undefined, type?: string): Piece | undefined {
+  if (type === "tas") return "tas";
+  if (type === "pet") return "hoofd";
+  return ({ top: "boven", outerwear: "jas", dress: "jurk", bottom: "onder", shoes: "schoen" } as Record<string, Piece>)[category ?? (type && INFO[type]?.category) ?? ""];
+}
+/** Sokken kent het herkennen niet, het uitknippen wel. */
+const SOCKS: TypeInfo = { label: "sokken", category: "accessory", formality: "casual", warmth: 2, seasons: ALL };
+
 /** Naam als alleen de hoofdcategorie zeker is. */
 const GENERIC: Record<Category, string> = {
   top: "bovenstuk", bottom: "broek of rok", dress: "jurk", outerwear: "jas", shoes: "schoenen", accessory: "accessoire",
@@ -84,8 +102,8 @@ const best = (p: number[]) => p.reduce((b, v, i) => (v > p[b] ? i : b), 0);
 const COLORFUL = 14;
 const NEUTRAL = ["zwart", "grijs", "wit"];
 
-/** Hoe kleurrijk is het kledingstuk zelf? Mediaan over de beeldpunten binnen het masker. */
-function chroma(photo: Pixels, mask: Mask): number {
+/** De kleur van het kledingstuk zelf, rood en geel in Lab. Mediaan over de beeldpunten binnen het masker. */
+function tone(photo: Pixels, mask: Mask): [number, number] {
   const n = mask.n, scale = Math.max(photo.width, photo.height) / n;
   const left = (n - photo.width / scale) / 2, top = (n - photo.height / scale) / 2;
   const as: number[] = [], bs: number[] = [];
@@ -102,13 +120,16 @@ function chroma(photo: Pixels, mask: Mask): number {
       bs.push(200 * (Y - Z));
     }
   }
-  if (as.length < 50) return 0;
+  if (as.length < 50) return [0, 0];
   const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1];
-  return Math.hypot(mid(as), mid(bs));
+  return [mid(as), mid(bs)];
 }
+/** Hoe kleurrijk is het? */
+const chroma = (photo: Pixels, mask: Mask): number => Math.hypot(...tone(photo, mask));
 
 /** hint: wat al vaststaat, bijvoorbeeld omdat een winkel het erbij schrijft. */
-export function interpret(s: Scores & { chroma?: number }, hint: Hint = {}): Recognition {
+export function interpret(s: Scores & { chroma?: number; piece?: Piece }, hint: Hint = {}): Recognition {
+  const socks = !hint.type && (s.piece ?? hint.piece) === "sok";
   const told = hint.type ? spec.types.indexOf(hint.type) : -1;
   const p = told < 0 ? softmax(s.types) : spec.types.map((_, i) => (i === told ? 1 : 0));
   const none = p[spec.types.indexOf("geen_kleding")];
@@ -123,8 +144,8 @@ export function interpret(s: Scores & { chroma?: number }, hint: Hint = {}): Rec
     .map((t, i) => ({ t, p: p[i] }))
     .filter((x) => INFO[x.t]?.category === category)
     .sort((a, b) => b.p - a.p)[0];
-  const info = INFO[type.t];
-  const sureType = type.p >= LIMITS.type;
+  const info = socks ? SOCKS : INFO[type.t];
+  const sureType = socks || type.p >= LIMITS.type;
   const chance = (...types: string[]) => types.reduce((n, t) => n + (p[spec.types.indexOf(t)] ?? 0), 0);
   const label = sureType
     ? info.label
@@ -217,9 +238,23 @@ export type Look = Scores & {
   photo: Pixels; mask: Mask; chroma: number;
   /** Zoveel kwartslagen met de klok mee is de foto daarvoor gedraaid. */
   turn: Turn;
-  /** Wat het netwerk zag in de stand van hiervoor. */
+  /** Wat het netwerk zag in de stand van hiervoor, of voor we het stuk los van de rest bekeken. */
   before?: Scores & { chroma: number };
+  /** Staat er meer op de foto: welk stuk dit is, en waar je uit kunt kiezen. */
+  piece?: Piece; pieces?: Piece[];
+  /** Dan zijn photo en mask alleen dit deel van de foto. */
+  crop?: Box;
 };
+export interface Wanted {
+  /** Deze stand is met de hand gekozen, en zo stond hij daarvoor. */
+  turn?: Turn; from?: Turn;
+  /** Die stand hoort nog bij de hele foto, van voor we de stukken uit elkaar hielden. Wat iemand aanheeft staat al rechtop. */
+  stale?: boolean;
+  /** Dit stuk koos je zelf. */
+  piece?: Piece;
+  /** Dit stuk zoeken we het liefst, omdat we al weten wat het is. */
+  prefer?: Piece;
+}
 
 /** Zo zeker moet het zijn voor we een foto draaien; gekozen op telefoonfoto's (zie ml/README.md). */
 const SURE = 0.8;
@@ -230,26 +265,58 @@ function hangs(s: Scores): number {
 }
 
 /**
- * Alles wat het netwerk op een JPEG-foto ziet, plus de foto zelf (om uit te knippen). Ligt het stuk op zijn kant of
- * ondersteboven, dan draaien we de foto eerst: een gedraaide trui lijkt voor het netwerk op een jurk.
- * byHand: deze stand is met de hand gekozen, en zo stond hij daarvoor.
+ * Alles wat het netwerk op een JPEG-foto ziet, plus de foto zelf (om uit te knippen). Staan er meer stukken op, dan gaat
+ * het over een ervan. Ligt een los stuk op zijn kant of ondersteboven, dan draaien we de foto eerst: een gedraaide trui
+ * lijkt voor het netwerk op een jurk. Wat iemand aanheeft staat al rechtop.
  */
-export function look(jpeg: Uint8Array, byHand?: { turn: Turn; from?: Turn }): Look {
-  const photo = decode(jpeg), mask = outline(photo);
-  if (byHand) {
-    const { turn, from = turn } = byHand, color = chroma(photo, mask), up = turnPhoto(photo, turn);
+export function look(jpeg: Uint8Array, want: Wanted = {}): Look {
+  const photo = decode(jpeg), mask = outline(photo), kinds = kindsOf(photo), views = new Map<Uint8Array, View>();
+  /** Een stuk van dichtbij; dat rekenen we per stuk maar een keer uit. */
+  const view = (f: Found): View => {
+    if (!views.has(f.on)) {
+      const box = around(photo, f.on, kinds.n), part = crop(photo, box);
+      views.set(f.on, { box, part, near: part === photo ? kinds : kindsOf(part) });
+    }
+    return views.get(f.on)!;
+  };
+  const all = findPieces(photo, kinds, mask), clear = all.filter((f) => f.clear);
+  const first = pick(all, want.piece) ?? pick(clear, want.prefer) ?? clear[0], apart = Boolean(first && (want.piece || !agrees(mask, first, all)));
+  const sure = (f: Found) => (f.doubt && apart ? settle(photo, f, kinds.n, view(f).box, view(f).near) : f), chosen = first && sure(first);
+  // Een los vest dat half een jas lijkt, is geen keuze.
+  const several = chosen ? choices([chosen, ...all.filter((f) => f.on !== chosen.on && (apart || !alike(f.piece, chosen.piece))).map(sure)]) : [];
+  const told = several.length > 1 ? { piece: chosen!.piece, pieces: several } : {};
+  if (chosen && apart) return { ...one(photo, mask, kinds, chosen, all, view(first), want), ...told, piece: chosen.piece };
+
+  if (want.turn !== undefined) {
+    const { turn, from = turn } = want, color = chroma(photo, mask), up = turnPhoto(photo, turn);
     const at = (p: Pixels) => ({ ...run(toInput(p, spec.input)), chroma: color });
-    return { ...at(up), photo: up, mask: turnMask(mask, turn), turn, ...(from !== turn && { before: at(turnPhoto(photo, from)) }) };
+    return { ...at(up), photo: up, mask: turnMask(mask, turn), turn, ...(from !== turn && { before: at(turnPhoto(photo, from)) }), ...told };
   }
   const seen = { ...run(toInput(photo, spec.input)), chroma: chroma(photo, mask) };
-  const flat: Look = { ...seen, photo, mask, turn: 0 };
+  const flat: Look = { ...seen, photo, mask, turn: 0, ...told };
   const chance = uprightChance(photo, mask), way = (chance ? best(chance) : 0) as Turn;
   if (!way || chance![way] < SURE) return flat;
   // Een jas op zijn kant lijkt soms een tas. Is hij rechtop heel duidelijk een jas, dan klopt het draaien toch.
   const need = hangs(seen) > 0.3 ? 0.5 : 0.8, up = turnPhoto(photo, way), again = run(toInput(up, spec.input));
   // Is het rechtop ineens geen kleding meer, dan was er niets te draaien.
   if (hangs(again) < need) return flat;
-  return { ...again, chroma: seen.chroma, photo: up, mask: turnMask(mask, way), turn: way, before: seen };
+  return { ...again, chroma: seen.chroma, photo: up, mask: turnMask(mask, way), turn: way, before: seen, ...told };
+}
+
+interface View { box: Box; part: Pixels; near: Mask }
+
+/** Een stuk van een foto waar meer op staat: van dichtbij, en zonder de rest erbij. */
+function one(photo: Pixels, whole: Mask, kinds: Mask, chosen: Found, found: Found[], { box, part, near }: View, want: Wanted): Look {
+  const { from } = want, turn = want.stale ? 0 : want.turn ?? 0;
+  const mask = pieceMask(photo, kinds, chosen, found, box, near, part === photo ? whole : outline(part)), scores = run(toInput(turnPhoto(alone(part, mask), turn), spec.input)), may = TYPES_OF(chosen.piece);
+  // Welk soort stuk het is weten we al; het herkennen kiest alleen nog welk type daarbinnen.
+  const types = scores.types.map((v, i) => (may.includes(spec.types[i]) ? v : -40));
+  // Beige bij lamplicht, met een roze sok erin, noemt het netwerk roze. De stof zelf is dan eerder geel dan rood.
+  const [red, yellow] = tone(part, mask), pink = spec.colors.indexOf("roze"), colors = scores.colors.map((v, i) => (i === pink && yellow > 1.6 * Math.abs(red) ? -6 : v));
+  return {
+    ...scores, types, colors, chroma: Math.hypot(red, yellow), photo: turnPhoto(part, turn), mask: turnMask(mask, turn), turn, crop: box,
+    ...(from !== undefined && { before: { ...run(toInput(turnPhoto(photo, from), spec.input)), chroma: chroma(photo, whole) } }),
+  };
 }
 
 /** De groep die bij een woord als "Hoodie" hoort, als het een van onze eigen woorden is. */

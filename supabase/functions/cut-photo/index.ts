@@ -5,11 +5,13 @@
 //
 // POST ?path=<foto>&kind=<categorie>&hang=0|1&turn=0-3&mark=<versie>&fabric=<stof>&print=0|1&white=0-1&shop=0|1 met de omtrek uit packMask als inhoud.
 // Hangen de mouwen, dan komt er een tweede uitsnede naast te staan met de mouwen wijd, voor 3D (flatOf in _shared/fabric.ts).
+// crop=<x>,<y>,<breedte>,<hoogte>&piece=<stuk>: alleen dit deel van de foto; de omtrek gaat dan ook alleen daarover.
 // turn: zoveel kwartslagen moet de foto eerst met de klok mee; de omtrek is al gedraaid.
 import { cutout } from "../_shared/cnn/cutout.ts";
 import { decode } from "../_shared/cnn/image.ts";
 import { care, type Fabric, flatOf, isFabric } from "../_shared/fabric.ts";
 import { unpackMask } from "../_shared/cnn/mask.ts";
+import { crop, isPiece } from "../_shared/cnn/parts.ts";
 import { onPlain } from "../_shared/cnn/plain.ts";
 import { refine } from "../_shared/cnn/refine.ts";
 import { type Turn, turnPhoto } from "../_shared/cnn/turn.ts";
@@ -25,7 +27,10 @@ serve(async (req) => {
   const { data: file } = await supabase.storage.from("wardrobe").download(path);
   if (!file) throw new HttpError(404, "Foto niet gevonden");
 
-  const turn = (Number(q.get("turn")) & 3) as Turn, photo = turnPhoto(decode(new Uint8Array(await file.arrayBuffer())), turn);
+  const turn = (Number(q.get("turn")) & 3) as Turn, whole = decode(new Uint8Array(await file.arrayBuffer()));
+  const [x, y, w, h] = (q.get("crop") ?? "").split(",").map((v) => Math.max(0, Math.round(Number(v)) || 0));
+  if (q.get("crop") && !(w >= 8 && h >= 8 && x + w <= whole.width && y + h <= whole.height)) throw new HttpError(400, "Dit deel staat niet op de foto");
+  const photo = turnPhoto(w ? crop(whole, { x, y, w, h }) : whole, turn), piece = q.get("piece");
   // Alleen stof strijken en recht hangen: bij schoenen en tassen horen schaduw en houding bij de vorm.
   const cloth = kind === "shoes" || kind === "accessory" ? undefined : kind === "bottom" ? "bottom" : "top";
   const fabric = isFabric(q.get("fabric")) ? q.get("fabric") as Fabric : null;
@@ -36,7 +41,7 @@ serve(async (req) => {
   const [folder, ...rest] = path.split("/");
   // De versie, de stand en de stof in de naam: een telefoon die de vorige uitsnede nog bewaart, haalt zo toch de nieuwe op.
   const mark = q.get("mark")?.replace(/\D/g, "").slice(0, 8);
-  const target = `${folder}/cutout/${rest.at(-1)!.replace(/\.\w+$/, "")}${mark ? `-${mark}${turn}` : ""}${fabric ? `-${fabric}` : ""}${cut.spread ? "_h" : ""}.png`;
+  const target = `${folder}/cutout/${rest.at(-1)!.replace(/\.\w+$/, "")}${mark ? `-${mark}${turn}` : ""}${w && isPiece(piece) ? `-${piece}` : ""}${fabric ? `-${fabric}` : ""}${cut.spread ? "_h" : ""}.png`;
   const save = (to: string, png: Uint8Array) => supabase.storage.from("wardrobe").upload(to, png, { contentType: "image/png", upsert: true });
   const done = await Promise.all([save(target, cut.png), ...(cut.spread ? [save(flatOf(target), cut.spread)] : [])]), error = done.find((d) => d.error)?.error;
   if (error) {
