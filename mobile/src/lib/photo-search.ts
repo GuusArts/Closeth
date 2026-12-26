@@ -1,7 +1,7 @@
 // Een betere foto van een stuk dat je al hebt: zoeken met je eigen foto of iets plakken dat je zelf vond.
 import { AppError, addPhotos, choosePhoto, invoke, MAX_PHOTOS } from "./api";
 import { filesOf } from "./fabric";
-import { fetchPhoto, readLink } from "./find";
+import { fetchPhoto, findProducts, piecesOn, readLink, thumb } from "./find";
 import { linkIn, type Product } from "./product";
 import { supabase } from "./supabase";
 import type { ClothingItem, ItemPhoto } from "./types";
@@ -22,15 +22,26 @@ export interface Found {
 /** Zo lang kan Google bij je foto. */
 const MINUTES = 10;
 
-/** Het adres waarmee Google met deze foto zoekt. Er gaat pas iets weg als je het opent. */
-export async function lensUrl(path: string): Promise<string> {
+async function signed(path: string): Promise<string> {
   const { data, error } = await supabase.storage.from("wardrobe").createSignedUrl(path, MINUTES * 60);
   if (error) throw new AppError("Je foto is nu niet te openen. Probeer het zo nog eens.");
-  return `https://lens.google.com/uploadbyurl?hl=nl&url=${encodeURIComponent(data.signedUrl)}`;
+  return data.signedUrl;
 }
 
-/** Zoekt met deze foto bij alle winkels van de productzoeker. */
-export const searchByPhoto = (path: string) => invoke<{ matches: Match[] }>("find-product", { photo: path }).then((r) => r.matches);
+/** Het adres waarmee Google met deze foto zoekt. Er gaat pas iets weg als je het opent. */
+export const lensUrl = async (path: string) => `https://lens.google.com/uploadbyurl?hl=nl&url=${encodeURIComponent(await signed(path))}`;
+
+/** Zoekt met deze foto bij alle winkels van de productzoeker. Heb je het stuk aan, dan alleen met dat deel van de foto. */
+export async function searchByPhoto({ path, piece, pieces }: ItemPhoto): Promise<Match[]> {
+  if (piece && (pieces?.length ?? 0) > 1) {
+    const photo = await fetchPhoto(await signed(path)), part = (await piecesOn(photo)).pieces.find((p) => p.piece === piece)?.box;
+    if (part) {
+      const { products } = await findProducts({ photo, part });
+      return products.map((p) => ({ title: p.title, source: p.source, url: p.url, imageUrl: p.images[0], thumbUrl: thumb(p.images[0], 400) }));
+    }
+  }
+  return (await invoke<{ matches: Match[] }>("find-product", { photo: path })).matches;
+}
 
 /** Google zet zijn eigen adres om een foto heen; hier halen we het echte adres eruit. */
 export function realLink(link: string): { image?: string; page?: string } {

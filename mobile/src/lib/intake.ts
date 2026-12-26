@@ -11,7 +11,7 @@ import { done as buzz } from "./feel";
 import { fetchPhoto, keepPhoto, shotsOf } from "./find";
 import type { Product } from "./product";
 import { supabase } from "./supabase";
-import type { ClothingItem, ItemPhoto } from "./types";
+import type { ClothingItem, ItemPhoto, Piece } from "./types";
 
 /** Wat er op het label stond. Dat gaat voor op wat een winkel of het netwerk denkt. */
 export interface Facts { title?: string; brand?: string; price?: number; currency?: string; materials?: string[] }
@@ -30,6 +30,8 @@ export interface Job {
   error?: string;
   product?: Product;
   facts?: Facts;
+  /** Staat er meer op de foto: dit stuk is het. */
+  piece?: Piece;
   /** false: iets uit de winkel dat je eerst wilt proeven. */
   owned: boolean;
 }
@@ -70,7 +72,7 @@ async function work(id: string) {
       if (!job || !user) return;
       const fresh = job.photos.slice(job.sent, MAX_PHOTOS);
       const shop = Boolean(job.product), photos = await Promise.allSettled(fresh.map((uri) => store(uri, shop)));
-      const ready = photos.flatMap((p) => (p.status === "fulfilled" ? [p.value] : []));
+      const ready = photos.flatMap((p) => (p.status === "fulfilled" ? [job?.piece ? { ...p.value, piece: job.piece, picked: true } : p.value] : []));
       const failed = photos.find((p) => p.status === "rejected");
       // Van een winkel mag er best een foto ontbreken, van jezelf niet.
       if (failed && (!job.product || ready.length === 0)) throw failed.reason;
@@ -133,10 +135,10 @@ function push(added: Omit<Job, "id" | "sent" | "state" | "uncertain">[]): string
   return fresh.map((j) => j.id);
 }
 
-/** Hangt eigen foto's op; elke binnenste lijst is een kledingstuk. Geeft de id's terug. owned: false is eerst passen. */
-export function hangPhotos(userId: string, pieces: string[][], owned = true, facts?: Facts): string[] {
+/** Hangt eigen foto's op; elke binnenste lijst is een kledingstuk. Geeft de id's terug. owned: false is eerst passen. piece: om dit stuk op de foto gaat het. */
+export function hangPhotos(userId: string, pieces: string[][], owned = true, facts?: Facts, piece?: Piece): string[] {
   user = userId;
-  return push(pieces.map((photos) => ({ photos: photos.slice(0, MAX_PHOTOS), owned, facts })));
+  return push(pieces.map((photos) => ({ photos: photos.slice(0, MAX_PHOTOS), owned, facts, piece })));
 }
 
 /** Hangt een product uit een winkel op: in je kast, of eerst op proef. */

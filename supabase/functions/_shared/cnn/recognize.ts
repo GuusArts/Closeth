@@ -264,13 +264,9 @@ function hangs(s: Scores): number {
   return spec.types.reduce((n, t, i) => (["shoes", "accessory", undefined].includes(INFO[t]?.category) ? n : n + p[i]), 0);
 }
 
-/**
- * Alles wat het netwerk op een JPEG-foto ziet, plus de foto zelf (om uit te knippen). Staan er meer stukken op, dan gaat
- * het over een ervan. Ligt een los stuk op zijn kant of ondersteboven, dan draaien we de foto eerst: een gedraaide trui
- * lijkt voor het netwerk op een jurk. Wat iemand aanheeft staat al rechtop.
- */
-export function look(jpeg: Uint8Array, want: Wanted = {}): Look {
-  const photo = decode(jpeg), mask = outline(photo), kinds = kindsOf(photo), views = new Map<Uint8Array, View>();
+/** Welke stukken er op de foto staan, en om welk stuk het gaat. */
+function survey(photo: Pixels, want: Wanted) {
+  const mask = outline(photo), kinds = kindsOf(photo), views = new Map<Uint8Array, View>();
   /** Een stuk van dichtbij; dat rekenen we per stuk maar een keer uit. */
   const view = (f: Found): View => {
     if (!views.has(f.on)) {
@@ -283,9 +279,34 @@ export function look(jpeg: Uint8Array, want: Wanted = {}): Look {
   const first = pick(all, want.piece) ?? pick(clear, want.prefer) ?? clear[0], apart = Boolean(first && (want.piece || !agrees(mask, first, all)));
   const sure = (f: Found) => (f.doubt && apart ? settle(photo, f, kinds.n, view(f).box, view(f).near) : f), chosen = first && sure(first);
   // Een los vest dat half een jas lijkt, is geen keuze.
-  const several = chosen ? choices([chosen, ...all.filter((f) => f.on !== chosen.on && (apart || !alike(f.piece, chosen.piece))).map(sure)]) : [];
+  const real = chosen ? [chosen, ...all.filter((f) => f.on !== chosen.on && (apart || !alike(f.piece, chosen.piece))).map(sure)] : [];
+  return { mask, kinds, view, all, chosen, apart, real, several: chosen ? choices(real) : [] };
+}
+
+/** Waar elk stuk op de foto zit, als deel van de breedte en hoogte, om alleen daarmee te zoeken. */
+export function piecesOn(jpeg: Uint8Array): { piece?: Piece; pieces: { piece: Piece; box: [number, number, number, number] }[] } {
+  const photo = decode(jpeg), { kinds, chosen, real, several } = survey(photo, {});
+  return {
+    piece: chosen?.piece,
+    pieces: several.flatMap((piece) => {
+      // Een trui met een broek kan een jurk zijn, maar daar zoeken we niet naar.
+      const f = real.find((r) => r.piece === piece);
+      if (!f) return [];
+      const { x, y, w, h } = around(photo, f.on, kinds.n);
+      return [{ piece, box: [x / photo.width, y / photo.height, w / photo.width, h / photo.height] as [number, number, number, number] }];
+    }),
+  };
+}
+
+/**
+ * Alles wat het netwerk op een JPEG-foto ziet, plus de foto zelf (om uit te knippen). Staan er meer stukken op, dan gaat
+ * het over een ervan. Ligt een los stuk op zijn kant of ondersteboven, dan draaien we de foto eerst: een gedraaide trui
+ * lijkt voor het netwerk op een jurk. Wat iemand aanheeft staat al rechtop.
+ */
+export function look(jpeg: Uint8Array, want: Wanted = {}): Look {
+  const photo = decode(jpeg), { mask, kinds, view, all, chosen, apart, several } = survey(photo, want);
   const told = several.length > 1 ? { piece: chosen!.piece, pieces: several } : {};
-  if (chosen && apart) return { ...one(photo, mask, kinds, chosen, all, view(first), want), ...told, piece: chosen.piece };
+  if (chosen && apart) return { ...one(photo, mask, kinds, chosen, all, view(chosen), want), ...told, piece: chosen.piece };
 
   if (want.turn !== undefined) {
     const { turn, from = turn } = want, color = chroma(photo, mask), up = turnPhoto(photo, turn);

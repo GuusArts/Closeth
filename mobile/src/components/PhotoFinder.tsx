@@ -76,7 +76,7 @@ function Finder({ item, onClose, onTaken }: Props) {
     if (!path) return;
     click();
     during("Zoeken bij alle winkels…", { at: "start" }, async () => {
-      const matches = await searchByPhoto(path);
+      const matches = await searchByPhoto(item.photos?.find((p) => p.path === path) ?? { path });
       if (matches.length) setStep({ at: "matches", matches });
       else {
         setNote("Niets gevonden dat hierop lijkt. Google kijkt bij nog meer winkels.");

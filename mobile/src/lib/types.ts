@@ -16,10 +16,15 @@ export interface ItemPhoto {
   /** Welk stuk van de foto dit is, en wat er nog meer op staat: bij een schoen aan je voet ook je broek en je sok. */
   piece?: Piece;
   pieces?: Piece[];
+  /** Dat stuk koos je zelf. */
+  picked?: boolean;
 }
 
 /** Wat het uitknippen uit elkaar houdt op een foto (supabase/functions/_shared/cnn/parts.ts). */
 export type Piece = "boven" | "jas" | "jurk" | "onder" | "schoen" | "sok" | "tas" | "hoofd" | "overig";
+
+/** Een deel van een foto: links, boven, breedte en hoogte, elk van 0 tot 1. */
+export type Part = [number, number, number, number];
 
 export interface ClothingItem {
   id: string;

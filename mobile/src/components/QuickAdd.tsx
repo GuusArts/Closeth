@@ -9,7 +9,7 @@ import { errorMessage, formatPrice } from "@/lib/api";
 import { useUserId } from "@/lib/auth";
 import { useWardrobeChanges } from "@/lib/changes";
 import { click } from "@/lib/feel";
-import { findProducts, type Gender, readLink, thumb } from "@/lib/find";
+import { findProducts, type Gender, piecesOn, readLink, type Spotted, thumb } from "@/lib/find";
 import { grabPasted, grabPhoto } from "@/lib/grab";
 import { hangPhotos, hangProduct, type Job, retryJob, useIntake } from "@/lib/intake";
 import { basics, nudge } from "@/lib/nudge";
@@ -19,12 +19,14 @@ import { closeQuick, type Grabbed, type Place, useQuick } from "@/lib/quick";
 import { hangOnRack } from "@/lib/rack-request";
 import { supabase } from "@/lib/supabase";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
+import type { Part } from "@/lib/types";
 import { Button } from "./Button";
 import { Chip } from "./Chip";
 import { ChipRow } from "./ChipRow";
 import { Icon, type IconName } from "./Icon";
 import { IconButton } from "./IconButton";
 import { JobTile } from "./JobTile";
+import { PIECE_LABELS } from "./PieceChoice";
 import { Sheet } from "./Sheet";
 
 type Found =
@@ -82,6 +84,8 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
   const [gender, setGender] = useState<Gender>();
   /** De foto waarmee je zoekt. */
   const [snap, setSnap] = useState<string>();
+  /** Wat er op die foto staat, en met welk stuk je zoekt. */
+  const [spotted, setSpotted] = useState<Spotted>({ pieces: [] });
   /** Wat je hier al ophing: het adres of de foto, en de plek in de ophangrij. */
   const [taken, setTaken] = useState<Record<string, string>>({});
   const [trying, setTrying] = useState<string>();
@@ -94,7 +98,7 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
 
   const remember = (next: { gender?: Gender }) => AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => undefined);
 
-  async function search(ask: { query?: string; photo?: string; gender?: Gender }) {
+  async function search(ask: { query?: string; photo?: string; part?: Part; gender?: Gender }) {
     const nth = ++asked.current;
     setFound({ kind: "busy" });
     try {
@@ -125,6 +129,16 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
   }
   const submit = (value: string) => value.trim() && begin({ query: value.trim() });
 
+  function hang(key: string, id: string) {
+    click();
+    setTaken((v) => ({ ...v, [key]: id }));
+    if (!many) setTrying(id);
+  }
+  function take(product: Product) {
+    if (many && taken[product.url]) return;
+    hang(product.url, hangProduct(userId, product, own));
+  }
+
   /** Een link is al een keuze: dat stuk gaat meteen aan de hanger. */
   async function follow(value: string) {
     const link = linkIn(value);
@@ -149,11 +163,24 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
     setFound({ kind: "note", text: "Deze winkel laat zich niet uitlezen. Maak een schermafdruk van de productfoto en kies die hier bij Foto." });
   }
 
-  function look(photo: string) {
+  /** Zoekt met een foto. Staat er meer op, dan alleen met het stuk waar het om gaat. */
+  async function look(photo: string) {
+    const nth = ++asked.current;
     typed.current = "";
     setText("");
     setSnap(photo);
-    search({ photo });
+    setSpotted({ pieces: [] });
+    setFound({ kind: "busy" });
+    const seen = await piecesOn(photo);
+    if (nth !== asked.current) return;
+    setSpotted(seen);
+    search({ photo, part: seen.pieces.find((p) => p.piece === seen.piece)?.box });
+  }
+  function choose({ piece, box }: Spotted["pieces"][number]) {
+    if (!snap || piece === spotted.piece) return;
+    click();
+    setSpotted((s) => ({ ...s, piece }));
+    search({ photo: snap, part: box });
   }
   /** Verder met een foto, een link, een zoekwoord of een melding. */
   function begin({ photo, query, note }: Grabbed, g = gender) {
@@ -198,18 +225,11 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
   }
   const paste = () => grab(grabPasted), photograph = () => grab(grabPhoto);
 
-  function hang(key: string, id: string) {
-    click();
-    setTaken((v) => ({ ...v, [key]: id }));
-    if (!many) setTrying(id);
-  }
-  const take = (product: Product) => {
-    if (many && taken[product.url]) return;
-    hang(product.url, hangProduct(userId, product, own));
-  };
+  /** Van een foto met een hele outfit kun je elk stuk los ophangen. */
+  const mine = snap && `${snap}#${spotted.piece ?? ""}`;
   function takeSnap() {
-    if (!snap || taken[snap]) return;
-    hang(snap, hangPhotos(userId, [[snap]], own)[0]);
+    if (!snap || !mine || taken[mine]) return;
+    hang(mine, hangPhotos(userId, [[snap]], own, undefined, spotted.pieces.length > 1 ? spotted.piece : undefined)[0]);
     if (shopping) closeQuick();
   }
 
@@ -324,7 +344,7 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
                   }}
                   style={styles.plain}
                 >
-                  <Text style={type.link}>Zelf foto&apos;s maken van je kleren</Text>
+                  <Text style={type.link}>Een hele stapel? Maak foto&apos;s achter elkaar</Text>
                 </Pressable>}
               </Animated.View>
             )}
@@ -345,10 +365,17 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
                 ))}
               </ChipRow>
             )}
+            {snap && found.kind !== "start" && spotted.pieces.length > 1 && (
+              <ChipRow>
+                {spotted.pieces.map((p) => (
+                  <Chip key={p.piece} label={PIECE_LABELS[p.piece]} selected={p.piece === spotted.piece} onPress={() => choose(p)} />
+                ))}
+              </ChipRow>
+            )}
             {snap && found.kind !== "start" && (
               <View style={styles.mine}>
-                <Text style={[type.body, { flex: 1 }]}>{found.kind === "busy" ? "Zoeken met je foto…" : taken[snap] ? "Je eigen foto wordt gestreken" : found.kind === "list" ? "Staat hij er niet tussen?" : "Hang hem op met je eigen foto"}</Text>
-                {found.kind !== "busy" && !taken[snap] && (
+                <Text style={[type.body, { flex: 1 }]}>{found.kind === "busy" ? "Zoeken met je foto…" : taken[mine!] ? "Je eigen foto wordt gestreken" : found.kind === "list" ? "Staat hij er niet tussen?" : "Hang hem op met je eigen foto"}</Text>
+                {found.kind !== "busy" && !taken[mine!] && (
                   <Pressable accessibilityRole="button" onPress={takeSnap} style={({ pressed }) => [styles.small, pressed && { transform: [{ scale: 0.96 }] }]}>
                     <Text style={[type.h3, { color: colors.onInk }]}>Gebruik mijn foto</Text>
                   </Pressable>

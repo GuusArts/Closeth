@@ -194,6 +194,16 @@ export default function ItemDetail() {
             }}
           />
         )}
+        <PieceChoice
+          again
+          item={item}
+          disabled={busy !== null}
+          onBusy={(on) => {
+            if (on) setFixing(false);
+            setBusy(on ? "piece" : null);
+          }}
+          onTaken={reload}
+        />
         <View>
           <Fix icon="search" label="Zoek een mooiere foto" onPress={() => fix(() => setFinding(true))} />
           <Fix icon="camera" label="Maak nog een foto" onPress={() => fix(askPhoto)} />

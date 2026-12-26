@@ -10,9 +10,11 @@
 // turn: draai de gekozen foto een kwartslag verder en knip hem opnieuw uit. Dan is dat alles wat er gebeurt.
 // iron: strijk de gekozen foto opnieuw, bijvoorbeeld omdat je een andere stof hebt gekozen.
 // piece: neem een ander stuk van de gekozen foto (cnn/parts.ts), bijvoorbeeld de broek in plaats van de schoen.
+// POST { see: string } -> { piece?, pieces: { piece, box }[] }: welke stukken er op deze JPEG-foto staan (base64). Er wordt niets bewaard.
 // Komt het stuk uit een winkel (shop_title), dan gaat de naam van de winkel voor op wat het netwerk denkt.
+import { Buffer } from "node:buffer";
 import { isPiece } from "../_shared/cnn/parts.ts";
-import { interpret, look, materialsOf, pieceFor } from "../_shared/cnn/recognize.ts";
+import { interpret, look, materialsOf, pieceFor, piecesOn } from "../_shared/cnn/recognize.ts";
 import { merge, type Seen, toSeen } from "../_shared/cnn/merge.ts";
 import { fabricOf } from "../_shared/fabric.ts";
 import { chosen, dropCuts, type Photo, relook, requestCut, wanted } from "../_shared/fit/vectors.ts";
@@ -23,16 +25,22 @@ import { readTitle, tidyTitle } from "../_shared/title.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 
 const DAILY_CLASSIFY_LIMIT = Number(Deno.env.get("DAILY_CLASSIFY_LIMIT") ?? "500");
-const MAX_PHOTOS = 5;
+const MAX_PHOTOS = 5, MAX_SEE = 1_500_000;
 
 serve(async (req) => {
-  const { item_id, keep_fields, turn, iron, piece } = await req.json().catch(() => ({}));
-  if (typeof item_id !== "string") throw new HttpError(400, "item_id ontbreekt");
+  const { item_id, keep_fields, turn, iron, piece, see } = await req.json().catch(() => ({}));
+  if (typeof item_id !== "string" && typeof see !== "string") throw new HttpError(400, "item_id ontbreekt");
 
   const { supabase, userId } = await userClient(req), auth = req.headers.get("Authorization")!;
 
   if ((await usageLast24h(supabase, "classify")) >= DAILY_CLASSIFY_LIMIT) {
     throw new HttpError(429, "Daglimiet voor classificeren bereikt");
+  }
+
+  if (typeof see === "string") {
+    if (see.length > MAX_SEE || !/^\/9j\/[A-Za-z0-9+/]+=*$/.test(see)) throw new HttpError(400, "Deze foto is niet te lezen");
+    await logUsage(supabase, userId, "classify");
+    return piecesOn(new Uint8Array(Buffer.from(see, "base64")));
   }
 
   const { data: item, error } = await supabase
