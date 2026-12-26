@@ -1,9 +1,11 @@
 // Haalt kleding van buiten de app: zoeken op naam of met een foto, een winkelpagina lezen of een productfoto ophalen.
 //
-// POST { query?, snap?: { type, base64 }, gender?: "heren" | "dames" } -> { products, search_url }
+// POST { query?, snap?: { type, base64 }, gender?: "heren" | "dames" } -> { products, search_url, code?: "style" | "bar" }
 //   Zoekt in alle Shopify-winkels tegelijk (_shared/catalog.ts, gratis), en met een SERPAPI_KEY ook bij Google Shopping.
+//   query mag ook de code van een label zijn; dan komen er alleen stukken terug die die code echt hebben (_shared/codes.ts).
 // POST { product: string, like?: string } -> { product? }: alle foto's van een productpagina, de beste voorop. Leeg als de winkel
 //   dat niet zo geeft; probeer dan page. like: de foto die in het zoekresultaat stond.
+//   Draagt iemand het op alle foto's, dan staat er een losse foto van een andere winkel voorop, als die precies dit stuk heeft.
 // POST { keep: string }   -> { path? }: zet een productfoto meteen in je eigen opslag. Leeg als dat niet zonder de telefoon kan.
 // POST { photo: string }  -> { matches: Match[] }: zoekt met een eigen foto (pad in de opslag) naar dezelfde kleding.
 // POST { page: string }   -> { url, html }: alleen de productgegevens uit de kop van die pagina
@@ -13,9 +15,10 @@
 // reserve, want een browser mag niet zomaar bij andere sites. Weigert een winkel ons, dan
 // laten we dat zo: de app opent dan gewoon de winkel zelf.
 import { Buffer } from "node:buffer";
-import { fits, GENDERS, type Hit, productFile, readFile, searchCatalog, sized } from "../_shared/catalog.ts";
+import { type File, fits, GENDERS, type Hit, type Load, looseShot, productFile, readFile, searchCatalog, sized } from "../_shared/catalog.ts";
+import { codeIn } from "../_shared/codes.ts";
 import { HttpError, serve } from "../_shared/http.ts";
-import { type Match, type Product, searchByPhoto, searchProducts, shoppingConfigured, shoppingSearchUrl } from "../_shared/shopping.ts";
+import { type Match, type Product, searchByPhoto, searchProducts, shoppingConfigured, shoppingSearchUrl, webSearchUrl } from "../_shared/shopping.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
 
 const DAILY_FIND_LIMIT = Number(Deno.env.get("DAILY_FIND_LIMIT") ?? "300");
@@ -83,6 +86,16 @@ function jpegSide(b: Uint8Array): number | undefined {
   return undefined;
 }
 
+/** Het kale productbestandje van een winkel. */
+const load: Load = async (link) => {
+  const file = productFile(link);
+  if (!file) return undefined;
+  const { res } = await get(file, "application/json");
+  return JSON.parse(new TextDecoder().decode(await read(res, MAX_PAGE))) as File;
+};
+/** Zo lang mag het zoeken naar een mooiere foto duren. */
+const PATIENCE = 6000;
+
 serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const { supabase, userId } = await userClient(req);
@@ -101,13 +114,15 @@ serve(async (req) => {
     await limit();
     const gender = Object.hasOwn(GENDERS, String(body.gender)) ? (body.gender as keyof typeof GENDERS) : undefined;
     const [near, wide] = await Promise.all([
-      searchCatalog({ query: query || undefined, image: snap && { type: String(snap.type), base64: String(snap.base64) }, gender }).catch((err): Hit[] => {
+      searchCatalog({ query: query || undefined, image: snap && { type: String(snap.type), base64: String(snap.base64) }, gender }, load).catch((err): Hit[] => {
         console.error("zoeken mislukt", err instanceof Error ? err.message : err);
         return [];
       }),
       query && !snap ? searchProducts(query, 10).catch((): Product[] => []) : [],
     ]);
-    return { products: [...near, ...wide], search_url: shoppingSearchUrl(query || "kleding") };
+    // Alleen een code getypt: dan zegt de app erbij dat dit precies dat stuk is, of waarom het niet lukt.
+    const code = query && !snap ? codeIn(query) : undefined;
+    return { products: [...near, ...wide], search_url: code ? webSearchUrl(query) : shoppingSearchUrl(query || "kleding"), ...(code?.alone && { code: code.bar ? "bar" : "style" }) };
   }
 
   const photo = text(body.photo, 300);
@@ -128,10 +143,19 @@ serve(async (req) => {
 
   const product = text(body.product, 2000);
   if (product) {
-    const link = publicUrl(product), file = productFile(link);
-    if (!file) return {};
-    const raw = await get(file, "application/json").then(async ({ res }) => JSON.parse(new TextDecoder().decode(await read(res, MAX_PAGE)))).catch(() => undefined);
-    return { product: raw && (await readFile(raw, link, text(body.like, 2000) || undefined)) };
+    const link = publicUrl(product), raw = await load(link).catch(() => undefined);
+    const found = raw && (await readFile(raw, link, text(body.like, 2000) || undefined));
+    if (!found) return {};
+    const { tone, ...best } = found;
+    if (best.clean < 0.7) {
+      // Hier heeft iemand het aan. Misschien heeft een andere winkel van precies dit stuk een losse foto.
+      const loose = await Promise.race([
+        looseShot(raw, link, found, load).catch((err) => { console.error("losse foto", err instanceof Error ? err.message : err); return undefined; }),
+        new Promise<undefined>((done) => setTimeout(() => done(undefined), PATIENCE)),
+      ]);
+      if (loose) return { product: { ...best, images: [loose, ...best.images], clean: 1 } };
+    }
+    return { product: best };
   }
 
   const keep = text(body.keep, 2000);

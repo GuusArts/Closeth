@@ -6,7 +6,7 @@ Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
   accessoires. Er hangt meteen een voorstel voor het weer en waar je heen gaat. Zet vast wat moet blijven, schuif
   zelf, of tik op Verras me. De rode draad en de score laten zien hoe goed het past.
 - **Kleding uit de winkel.** Achter de plus in de balk onderin zoek je bij heel veel winkels tegelijk, of je plakt een
-  link of foto. Tik op een stuk en Closeth zoekt de mooiste losse productfoto, knipt en strijkt die, en hangt hem op:
+  link, een foto of de stijlcode van het label (zoals DD1391-100). Tik op een stuk en Closeth zoekt de mooiste losse productfoto, knipt en strijkt die, en hangt hem op:
   meteen in je kast, of op proef aan het rek tussen je eigen kleren.
 - **Elke stof gedraagt zich anders.** Elk stuk heeft een stof (denim, brei, leer, satijn en nog negen). Die bepaalt hoe het
   gestreken wordt, hoe het aan de hanger zwaait en hoe stijf het in 3D valt. Klopt hij niet, dan kies je hem zelf bij Bewerk.

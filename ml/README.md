@@ -193,6 +193,9 @@ blijft dat staan (`fabric_by_hand`). Alles luistert ernaar:
 Een productfoto is scherper en rechter dan een foto van je bed, dus daar gaat het anders:
 
 - `packshot.ts` kiest uit alle foto's van een product die waarop het stuk los staat, zonder iemand erin en in de goede kleur.
+- Draagt iemand het op alle foto's, dan zoekt `looseShot` in `catalog.ts` precies dat stuk bij andere winkels, op naam, op artikelnummer
+  en op de foto zelf. Het telt pas als de streepjescode of stijlcode klopt, of als de naam woord voor woord gelijk is en de kleur ook
+  (`codes.ts`). In een proef met 35 gedragen stukken lukte dat 7 keer, vooral bij bekende merken; alle 7 waren het goede stuk.
 - `closer` in `catalog.ts` vraagt de winkel alleen het deel van de foto waar het stuk op staat, zodat alle pixels naar de stof gaan.
 - `plain.ts` gebruikt de egale achtergrond: resten daarvan gaan weg, en witte strepen of zolen van schoenen komen terug.
 - Er wordt zachter gestreken (`care(stof, true)`), want de winkel heeft het al gedaan.

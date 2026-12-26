@@ -31,8 +31,8 @@ import { Sheet } from "./Sheet";
 type Found =
   | { kind: "start" }
   | { kind: "busy" }
-  | { kind: "list"; products: Product[]; searchUrl: string }
-  | { kind: "note"; text: string; url?: string; label?: string };
+  | { kind: "list"; products: Product[]; searchUrl: string; /** Gevonden op de code van het label. */ exact?: boolean }
+  | { kind: "note"; text: string; url?: string; label?: string; exact?: boolean };
 
 const KEY = "snel.keuze", COLS = 3;
 /** Even wachten tot je klaar bent met typen. */
@@ -107,9 +107,11 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
     const nth = ++asked.current;
     setFound({ kind: "busy" });
     try {
-      const { products, searchUrl } = await findProducts(ask);
+      const { products, searchUrl, code } = await findProducts(ask);
       if (nth !== asked.current) return;
-      if (products.length) setFound({ kind: "list", products, searchUrl });
+      if (products.length) setFound({ kind: "list", products, searchUrl, exact: code !== undefined });
+      else if (code === "bar") setFound({ kind: "note", text: "Aan een streepjescode herkent een winkel je stuk hier niet. Typ de stijlcode van het label, zoals DD1391-100, of kijk bij Google.", url: searchUrl, label: "Zoek deze code bij Google", exact: true });
+      else if (code) setFound({ kind: "note", text: "Deze code vind ik bij geen winkel. Google kent hem vaak wel: kopieer daar de link of de foto en plak die hier.", url: searchUrl, label: "Zoek deze code bij Google", exact: true });
       else if (ask.photo) setFound({ kind: "note", text: "Dit stuk vind ik niet bij de winkels. Je eigen foto kan ook, die knip en strijk ik voor je." });
       else setFound({ kind: "note", text: `Niets gevonden voor "${ask.query}". Probeer het met minder woorden, of met een foto.`, url: searchUrl, label: "Zoek verder bij Google" });
     } catch (err) {
@@ -272,7 +274,7 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
               value={text}
               onChangeText={onType}
               onSubmitEditing={() => submit(text)}
-              placeholder={snap ? "Gezocht met je foto" : "Merk en soort, of een link"}
+              placeholder={snap ? "Gezocht met je foto" : "Merk, link of code van het label"}
               placeholderTextColor={colors.muted}
               returnKeyType="search"
               autoCapitalize="none"
@@ -298,6 +300,7 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
                   <Way icon="camera" label="Foto" hint="van het stuk of je scherm" onPress={photograph} />
                   <Way icon="paste" label="Plak" hint="een link uit een winkel" onPress={paste} />
                 </View>
+                <Text style={[type.small, { color: colors.muted, marginTop: -space.xs }]}>Sta je in de winkel? Typ de code van het label, dan zoek ik precies dat stuk.</Text>
                 {tip && (
                   <View style={{ gap: 3, marginTop: space.xs }}>
                     <Text style={type.h2}>{tip.title}</Text>
@@ -320,7 +323,7 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
               </Animated.View>
             )}
 
-            {found.kind !== "start" && !snap && !/^https?:/i.test(text) && (
+            {found.kind !== "start" && !snap && !/^https?:/i.test(text) && !("exact" in found && found.exact) && (
               <ChipRow>
                 {GENDERS.map((g) => (
                   <Chip
@@ -360,6 +363,7 @@ function Quick({ first, open }: { first?: string; open: boolean }) {
             )}
             {found.kind === "list" && (
               <View style={styles.grid}>
+                {found.exact && <Text style={[type.body, styles.worn]}>{found.products.length > 1 ? "Dit is hem. Kies de winkel met de mooiste foto." : "Dit is hem."}</Text>}
                 {found.products.map((p, i, all) => (
                   <Fragment key={p.url + i}>
                     {worn(p) && !(i > 0 && worn(all[i - 1])) && (

@@ -8,7 +8,12 @@ import { type Product, readProduct } from "./product";
 import { shrink } from "./shrink";
 
 interface Hit { title: string; price?: number; currency?: string; source?: string; url: string; imageUrl?: string }
-interface Found { products: Product[]; searchUrl: string }
+interface Found {
+  products: Product[];
+  searchUrl: string;
+  /** Je typte alleen de code van een label: een stijlcode, of het nummer onder de streepjes. */
+  code?: "style" | "bar";
+}
 
 export type Gender = "heren" | "dames";
 
@@ -26,8 +31,8 @@ export async function findProducts({ query, photo, gender }: { query?: string; p
     if (!small) throw new AppError("Deze foto is niet te openen. Probeer een andere.");
     snap = { type: "image/jpeg", base64: encode(small) };
   }
-  const res = await invoke<{ products: Hit[]; search_url: string }>("find-product", { query, snap, gender });
-  const found = { products: res.products.filter((p) => p.imageUrl).map(({ imageUrl, ...p }) => ({ ...p, images: [imageUrl!] })), searchUrl: res.search_url };
+  const res = await invoke<{ products: Hit[]; search_url: string; code?: Found["code"] }>("find-product", { query, snap, gender });
+  const found: Found = { code: res.code, products: res.products.filter((p) => p.imageUrl).map(({ imageUrl, ...p }) => ({ ...p, images: [imageUrl!] })), searchUrl: res.search_url };
   if (key && found.products.length) {
     kept.set(key, found);
     if (kept.size > 30) kept.delete(kept.keys().next().value!);

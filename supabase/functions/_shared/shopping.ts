@@ -57,6 +57,9 @@ export async function searchByPhoto(image: string, max = 18): Promise<Match[]> {
   return readMatches(((await res.json()) as { visual_matches?: LensResult[] }).visual_matches, max);
 }
 
+/** Gewoon zoeken: daar vind je een code of streepjescode eerder dan bij Google Shopping. */
+export const webSearchUrl = (query: string) => `https://www.google.com/search?hl=${LANGUAGE}&gl=${COUNTRY}&q=${encodeURIComponent(query)}`;
+
 export function shoppingSearchUrl(query: string): string {
   return `https://www.google.com/search?tbm=shop&hl=${LANGUAGE}&gl=${COUNTRY}&q=${encodeURIComponent(query)}`;
 }
