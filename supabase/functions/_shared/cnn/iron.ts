@@ -23,27 +23,47 @@ export interface Press extends Care {
   white?: number;
 }
 
-/** Vaag met gewicht, zodat de lege achtergrond niet meetelt. */
-function blur(v: Float32Array, m: Float32Array, sigma: number): Float32Array {
-  const r = Math.ceil(sigma * 2.5), k = Float32Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * sigma * sigma)));
-  let a = new Float32Array(SIZE), w = m;
-  for (let i = 0; i < SIZE; i++) a[i] = v[i] * m[i];
-  for (const step of [1, N]) {
-    const a2 = new Float32Array(SIZE), w2 = new Float32Array(SIZE);
-    for (let i = 0; i < SIZE; i++) {
-      const at = step === 1 ? i & (N - 1) : i >> 8;
-      let sa = 0, sw = 0;
-      for (let d = -Math.min(r, at), e = Math.min(r, N - 1 - at); d <= e; d++) {
-        const c = k[d + r], j = i + d * step;
-        sa += a[j] * c; sw += w[j] * c;
+/** Een kant op uitsmeren. Links en rechts tellen even zwaar, dus die gaan samen; buiten het raster is alles nul. */
+function smear(a: Float32Array, k: Float32Array, down: boolean): Float32Array {
+  const out = new Float32Array(SIZE), r = k.length - 1;
+  if (down) {
+    for (let y = 0; y < N; y++) {
+      const o = y * N;
+      for (let x = 0; x < N; x++) out[o + x] = a[o + x] * k[0];
+      for (let d = 1; d <= r; d++) {
+        const c = k[d], u = o - d * N, l = o + d * N;
+        if (u >= 0) for (let x = 0; x < N; x++) out[o + x] += a[u + x] * c;
+        if (l < SIZE) for (let x = 0; x < N; x++) out[o + x] += a[l + x] * c;
       }
-      a2[i] = sa; w2[i] = sw;
     }
-    a = a2; w = w2;
+    return out;
   }
-  for (let i = 0; i < SIZE; i++) a[i] /= Math.max(w[i], 1e-3);
-  return a;
+  const row = new Float32Array(N + 2 * r);
+  for (let o = 0; o < SIZE; o += N) {
+    for (let x = 0; x < N; x++) row[x + r] = a[o + x];
+    for (let x = 0; x < N; x++) {
+      const at = x + r;
+      let s = row[at] * k[0];
+      for (let d = 1; d <= r; d++) s += (row[at - d] + row[at + d]) * k[d];
+      out[o + x] = s;
+    }
+  }
+  return out;
 }
+
+/** Vaag met gewicht, zodat de lege achtergrond niet meetelt. Het gewicht is voor alle lagen gelijk, dus dat rekenen we een keer uit. */
+function blurs(v: Float32Array[], m: Float32Array, sigma: number): Float32Array[] {
+  const k = Float32Array.from({ length: Math.ceil(sigma * 2.5) + 1 }, (_, i) => Math.exp(-(i ** 2) / (2 * sigma * sigma)));
+  const w = smear(smear(m, k, false), k, true);
+  return v.map((layer) => {
+    const a = new Float32Array(SIZE);
+    for (let i = 0; i < SIZE; i++) a[i] = layer[i] * m[i];
+    const out = smear(smear(a, k, false), k, true);
+    for (let i = 0; i < SIZE; i++) out[i] /= Math.max(w[i], 1e-3);
+    return out;
+  });
+}
+const blur = (v: Float32Array, m: Float32Array, sigma: number): Float32Array => blurs([v], m, sigma)[0];
 
 /** Zachte helderheidsverschillen naar rechts (x) en naar beneden (y); weight 0 = hier houdt het kledingstuk op. */
 interface Slopes { n: number; x: Float32Array; y: Float32Array; wx: Float32Array; wy: Float32Array }
@@ -193,7 +213,7 @@ function seams(dark: Float32Array, m: Float32Array): Float32Array {
 function level(rgb: Float32Array[], y: Float32Array, m: Float32Array, area: number, rib: number, how: Press, note: (s: string) => void) {
   const order = Array.from(y.keys()).filter((i) => m[i] > 0).sort((a, b) => y[a] - y[b]);
   const middle = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1] ?? 0;
-  const soft = rgb.map((c) => blur(c, m, 0.8)), sum = soft[0].map((v, i) => v + soft[1][i] + soft[2][i]);
+  const soft = blurs(rgb, m, 0.8), sum = soft[0].map((v, i) => v + soft[1][i] + soft[2][i]);
   // Waar staan veel harde randen bij elkaar?
   const hard = new Float32Array(SIZE), sharp = new Float32Array(SIZE), STEP = how.print ? 0.17 : 0.34, HUE = how.print ? 0.04 : 0.07;
   for (const i of order) {
@@ -233,7 +253,7 @@ function level(rgb: Float32Array[], y: Float32Array, m: Float32Array, area: numb
   const now = rgb.map((c) => lit.reduce((s, i) => s + c[i], 0) / lit.length), goal = whiten(now, how.white ?? 0);
 
   // Drie maten: grote vlakken, vouwen en dunne lijntjes. Per stof gaat er van elk een ander deel uit.
-  const even = (sigma: number, of: Float32Array) => rgb.map((c) => blur(c, of, sigma));
+  const even = (sigma: number, of: Float32Array) => blurs(rgb, of, sigma);
   const far = broad(rgb, same), near = even(1.5, same), fine = even(0.6, same);
   const dark = new Float32Array(SIZE), light = (c: Float32Array[], i: number) => Math.log(0.2126 * c[0][i] + 0.7152 * c[1][i] + 0.0722 * c[2][i] + 0.03);
   for (const i of order) dark[i] = light(near, i) - light(fine, i);
@@ -323,7 +343,7 @@ export function iron(pixels: Uint8Array, width: number, height: number, stride =
   if (even && !how.print) return press(pixels, width, height, stride, even.fix.map((f, k) => f.map((v) => v - even.lift[k])), m, even.calmer);
 
   // Kleur los van helderheid; in het donker is kleur vooral ruis en telt die minder.
-  const calm = rgb.map((c) => blur(c, m, 0.8));
+  const calm = blurs(rgb, m, 0.8);
   for (let i = 0; i < SIZE; i++) {
     const sum = calm[0][i] + calm[1][i] + calm[2][i] + 0.12;
     calm[0][i] /= sum; calm[1][i] /= sum; calm[2][i] /= sum;
@@ -365,33 +385,33 @@ export function iron(pixels: Uint8Array, width: number, height: number, stride =
 function press(pixels: Uint8Array, width: number, height: number, stride: number, fix: Float32Array[], m: Float32Array, calmer?: { much: Float32Array; mean: Float32Array[] }) {
   const scale = Math.max(width, height) / N, line = stride + width * 4;
   const left = (N - width / scale) / 2, top = (N - height / scale) / 2;
-  for (const f of fix) {
-    // Ook net buiten het stuk iets invullen, anders krijgt de rand een lijntje.
-    const wide = blur(f, m, 1.5);
-    for (let i = 0; i < SIZE; i++) if (!m[i]) f[i] = wide[i];
-  }
-  const f = [1, 1, 1];
+  // Ook net buiten het stuk iets invullen, anders krijgt de rand een lijntje.
+  blurs(fix, m, 1.5).forEach((wide, k) => {
+    for (let i = 0; i < SIZE; i++) if (!m[i]) fix[k][i] = wide[i];
+  });
+  // De e-macht per rasterpunt in plaats van per pixel: scheelt de helft van de rekentijd en is niet te zien.
+  const many = fix.map((g) => g.map((v) => Math.exp(-v))), one = many.length === 1, F = [many[0], many[one ? 0 : 1], many[one ? 0 : 2]];
+  const much = calmer?.much, mean = calmer?.mean;
   for (let q = 0; q < height; q++) {
     const v = Math.min(N - 1, Math.max(0, (q + 0.5) / scale + top - 0.5)), v0 = Math.min(N - 2, v | 0), fv = v - v0;
     for (let p = 0; p < width; p++) {
       const o = q * line + stride + p * 4;
       if (pixels[o + 3] === 0) continue;
       const u = Math.min(N - 1, Math.max(0, (p + 0.5) / scale + left - 0.5)), u0 = Math.min(N - 2, u | 0), fu = u - u0, at = v0 * N + u0;
-      for (let k = 0; k < fix.length; k++) {
-        const g = fix[k];
-        f[k] = Math.exp(-((g[at] * (1 - fu) + g[at + 1] * fu) * (1 - fv) + (g[at + N] * (1 - fu) + g[at + N + 1] * fu) * fv));
-      }
-      if (fix.length === 1) f[1] = f[2] = f[0];
-      const much = calmer?.much[at] ?? 0;
-      if (much > 0.02) {
-        const mean = calmer!.mean.map((g) => ((g[at] * (1 - fu) + g[at + 1] * fu) * (1 - fv) + (g[at + N] * (1 - fu) + g[at + N + 1] * fu) * fv) * 255);
+      const w0 = (1 - fu) * (1 - fv), w1 = fu * (1 - fv), w2 = (1 - fu) * fv, w3 = fu * fv;
+      const mix = (g: Float32Array) => g[at] * w0 + g[at + 1] * w1 + g[at + N] * w2 + g[at + N + 1] * w3;
+      let r = pixels[o], g = pixels[o + 1], b = pixels[o + 2];
+      if (much && mean && much[at] > 0.02) {
+        const mg = mix(mean[1]) * 255;
         // Steekt de pixel er echt uit, dan is het een knoopje of een letter.
-        const out = Math.log((pixels[o + 1] + 6) / (mean[1] + 6)), w = much * Math.exp(-((out / (out > 0 ? 0.09 : 0.2)) ** 4));
-        for (let k = 0; k < 3; k++) pixels[o + k] += (mean[k] - pixels[o + k]) * w;
+        const out = (g + 6) / (mg + 6), far = out > 1 ? Math.log(out) / 0.09 : Math.log(out) / 0.2, w = far * far < 0.09 ? much[at] : much[at] * Math.exp(-(far * far * far * far));
+        r += (mix(mean[0]) * 255 - r) * w; g += (mg - g) * w; b += (mix(mean[2]) * 255 - b) * w;
       }
+      const f0 = mix(F[0]);
+      r *= f0; g *= one ? f0 : mix(F[1]); b *= one ? f0 : mix(F[2]);
       // Niet voorbij wit: dan zou de kleur verschuiven.
-      const most = Math.min(1, 255 / Math.max(1, pixels[o] * f[0], pixels[o + 1] * f[1], pixels[o + 2] * f[2]));
-      pixels[o] *= f[0] * most; pixels[o + 1] *= f[1] * most; pixels[o + 2] *= f[2] * most;
+      const top = Math.max(r, g, b), most = top > 255 ? 255 / top : 1;
+      pixels[o] = r * most; pixels[o + 1] = g * most; pixels[o + 2] = b * most;
     }
   }
 }
