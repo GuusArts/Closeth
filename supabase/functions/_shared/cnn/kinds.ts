@@ -5,7 +5,7 @@
 import { type Pixels, toInput } from "./image.ts";
 import { bank, type Mask, runMask } from "./net.ts";
 // Van GitHub en niet uit deze map: te groot om te uploaden. Opnieuw getraind? Zie ml/README.md, "Online zetten".
-import { KINDS_FLOATS, KINDS_INT8, KINDS_SPEC } from "https://raw.githubusercontent.com/GuusArts/Closeth/c498c406f347bbbebff72de23fdb0a442ed78e25/supabase/functions/_shared/cnn/kinds_weights.ts";
+import { KINDS_FLOATS, KINDS_INT8, KINDS_SPEC } from "https://raw.githubusercontent.com/GuusArts/Closeth/dd94a1c74288062ec3e1782fc6c274468663fe73/supabase/functions/_shared/cnn/kinds_weights.ts";
 
 const net: Parameters<typeof runMask>[0] = JSON.parse(KINDS_SPEC);
 const weights = bank(KINDS_INT8, KINDS_FLOATS);
