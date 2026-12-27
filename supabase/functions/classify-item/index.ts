@@ -10,7 +10,7 @@
 // turn: draai de gekozen foto een kwartslag verder en knip hem opnieuw uit. Dan is dat alles wat er gebeurt.
 // iron: strijk de gekozen foto opnieuw, bijvoorbeeld omdat je een andere stof hebt gekozen.
 // piece: neem een ander stuk van de gekozen foto (cnn/parts.ts), bijvoorbeeld de broek in plaats van de schoen.
-// POST { see: string } -> { piece?, pieces: { piece, box }[] }: welke stukken er op deze JPEG-foto staan (base64). Er wordt niets bewaard.
+// POST { see: string } -> { piece?, others, pieces: { piece, box }[] }: welke stukken er op deze JPEG-foto staan (base64). Er wordt niets bewaard.
 // Komt het stuk uit een winkel (shop_title), dan gaat de naam van de winkel voor op wat het netwerk denkt.
 import { Buffer } from "node:buffer";
 import { isPiece } from "../_shared/cnn/parts.ts";

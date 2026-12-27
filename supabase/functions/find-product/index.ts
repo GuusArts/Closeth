@@ -1,7 +1,8 @@
 // Haalt kleding van buiten de app: zoeken op naam of met een foto, een winkelpagina lezen of een productfoto ophalen.
 //
-// POST { query?, snap?: { type, base64 }, gender?: "heren" | "dames" } -> { products, search_url, code?: "style" | "bar" }
+// POST { query?, snap?: { type, base64 }, piece?, gender?: "heren" | "dames" } -> { products, search_url, code?: "style" | "bar" }
 //   Zoekt in alle Shopify-winkels tegelijk (_shared/catalog.ts, gratis), en met een SERPAPI_KEY ook bij Google Shopping.
+//   piece: het stuk van de foto (cnn/parts.ts); dan zoeken we alleen op die afdeling.
 //   query mag ook de code van een label zijn; dan komen er alleen stukken terug die die code echt hebben (_shared/codes.ts).
 // POST { product: string, like?: string } -> { product? }: alle foto's van een productpagina, de beste voorop. Leeg als de winkel
 //   dat niet zo geeft; probeer dan page. like: de foto die in het zoekresultaat stond.
@@ -16,6 +17,7 @@
 // laten we dat zo: de app opent dan gewoon de winkel zelf.
 import { Buffer } from "node:buffer";
 import { type File, fits, GENDERS, type Hit, type Load, looseShot, productFile, readFile, searchCatalog, sized } from "../_shared/catalog.ts";
+import { isPiece } from "../_shared/cnn/parts.ts";
 import { codeIn } from "../_shared/codes.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { type Match, type Product, searchByPhoto, searchProducts, shoppingConfigured, shoppingSearchUrl, webSearchUrl } from "../_shared/shopping.ts";
@@ -114,7 +116,7 @@ serve(async (req) => {
     await limit();
     const gender = Object.hasOwn(GENDERS, String(body.gender)) ? (body.gender as keyof typeof GENDERS) : undefined;
     const [near, wide] = await Promise.all([
-      searchCatalog({ query: query || undefined, image: snap && { type: String(snap.type), base64: String(snap.base64) }, gender }, load).catch((err): Hit[] => {
+      searchCatalog({ query: query || undefined, image: snap && { type: String(snap.type), base64: String(snap.base64) }, gender, piece: isPiece(body.piece) ? body.piece : undefined }, load).catch((err): Hit[] => {
         console.error("zoeken mislukt", err instanceof Error ? err.message : err);
         return [];
       }),

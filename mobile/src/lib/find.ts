@@ -22,7 +22,7 @@ export type Gender = "heren" | "dames";
 const kept = new Map<string, Found>();
 
 /** Wat er op een foto te zien is, en om welk stuk het waarschijnlijk gaat. */
-export interface Spotted { piece?: Piece; pieces: { piece: Piece; box: Part }[] }
+export interface Spotted { piece?: Piece; /** Er staat nog iets anders op. */ others?: boolean; pieces: { piece: Piece; box: Part }[] }
 
 /** Kijkt welke stukken er op een foto staan. Lukt dat niet, dan zoeken we gewoon met de hele foto. */
 export async function piecesOn(photo: string): Promise<Spotted> {
@@ -34,8 +34,8 @@ export async function piecesOn(photo: string): Promise<Spotted> {
   }
 }
 
-/** Zoekt bij alle winkels tegelijk, op woorden of met een foto van het stuk. part: alleen met dit deel van de foto. */
-export async function findProducts({ query, photo, part, gender }: { query?: string; photo?: string; part?: Part; gender?: Gender }): Promise<Found> {
+/** Zoekt bij alle winkels tegelijk, op woorden of met een foto van het stuk. part: alleen met dit deel van de foto. piece: alleen dit soort stukken. */
+export async function findProducts({ query, photo, part, piece, gender }: { query?: string; photo?: string; part?: Part; piece?: Piece; gender?: Gender }): Promise<Found> {
   const key = photo ? undefined : `${query?.trim().toLowerCase()}|${gender ?? ""}`, known = key && kept.get(key);
   if (known) return known;
   let snap: { type: string; base64: string } | undefined;
@@ -45,7 +45,7 @@ export async function findProducts({ query, photo, part, gender }: { query?: str
     if (!small) throw new AppError("Deze foto is niet te openen. Probeer een andere.");
     snap = { type: "image/jpeg", base64: encode(small) };
   }
-  const res = await invoke<{ products: Hit[]; search_url: string; code?: Found["code"] }>("find-product", { query, snap, gender });
+  const res = await invoke<{ products: Hit[]; search_url: string; code?: Found["code"] }>("find-product", { query, snap, piece, gender });
   const found: Found = { code: res.code, products: res.products.filter((p) => p.imageUrl).map(({ imageUrl, ...p }) => ({ ...p, images: [imageUrl!] })), searchUrl: res.search_url };
   if (key && found.products.length) {
     kept.set(key, found);

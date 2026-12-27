@@ -36,7 +36,7 @@ export async function searchByPhoto({ path, piece, pieces }: ItemPhoto): Promise
   if (piece && (pieces?.length ?? 0) > 1) {
     const photo = await fetchPhoto(await signed(path)), part = (await piecesOn(photo)).pieces.find((p) => p.piece === piece)?.box;
     if (part) {
-      const { products } = await findProducts({ photo, part });
+      const { products } = await findProducts({ photo, part, piece });
       return products.map((p) => ({ title: p.title, source: p.source, url: p.url, imageUrl: p.images[0], thumbUrl: thumb(p.images[0], 400) }));
     }
   }

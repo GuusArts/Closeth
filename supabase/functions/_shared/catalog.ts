@@ -7,6 +7,7 @@
 // gaat er niets uit het zoekresultaat de database in; hang je iets op, dan lezen we de productpagina van de winkel zelf.
 import { Buffer } from "node:buffer";
 import { decode } from "./cnn/image.ts";
+import type { Piece } from "./cnn/parts.ts";
 import { type Code, type Coded, carries, codeIn, sameColor, stem, stylesOf, twinsIn } from "./codes.ts";
 import { apart, judgeShot, type Shot } from "./packshot.ts";
 import type { Product } from "./shopping.ts";
@@ -17,6 +18,15 @@ const CARDS = [Deno.env.get("AGENT_PROFILE") ?? "https://closeth.vercel.app/ucp.
 const COUNTRY = (Deno.env.get("SHOP_COUNTRY") ?? "nl").toUpperCase(), LANGUAGE = (Deno.env.get("SHOP_LANGUAGE") ?? "nl").toLowerCase();
 /** Kleding, tassen en accessoires, sieraden en schoenen. */
 const WEAR = ["aa"];
+/** Truien, shirts, vesten en jassen: op een foto lijkt een vest op een jas, dus die zoeken we samen. */
+const UPPER = ["aa-1-13", "aa-1-1-2", "aa-1-1-7", "aa-1-1-8", "aa-1-10-2", "aa-1-10-6"];
+/** De afdelingen waar een stuk van een foto hangt (shopify.github.io/product-taxonomy). Zo krijg je bij een shirt geen broeken. */
+export const SHELVES: Record<Piece, string[]> = {
+  boven: UPPER, jas: UPPER, jurk: ["aa-1-4", "aa-1-9"], onder: ["aa-1-12", "aa-1-14", "aa-1-15", "aa-1-16", "aa-1-1-1", "aa-1-1-4"], schoen: ["aa-8"],
+  sok: ["aa-1-18"], tas: ["aa-5", "lb-1"], hoofd: ["aa-2-17", "aa-2-18"], overig: ["aa-2", "aa-6"],
+};
+/** Vinden we op die afdeling minder dan dit, dan zoeken we toch overal. */
+const FEW = 4;
 
 export const GENDERS = { heren: "Male", dames: "Female" } as const;
 /** Staat er een kleur in de zoekwoorden, dan vragen we precies die kleurvariant; anders krijg je de eerste foto van elk product. */
@@ -33,6 +43,8 @@ export interface Ask {
   /** Een foto om op te lijken. */
   image?: { type: string; base64: string };
   gender?: keyof typeof GENDERS;
+  /** Dit stuk van de foto zoeken we. */
+  piece?: Piece;
 }
 
 interface Raw {
@@ -138,16 +150,18 @@ async function looseFirst(hits: Hit[]): Promise<Hit[]> {
 /** Haalt het productbestandje van een winkel op; undefined als die dat niet geeft. */
 export type Load = (link: URL) => Promise<File | undefined>;
 
-export async function searchCatalog({ query, image, gender }: Ask, load?: Load): Promise<Hit[]> {
+export async function searchCatalog({ query, image, gender, piece }: Ask, load?: Load): Promise<Hit[]> {
   const code = query && load ? codeIn(query) : undefined;
   if (code?.alone) return looseFirst(await byCode(query!, code, load!));
   const words = query?.toLowerCase() ?? "", color = COLORS.find(([r]) => r.test(words))?.[1];
   const attributes = [...(color ? [{ name: "Color", values: color }] : []), ...(gender ? [{ name: "Target gender", values: [GENDERS[gender]] }] : [])];
-  const hits = hitsOf(await gather({
+  const on = async (categories: string[]) => hitsOf(await gather({
     ...(query && { query }),
     ...(image && { like: [{ image: { content_type: image.type, data: image.base64 } }] }),
-    filters: { ships_to: { country: COUNTRY }, available: true, categories: WEAR, ...(attributes.length && { attributes }) },
+    filters: { ships_to: { country: COUNTRY }, available: true, categories, ...(attributes.length && { attributes }) },
   }, PAGES));
+  let hits = piece ? await on(SHELVES[piece]) : [];
+  if (hits.length < FEW) hits = await on(WEAR);
   if (!code) return looseFirst(hits);
   // "asics 1203B481-021": precies dat stuk voorop, de rest erachter.
   const exact = await proven(hits, code, load!), rest = hits.filter((h) => !exact.some((x) => x.at === h));

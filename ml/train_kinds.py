@@ -15,7 +15,7 @@ Met "verder" begint het bij <uitvoermap>/kinds.pt. Nodig naast de foto's: <maske
 met per foto het nummer uit PARTS.
 Schrijft <uitvoermap>/kinds.pt en ../supabase/functions/_shared/cnn/kinds_weights.ts.
 """
-import base64, copy, json, pathlib, sys, time
+import base64, copy, json, pathlib, shutil, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -114,7 +114,10 @@ if __name__ == "__main__":
     torch.set_num_threads(int(sys.argv[6]) if len(sys.argv) > 6 else 4); pool = ThreadPoolExecutor(3)
     torch.manual_seed(7); np.random.seed(7); g = torch.Generator().manual_seed(7); t0 = time.time(); more = sys.argv[-1] == "verder"
     net = Kinds(not more).eval()
-    if more: net.load_state_dict(torch.load(f"{run}/kinds.pt")); torch.save(net.state_dict(), f"{run}/kinds.pt.voor")
+    if more:
+        first = pathlib.Path(run, "kinds.pt.voor")
+        if not pathlib.Path(run, "stand.pt").exists(): shutil.copy(f"{run}/kinds.pt", first)
+        net.load_state_dict(torch.load(first))
     net = net.to(memory_format=torch.channels_last)
     data = T.Data(root); m = data.meta; kinds = np.array([kind_of(a) for a in m["allowed"]]); room = [p for p in sorted(pathlib.Path(masks[0], "train").glob("*.jpg"))]
     files = {s: sorted(pathlib.Path(fp, s).glob("*.jpg")) for s in ("train", "test", "klein", "kleintest", "voet", "voettest", "meer")}
@@ -174,8 +177,12 @@ if __name__ == "__main__":
     head = [p for q in (net.side, net.mix, net.last) for p in q.parameters()]
     opt = torch.optim.AdamW([{"params": net.features[FROZEN:].parameters(), "top": 2e-4 if more else 3e-4}, {"params": head, "top": 1.2e-3 if more else 2e-3}], weight_decay=.02)
     calm = copy.deepcopy(net)  # het lopend gemiddelde van de gewichten: minder grillig dan de laatste stand
-    if more: print("vooraf:", score(net), flush=True)
-    t0, n, tell, total, seen = time.time(), 0, 0, minutes * 60, []
+    # Wordt de computer onderweg herstart, dan gaat dezelfde opdracht verder waar hij was.
+    state, t0, n, tell, total, seen = pathlib.Path(run, "stand.pt"), time.time(), 0, 0, minutes * 60, []
+    if state.exists():
+        was = torch.load(state); net.load_state_dict(was["net"]); calm.load_state_dict(was["calm"]); opt.load_state_dict(was["opt"])
+        n, tell, t0 = was["n"], was["used"], t0 - was["used"]; np.random.seed(n); print(f"verder vanaf {tell / 60:.0f} min", flush=True)
+    elif more: print("vooraf:", score(net), flush=True); t0 = time.time()
     while (used := time.time() - t0) < total:
         for p in opt.param_groups: p["lr"] = p["top"] * min(1, (n + 1) / 100) * (.5 + .5 * np.cos(np.pi * used / total)) + 1e-6
         i = np.sort(np.random.randint(0, len(jobs), 32)); taps = [(torch.from_numpy(k[i]).float() - 127.5) * s + mid for k, (mid, s) in zip(keep, scale)]; l = torch.from_numpy(marks[i]).long()
@@ -191,7 +198,8 @@ if __name__ == "__main__":
             for a, b in zip(calm.buffers(), net.buffers()): a.copy_(b)
         if used - tell > 300:
             tell = used; print(f"stap {n}, {used / 60:.0f} min, verlies {np.mean(seen):.3f}, {score(calm)}", flush=True); seen = []; torch.save(calm.state_dict(), f"{run}/kinds.pt")
+            torch.save({"net": net.state_dict(), "calm": calm.state_dict(), "opt": opt.state_dict(), "n": n, "used": used}, f"{state}.nieuw"); pathlib.Path(f"{state}.nieuw").replace(state)
     if more:  # een mengsel van voor en na de tweede ronde ziet het meest: de eerste kende losse stukken beter, de tweede voeten van dichtbij
         old = torch.load(f"{run}/kinds.pt.voor"); calm.load_state_dict({k: old[k] * .3 + v * .7 if v.is_floating_point() else v for k, v in calm.state_dict().items()})
-    print("KLAAR:", n, "stappen,", score(calm), flush=True); torch.save(calm.state_dict(), f"{run}/kinds.pt")
+    state.unlink(missing_ok=True); print("KLAAR:", n, "stappen,", score(calm), flush=True); torch.save(calm.state_dict(), f"{run}/kinds.pt")
     export(calm, pathlib.Path(__file__).parent.parent / "supabase/functions/_shared/cnn/kinds_weights.ts")

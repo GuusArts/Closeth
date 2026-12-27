@@ -19,7 +19,7 @@ import { closeQuick, type Grabbed, type Place, useQuick } from "@/lib/quick";
 import { hangOnRack } from "@/lib/rack-request";
 import { supabase } from "@/lib/supabase";
 import { colors, fonts, PAGE, radius, space, type } from "@/lib/theme";
-import type { Part } from "@/lib/types";
+import type { Part, Piece } from "@/lib/types";
 import { Button } from "./Button";
 import { Chip } from "./Chip";
 import { ChipRow } from "./ChipRow";
@@ -98,7 +98,7 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
 
   const remember = (next: { gender?: Gender }) => AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => undefined);
 
-  async function search(ask: { query?: string; photo?: string; part?: Part; gender?: Gender }) {
+  async function search(ask: { query?: string; photo?: string; part?: Part; piece?: Piece; gender?: Gender }) {
     const nth = ++asked.current;
     setFound({ kind: "busy" });
     try {
@@ -174,13 +174,13 @@ function Quick({ start, place, open }: { start: Grabbed; place: Place; open: boo
     const seen = await piecesOn(photo);
     if (nth !== asked.current) return;
     setSpotted(seen);
-    search({ photo, part: seen.pieces.find((p) => p.piece === seen.piece)?.box });
+    search({ photo, part: seen.pieces.find((p) => p.piece === seen.piece)?.box, piece: seen.others ? seen.piece : undefined });
   }
   function choose({ piece, box }: Spotted["pieces"][number]) {
     if (!snap || piece === spotted.piece) return;
     click();
     setSpotted((s) => ({ ...s, piece }));
-    search({ photo: snap, part: box });
+    search({ photo: snap, part: box, piece });
   }
   /** Verder met een foto, een link, een zoekwoord of een melding. */
   function begin({ photo, query, note }: Grabbed, g = gender) {

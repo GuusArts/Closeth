@@ -284,10 +284,12 @@ function survey(photo: Pixels, want: Wanted) {
 }
 
 /** Waar elk stuk op de foto zit, als deel van de breedte en hoogte, om alleen daarmee te zoeken. */
-export function piecesOn(jpeg: Uint8Array): { piece?: Piece; pieces: { piece: Piece; box: [number, number, number, number] }[] } {
-  const photo = decode(jpeg), { kinds, chosen, real, several } = survey(photo, {});
+export function piecesOn(jpeg: Uint8Array): { piece?: Piece; others: boolean; pieces: { piece: Piece; box: [number, number, number, number] }[] } {
+  const photo = decode(jpeg), { kinds, chosen, apart, real, several } = survey(photo, {});
   return {
     piece: chosen?.piece,
+    // Er staat meer op de foto dan dit stuk, ook al is de rest te klein of te vaag om uit te kiezen.
+    others: apart || several.length > 1,
     pieces: several.flatMap((piece) => {
       // Een trui met een broek kan een jurk zijn, maar daar zoeken we niet naar.
       const f = real.find((r) => r.piece === piece);
