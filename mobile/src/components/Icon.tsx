@@ -10,6 +10,8 @@ import { CloudRainIcon } from "phosphor-react-native/src/icons/CloudRain";
 import { ShuffleIcon } from "phosphor-react-native/src/icons/Shuffle";
 import { StackIcon } from "phosphor-react-native/src/icons/Stack";
 import { ArrowClockwiseIcon } from "phosphor-react-native/src/icons/ArrowClockwise";
+import { ArrowCounterClockwiseIcon } from "phosphor-react-native/src/icons/ArrowCounterClockwise";
+import { EraserIcon } from "phosphor-react-native/src/icons/Eraser";
 import { ArrowsClockwiseIcon } from "phosphor-react-native/src/icons/ArrowsClockwise";
 import { BarbellIcon } from "phosphor-react-native/src/icons/Barbell";
 import { BriefcaseIcon } from "phosphor-react-native/src/icons/Briefcase";
@@ -132,6 +134,8 @@ const ICONS = {
   edit: PencilSimpleIcon,
   reanalyse: ArrowsClockwiseIcon,
   turn: ArrowClockwiseIcon,
+  undo: ArrowCounterClockwiseIcon,
+  wipe: EraserIcon,
   cube: CubeIcon,
   shuffle: ShuffleIcon,
   stack: StackIcon,

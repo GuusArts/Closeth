@@ -179,10 +179,17 @@ in tweeën geknipt. Daarom staat er bij een bovenstuk met een onderstuk altijd "
 Wat moeilijk blijft: kleine figuren op straat, donkere foto's, en dunne bandjes. Een dikke sneaker lijkt van veraf soms een
 tas; zitten die twee aan elkaar vast, dan beslist de blik van dichtbij (`settle`).
 
+Nog 45 minuten verder leren, met veel meer foto's van voeten, schoenen en sokken, hielp niet genoeg. Op losse punten werd het
+netwerk beter (samen van 39,6% naar 42,8%), maar de uitsnedes zelf niet: losse stukken gingen van 94,9% naar 94,0%
+overlap, foto's van mensen van 49,8% naar 50,2%, en een sok bleef in de schoen zitten. Die versie staat dus niet in de app.
+Wat het netwerk laat zitten, veeg je in de app zelf weg (`wipe.ts`). Zo'n uitsnede wordt daarna niet meer vanzelf opnieuw geknipt.
+
 ```bash
 venv/bin/python part_views.py fashionpedia soorten 9000 && venv/bin/python part_views.py fashionpedia soorten 6500 klein
 venv/bin/python train_kinds.py maskers,gedragen soorten data run3 22 && venv/bin/python train_kinds.py maskers,gedragen soorten data run3 20 4 verder
 ```
+
+Stopt het trainen halverwege, geef dan hetzelfde commando nog een keer: het gaat verder waar het was.
 
 ### Nawerken
 

@@ -79,7 +79,8 @@ serve(async (req) => {
         const words = keep_fields ? item : interpret(seen, hint), made = materialsOf(seen);
         // De stof van het stuk als die al vaststaat; anders wat er op deze foto te zien is.
         const fabric = item.fabric_by_hand || keep_fields ? item.fabric ?? fabricOf(item, made) : fabricOf({ ...words, name: item.shop_title ?? words.name }, made);
-        Object.assign(next, await requestCut(auth, next.path, seen, interpret(seen, hint).category, { fabric, color: keep_fields ? item.primary_color : interpret(seen, hint).primary_color, shop: next.shop }));
+        // Wat je zelf hebt weggeveegd blijft weg, tot je vraagt hem opnieuw te bekijken.
+        if (!(next.wiped && keep_fields)) Object.assign(next, { wiped: undefined }, await requestCut(auth, next.path, seen, interpret(seen, hint).category, { fabric, color: keep_fields ? item.primary_color : interpret(seen, hint).primary_color, shop: next.shop }));
         if (old && old !== next.cutout_path) next.old = old;
       } catch (err) {
         // Een kapotte foto mag de andere niet tegenhouden.

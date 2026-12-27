@@ -216,7 +216,7 @@ function byRow(raw: Uint8Array, width: number): Uint8Array {
   return out;
 }
 
-async function png(pixels: Uint8Array, width: number, height: number): Promise<Uint8Array> {
+export async function png(pixels: Uint8Array, width: number, height: number): Promise<Uint8Array> {
   const raw = byRow(pixels, width);
   const packed = new Uint8Array(await new Response(new Blob([raw as BlobPart]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
   const chunk = (type: string, body: Uint8Array) => {

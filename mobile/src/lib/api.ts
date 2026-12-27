@@ -144,6 +144,11 @@ export const takePiece = (itemId: string, piece: Piece) => invoke<{ ok: boolean 
 /** Strijkt de gekozen foto opnieuw, bijvoorbeeld omdat je een andere stof koos. */
 export const ironItem = (itemId: string) => invoke<{ ok: boolean }>("classify-item", { item_id: itemId, iron: true });
 
+/** Een veeg: halve dikte en punten (x, y, x, y, ...), gemeten in breedtes van de uitsnede. */
+export interface Stroke { r: number; at: number[] }
+/** Haalt weg wat je van de uitsnede hebt geveegd. */
+export const wipeItem = (itemId: string, wipe: Stroke[]) => invoke<{ ok: boolean }>("cut-photo", { item_id: itemId, wipe });
+
 /** Uploadt extra foto's bij een stuk en laat alles opnieuw samen bekijken. */
 export async function addPhotos(
   userId: string,

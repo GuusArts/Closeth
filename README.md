@@ -29,6 +29,7 @@ Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
   schoen aan je voet dus de schoen, niet je broek. Bedoelde je een ander stuk, dan tik je dat bij het stuk aan.
 - **Een betere foto.** Is een foto niet mooi genoeg, tik dan bij het stuk op Foto verbeteren. Closeth zoekt met je foto hetzelfde
   stuk bij winkels. Staat hij er niet bij, dan kan het ook met Google.
+  Zit er nog iets aan vast, zoals een sok in je schoen, tik dan op Veeg iets weg en veeg het met je vinger weg.
 
 - `mobile/`: Expo (React Native) app
 - `supabase/`: databaseschema (met RLS), storage-buckets en edge functions

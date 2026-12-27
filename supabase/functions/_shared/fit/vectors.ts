@@ -22,6 +22,8 @@ export interface Photo {
   fixed?: boolean;
   /** Staat er meer op de foto: welk stuk dit is, waar je uit kunt kiezen, en of je dat zelf deed. */
   piece?: Piece; pieces?: Piece[]; picked?: boolean;
+  /** Je hebt er zelf iets van weggeveegd (cnn/wipe.ts); vanzelf knippen we hem dan niet meer opnieuw. */
+  wiped?: boolean;
 }
 
 /** Wat we al weten voor we een foto (opnieuw) bekijken. */
@@ -106,10 +108,11 @@ export async function relook(supabase: SupabaseClient, auth: string, id: string,
       // Koos je zelf een ander stuk, dan klopt er niets meer van wat er stond.
       const fields = piece && !row.shop_title ? pickFields(looked) : renew(row, looked);
       const fabric = row.fabric_by_hand && row.fabric ? row.fabric : fabricOf({ ...row, ...fields } as Words, materialsOf(looked));
-      const cut = await requestCut(auth, path, looked, (fields.category ?? row.category) as string | null, { fabric, color: (fields.primary_color ?? row.primary_color) as string | null, shop: photo?.shop });
+      const mine = photo?.wiped && photo.cutout_path && !piece && !turn;
+      const cut = mine ? { cutout_path: photo.cutout_path, cutout_ratio: photo.cutout_ratio, quality: photo.quality } : await requestCut(auth, path, looked, (fields.category ?? row.category) as string | null, { fabric, color: (fields.primary_color ?? row.primary_color) as string | null, shop: photo?.shop });
       seen = {
         ...fields, fabric, cutout_path: cut.cutout_path, cutout_ratio: cut.cutout_ratio, fit_vector: fitVector(looked), fit_version: FIT_VERSION,
-        photos: photos.map((p) => (p === photo ? { ...p, ...cut, ...chosen(looked), ...(turn && { fixed: true }), ...(piece && { picked: true, fixed: undefined }) } : p)),
+        photos: photos.map((p) => (p === photo ? { ...p, ...cut, ...chosen(looked), ...(!mine && { wiped: undefined }), ...(turn && { fixed: true }), ...(piece && { picked: true, fixed: undefined }) } : p)),
       };
     } catch (err) {
       if (err instanceof HttpError) throw err; // de server was te druk; aan de foto ligt het niet

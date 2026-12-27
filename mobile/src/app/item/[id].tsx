@@ -1,6 +1,6 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ItemStage } from "@/components/ItemStage";
 import { Alert } from "@/lib/alert";
 import { dayLabel, setWash } from "@/lib/daily";
@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { PieceChoice } from "@/components/PieceChoice";
 import { Sheet } from "@/components/Sheet";
 import { WashLabel } from "@/components/WashLabel";
+import { WipeSheet } from "@/components/WipeSheet";
 import { Icon, type IconName } from "@/components/Icon";
 import { IconButton } from "@/components/IconButton";
 import { addPhotos, choosePhoto, classifyItem, errorMessage, filesOfItem, ironItem, MAX_PHOTOS, pickImages, type PickSource, turnItem } from "@/lib/api";
@@ -45,6 +46,8 @@ export default function ItemDetail() {
   const [busy, setBusy] = useState<null | "save" | "classify" | "delete" | "photo" | "turn" | "wash" | "piece">(null);
   const [fixing, setFixing] = useState(false);
   const [finding, setFinding] = useState(Boolean(zoek));
+  const [wiping, setWiping] = useState(false);
+  const scroller = useRef<ScrollViewInstance>(null);
 
   if (loading && !item) return <ActivityIndicator style={{ marginTop: 80 }} color={colors.ink} />;
   if (!item) return <Text style={[type.body, { padding: space.xl }]}>Kledingstuk niet gevonden.</Text>;
@@ -125,9 +128,13 @@ export default function ItemDetail() {
     reload();
   }
 
+  /** Naar boven, want daar zie je je foto veranderen. Pas als de lade dicht is: die springt op het web eerst terug naar zijn knop. */
+  const up = () => setTimeout(() => scroller.current?.scrollTo({ y: 0, animated: true }), 420);
+
   /** Eerst de lade dicht: er kan maar een tegelijk open. */
   function fix(what: () => void) {
     setFixing(false);
+    up();
     setTimeout(what, 260);
   }
 
@@ -164,7 +171,7 @@ export default function ItemDetail() {
   }
 
   return (
-    <Screen edges={["bottom"]}>
+    <Screen edges={["bottom"]} scroller={scroller}>
       <Stack.Screen
         options={{
           headerRight: () => (
@@ -185,6 +192,7 @@ export default function ItemDetail() {
             disabled={busy !== null}
             onChoose={async (p) => {
               setFixing(false);
+              up();
               try {
                 await choosePhoto(id, p);
               } catch (err) {
@@ -199,24 +207,40 @@ export default function ItemDetail() {
           item={item}
           disabled={busy !== null}
           onBusy={(on) => {
-            if (on) setFixing(false);
+            if (on) {
+              setFixing(false);
+              up();
+            }
             setBusy(on ? "piece" : null);
           }}
           onTaken={reload}
         />
         <View>
+          {item.cutout_path && <Fix icon="wipe" label="Veeg iets weg" onPress={() => fix(() => setWiping(true))} />}
           <Fix icon="search" label="Zoek een mooiere foto" onPress={() => fix(() => setFinding(true))} />
           <Fix icon="camera" label="Maak nog een foto" onPress={() => fix(askPhoto)} />
           {item.cutout_path && <Fix icon="turn" label="Draai een kwartslag" onPress={() => fix(turn)} />}
           <Fix icon="reanalyse" label="Bekijk hem opnieuw" onPress={() => fix(reclassify)} />
         </View>
       </Sheet>
+      <WipeSheet
+        item={item}
+        open={wiping}
+        onClose={() => setWiping(false)}
+        onWiped={() => {
+          setWiping(false);
+          up();
+          reload();
+          wardrobeChanged();
+        }}
+      />
       <PhotoFinder
         item={item}
         open={finding}
         onClose={() => setFinding(false)}
         onTaken={() => {
           setFinding(false);
+          up();
           reload();
           wardrobeChanged();
         }}
