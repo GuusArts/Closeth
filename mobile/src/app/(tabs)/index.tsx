@@ -1,37 +1,29 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated, { FadeInDown, FadeOut, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button } from "@/components/Button";
 import { Hanger } from "@/components/Hanger";
-import { Icon } from "@/components/Icon";
+import { Icon, type IconName } from "@/components/Icon";
 import { MiniLook } from "@/components/MiniLook";
 import { ProfileButton } from "@/components/ProfileButton";
-import { QUICK, QuickRow } from "@/components/Quick";
-import { ScoreButton } from "@/components/ScoreButton";
-import { fitWord, SCORE_DOT } from "@/components/ScoreDot";
-import { ShortThread } from "@/components/Thread";
-import { Alert } from "@/lib/alert";
-import { errorMessage } from "@/lib/api";
+import { SCORE_DOT, ScoreDot } from "@/components/ScoreDot";
 import { useWardrobeChanges } from "@/lib/changes";
-import { dayOf, localDay, tomorrow, unwear, wear } from "@/lib/daily";
+import { dayOf, localDay, tomorrow } from "@/lib/daily";
 import { useItems } from "@/lib/data";
-import { click, done } from "@/lib/feel";
+import { click } from "@/lib/feel";
 import { forgetIdeas, hungToday, nextIdea, noteHung, thinkAhead } from "@/lib/ideas";
 import { keep, kept } from "@/lib/keep";
 import { plainName } from "@/lib/names";
 import { nudge } from "@/lib/nudge";
 import { openQuick } from "@/lib/quick";
 import { openRack, takeRack } from "@/lib/rack-request";
-import { colors, PAGE, radius, space, TAB_BAR, type } from "@/lib/theme";
+import { colors, fonts, PAGE, radius, space, TAB_BAR, type } from "@/lib/theme";
 import { useDate, useToday, wishFor } from "@/lib/today";
 import type { ClothingItem } from "@/lib/types";
 import { useFit } from "@/lib/useFit";
 
-/** Hoe hoog alles om je outfit heen is; wat overblijft is voor je kleren. */
-const HEAD = 92, ACTIONS = 78, DOT_TOP = 7;
-const LEAST = 236, MOST = 470;
+const HEAD = 88, GAP = space.md;
 
 const hello = (hour: number) => (hour < 6 ? "Goedenacht" : hour < 12 ? "Goedemorgen" : hour < 18 ? "Goedemiddag" : "Goedenavond");
 
@@ -39,11 +31,11 @@ export default function Home() {
   return <Start key={useDate()} />;
 }
 
-/** De voordeur: wat je vandaag aandoet, en vier dingen die nergens anders in de balk staan. Meer niet; het past op een scherm. */
+/** Het begin: vijf grote knoppen die zeggen wat je hier kunt doen. Past op een scherm; je kleren zelf hangen in Kast en aan het rek. */
 function Start() {
   const { data: items, loading } = useItems();
   const today = useToday();
-  const bottom = useSafeAreaInsets().bottom + TAB_BAR.height;
+  const { height } = useWindowDimensions(), insets = useSafeAreaInsets(), bottom = insets.bottom + TAB_BAR.height;
   const [days, setDays] = useState(() => {
     const before = kept<Days>("dagen");
     return before?.date === localDay() ? before : undefined;
@@ -63,54 +55,30 @@ function Start() {
   const clean = items.filter((i) => !i.in_wash), has = (c: string) => clean.some((i) => i.category === c);
   const able = has("dress") || (has("top") && has("bottom"));
   const look = useLook(items, able, today, days);
-  const ids = look.items.map((i) => i.id).join(), tip = nudge(items), weather = today.weather;
-  const plans = [weather && `${weather.feels}°, ${today.sky}`, today.occasion !== "gewoon" && today.title.toLowerCase(), look.kind === "plan" && "klaargelegd"].filter(Boolean).join(" · ");
-  const scan = () => router.push({ pathname: "/scan", params: { place: "shop" } });
+  // Alles samen vult precies het scherm: de knop voor je outfit is het grootst.
+  const room = height - insets.top - bottom - HEAD - GAP * 3, big = Math.round(Math.min(330, Math.max(190, room * 0.46))), tile = Math.round(Math.min(168, Math.max(108, (room - big) / 2)));
 
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: bottom }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: PAGE, gap: GAP, paddingBottom: bottom + GAP }} showsVerticalScrollIndicator={false}>
         <View style={styles.head}>
           <View style={{ flex: 1 }}>
             <Text style={type.title} accessibilityRole="header">
               {hello(new Date().getHours())}
             </Text>
-            {able && (
-              <Pressable accessibilityRole="button" accessibilityLabel={`${plans || "Weer en plannen"}. Tik om te wijzigen`} hitSlop={12} onPress={() => openRack({ ask: true, items: look.items })} style={({ pressed }) => [styles.plans, pressed && { opacity: 0.5 }]}>
-                <Text style={type.small}>{plans || "Wat ga je doen?"}</Text>
-                <Icon name="down" size={12} color={colors.muted} weight="bold" />
-              </Pressable>
-            )}
+            <Text style={type.small}>Wat wil je doen?</Text>
           </View>
           <ProfileButton />
         </View>
-
-        {loading && !items.length ? (
-          <View style={styles.wait}>
-            <ActivityIndicator color={colors.ink} />
-          </View>
-        ) : able ? (
-          <>
-            <Today look={look} bottom={bottom} onChanged={loadDays} />
-            <QuickRow
-              items={[
-                { icon: "scan", label: "Scan label", say: "Scan een label in de winkel", onPress: scan },
-                { icon: "tomorrow", label: days?.next.length ? "Ligt klaar" : "Morgen", say: days?.next.length ? "Je outfit voor morgen ligt klaar" : "Leg je outfit voor morgen klaar", onPress: () => openRack({ day: "morgen" }) },
-                { icon: "cube", label: "In 3D", say: "Draai deze outfit in 3D", onPress: () => ids && router.push({ pathname: "/rondom", params: { ids } }) },
-                { icon: "tryon", label: "Op je foto", say: "Pas kleren op je eigen foto", onPress: () => router.push("/tryon") },
-              ]}
-            />
-          </>
-        ) : (
-          <View style={styles.begin}>
-            <Hanger width={92} />
-            <Text style={[type.display, { textAlign: "center" }]}>{items.length ? tip?.title : "Hier hangt straks je outfit"}</Text>
-            <Button label={items.length ? (tip?.label ?? "Hang iets op") : "Hang je eerste stuk op"} icon="add" style={{ alignSelf: "stretch" }} onPress={() => openQuick(items.length ? tip?.query : {})} />
-            <Pressable accessibilityRole="button" onPress={scan} hitSlop={12} style={({ pressed }) => pressed && { opacity: 0.5 }}>
-              <Text style={type.link}>Of scan een label</Text>
-            </Pressable>
-          </View>
-        )}
+        <Outfit look={look} able={able} loading={loading && !items.length} items={items} height={big} said={[today.weather && `${today.weather.feels}°, ${today.sky}`, today.occasion !== "gewoon" && today.title.toLowerCase()].filter(Boolean).join(", ")} />
+        <View style={styles.pair}>
+          <Tile icon="add" label="Iets toevoegen" hint="Zoeken of een foto" height={tile} onPress={() => openQuick({}, "kast")} />
+          <Tile icon="scan" label="Scan een label" hint="In de winkel" height={tile} onPress={() => router.push({ pathname: "/scan", params: { place: "shop" } })} />
+        </View>
+        <View style={styles.pair}>
+          <Tile icon="tryon" label="Pas op je foto" hint="Zie hoe het jou staat" height={tile} onPress={() => router.push("/tryon")} />
+          <Tile icon="tomorrow" label="Voor morgen" hint={days?.next.length ? "Je outfit ligt klaar" : "Leg je outfit klaar"} height={tile} onPress={() => openRack({ day: "morgen" })} />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -182,99 +150,90 @@ function useLook(items: ClothingItem[], able: boolean, today: ReturnType<typeof 
     const timer = setTimeout(ahead, 1500);
     return () => clearTimeout(timer);
   }, [idle]);
-  return { items: list, kind, thinking, next, forget: () => setIdea(undefined) };
+  return { items: list, kind };
 }
 
-/** Je outfit van vandaag aan een klein rek. Tik op de kleren om zelf te kiezen. */
-function Today({ look, bottom, onChanged }: { look: Look; bottom: number; onChanged: () => Promise<void> }) {
-  const { width, height } = useWindowDimensions(), top = useSafeAreaInsets().top;
-  const tall = Math.round(Math.min(MOST, Math.max(LEAST, height - top - bottom - HEAD - ACTIONS - QUICK))), lane = Math.round(Math.min(width * 0.72, tall * 0.66)), mid = width / 2;
-  const ids = look.items.map((i) => i.id), key = ids.join();
-  const { feedback, previous } = useFit(ids), score = (feedback ?? previous)?.score;
-  const [saving, setSaving] = useState(false);
-  const on = look.kind === "worn", gap = SCORE_DOT / 2 + space.md;
-
-  async function settle() {
-    click();
-    setSaving(true);
-    try {
-      await (on ? unwear(ids) : wear(ids));
-      await onChanged();
-      look.forget();
-      if (!on) done();
-    } catch (err) {
-      Alert.alert("Noteren mislukt", errorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
+/** De grootste knop: links wat je kunt doen, rechts je outfit van vandaag. Opent het rek. */
+function Outfit({ look, able, loading, items, height, said }: { look: Look; able: boolean; loading: boolean; items: ClothingItem[]; height: number; said: string }) {
+  const width = useWindowDimensions().width - PAGE * 2, lane = Math.round(Math.min(width * 0.54, height * 0.84));
+  const ids = look.items.map((i) => i.id), { feedback, previous } = useFit(ids), score = (feedback ?? previous)?.score;
+  const tip = able || loading ? null : nudge(items);
+  const title = tip ? (items.length ? tip.label : "Hang je eerste stuk op") : look.kind === "worn" ? "Dit heb je aan" : look.kind === "plan" ? "Dit ligt klaar" : "Kies je outfit";
+  const hint = tip ? "Dan maak ik outfits voor je" : look.kind === "worn" ? "Tik om te wisselen" : said ? said.charAt(0).toUpperCase() + said.slice(1) : "Voor vandaag";
   return (
-    <View>
-      <View style={{ height: tall }}>
-        <View style={[styles.lane, { left: mid - lane / 2, width: lane }]} />
-        <View style={styles.rod} />
-        <Pressable accessibilityRole="button" accessibilityLabel={ids.length ? `Je outfit: ${look.items.map(plainName).join(", ")}. ${score === undefined ? "" : `${fitWord(score)}. `}Open het rek om zelf te kiezen` : "Open het rek"} onPress={() => openRack({ items: look.items, day: "vandaag" })} style={({ pressed }) => [styles.look, { left: mid - lane / 2, width: lane, height: tall }, pressed && { transform: [{ scale: 0.98 }] }]}>
-          {look.items.length ? (
-            <Animated.View key={key} entering={FadeInDown.springify().damping(15).stiffness(150).mass(0.9)} exiting={FadeOut.duration(120)} style={{ position: "absolute", left: 10, top: 12 }}>
-              <MiniLook items={look.items} width={lane - 20} height={tall - 26} />
-            </Animated.View>
-          ) : (
-            <ActivityIndicator color={colors.ink} />
-          )}
-        </Pressable>
-        <ShortThread mid={mid} half={lane / 2} floor={tall - 58} to={tall + DOT_TOP + SCORE_DOT / 2} width={width} score={score ?? 60} />
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={tip ? title : `${title}. ${ids.length ? `Je outfit: ${look.items.map(plainName).join(", ")}` : ""}`}
+      onPress={() => {
+        click();
+        if (tip) return openQuick(items.length && tip.query ? { query: tip.query } : {}, "kast");
+        openRack(ids.length ? { items: look.items, day: "vandaag" } : { day: "vandaag" });
+      }}
+      style={({ pressed }) => [styles.outfit, { height }, pressed && styles.pressed]}
+    >
+      <View style={styles.say}>
+        <Icon name="wardrobe" size={30} color={colors.onInk} weight="regular" />
+        <View style={{ gap: 3 }}>
+          <Text style={styles.saying}>{title}</Text>
+          <Text style={[type.small, { color: colors.onInkMuted }]}>{hint}</Text>
+        </View>
       </View>
-      <View style={{ height: ACTIONS }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ busy: look.thinking }}
-          disabled={look.thinking}
-          onPress={() => {
-            click();
-            look.next();
-          }}
-          style={({ pressed }) => [styles.action, { left: PAGE, width: mid - gap - PAGE }, pressed && { transform: [{ scale: 0.96 }] }]}
-        >
-          {look.thinking ? <ActivityIndicator color={colors.ink} /> : <Text style={type.h3}>Iets anders</Text>}
-        </Pressable>
-        <ScoreButton items={look.items} score={score} style={{ position: "absolute", left: mid - SCORE_DOT / 2, top: DOT_TOP }} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={on ? "Dit heb je aan. Tik om het ongedaan te maken" : "Dit doe ik aan"}
-          accessibilityState={{ busy: saving, selected: on, disabled: !ids.length }}
-          disabled={saving || !ids.length}
-          onPress={settle}
-          style={({ pressed }) => [styles.action, styles.main, { left: mid + gap, right: PAGE }, on && styles.settled, !ids.length && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.96 }] }]}
-        >
-          {saving ? (
-            <ActivityIndicator color={on ? colors.ink : colors.onInk} />
-          ) : (
-            <>
-              {on && (
-                <Animated.View entering={ZoomIn.springify().damping(11).stiffness(260).mass(0.7)}>
-                  <Icon name="check" size={18} color={colors.threadText} weight="bold" />
-                </Animated.View>
-              )}
-              <Text style={[type.h3, { color: on ? colors.ink : colors.onInk }]}>{on ? "Aan" : "Dit doe ik aan"}</Text>
-            </>
-          )}
-        </Pressable>
+      <View style={[styles.lane, { width: lane }]}>
+        {tip ? (
+          <Hanger width={96} />
+        ) : look.items.length ? (
+          <Animated.View key={ids.join()} entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)} style={{ position: "absolute", left: 18, top: 8 }}>
+            <MiniLook items={look.items} width={lane - 26} height={height - 16} />
+          </Animated.View>
+        ) : (
+          <ActivityIndicator color={colors.ink} />
+        )}
       </View>
-    </View>
+      {!tip && ids.length > 0 && (
+        <View style={{ position: "absolute", right: lane - SCORE_DOT / 2, top: space.lg }}>
+          <ScoreDot score={score} />
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** Een grote knop: een tekening, wat hij doet, en in een paar woorden wat je eraan hebt. */
+function Tile({ icon, label, hint, height, onPress }: { icon: IconName; label: string; hint: string; height: number; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}. ${hint}`}
+      onPress={() => {
+        click();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.tile, { height }, pressed && styles.pressed]}
+    >
+      <View style={{ height: 30 }}>
+        <Icon name={icon} size={30} color={colors.ink} weight="regular" />
+      </View>
+      <View style={{ gap: 2 }}>
+        <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit>
+          {label}
+        </Text>
+        <Text style={type.small} numberOfLines={1}>
+          {hint}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  head: { minHeight: HEAD, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: PAGE, paddingTop: space.sm },
-  plans: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5 },
-  wait: { flex: 1, justifyContent: "center" },
-  begin: { flex: 1, justifyContent: "center", alignItems: "center", gap: space.lg, paddingHorizontal: PAGE + space.md, paddingBottom: space.xxxl },
-  lane: { position: "absolute", top: 0, bottom: 0, backgroundColor: colors.surface },
-  rod: { position: "absolute", top: 0, left: 0, right: 0, height: 1, backgroundColor: colors.ink },
-  look: { position: "absolute", top: 0, justifyContent: "center" },
-  action: { position: "absolute", top: 12, height: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: radius.card, backgroundColor: colors.surface },
-  main: { backgroundColor: colors.ink },
-  settled: { backgroundColor: colors.bg, borderWidth: 1.5, borderColor: colors.ink },
+  head: { height: HEAD - GAP, flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.sm },
+  pressed: { transform: [{ scale: 0.97 }] },
+  outfit: { flexDirection: "row", borderRadius: radius.sheet, overflow: "hidden", backgroundColor: colors.surface },
+  say: { flex: 1, justifyContent: "space-between", padding: space.lg, backgroundColor: colors.ink },
+  saying: { fontFamily: fonts.bodySemi, fontSize: 24, lineHeight: 28, letterSpacing: -0.5, color: colors.onInk },
+  lane: { alignItems: "center", justifyContent: "center" },
+  pair: { flexDirection: "row", gap: GAP },
+  tile: { flex: 1, justifyContent: "space-between", paddingHorizontal: space.lg, paddingVertical: space.md + 2, borderRadius: radius.sheet, backgroundColor: colors.surface },
+  label: { fontFamily: fonts.bodySemi, fontSize: 17, lineHeight: 21, letterSpacing: -0.2, color: colors.ink },
 });

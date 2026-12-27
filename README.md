@@ -2,8 +2,8 @@
 
 Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
 
-- **Start is een ding tegelijk.** Je outfit van vandaag hangt er groot, met de score en twee knoppen: Iets anders en Dit doe ik
-  aan. Eronder vier kleine knoppen: een label scannen, morgen klaarleggen, 3D en passen op je foto. Scrollen hoeft niet.
+- **Start zegt wat je kunt doen.** Vijf grote knoppen op een scherm: je outfit van vandaag (met de score), iets toevoegen, een
+  label scannen, passen op je foto en je outfit voor morgen. De app begint altijd hier, ook als je hem op een ander tabblad achterliet.
 - **Scan een label.** Sta je in de winkel, richt dan de camera op het kaartje. Closeth leest merk, naam, code, prijs en stof,
   zoekt het stuk erbij en hangt het op proef of in je kast. Kent geen winkel de code, dan maak je een foto van het stuk
   en gaan de gegevens van het label mee. Het lezen gebeurt op je telefoon; daarvoor gaat er geen beeld van de camera weg.
@@ -14,7 +14,7 @@ Slimme kledingkast voor iOS en Android, met een paar dingen die hij goed doet:
   zwart", "iets warmers", "niet die jas", "mijn grijze trui zit in de was". Dat begrijpt de telefoon zelf, zonder internet en zonder taalmodel.
 - **Dit doe ik aan.** Een tik noteert wat je draagt; voor morgen legt dezelfde knop je kleren klaar. Wat in de was zit komt
   niet in een voorstel. Bij Outfits staat wat je bewaarde en, onder Gedragen, wat je per dag aanhad.
-- **Je kast in de balk onderin.** Start, Kast, toevoegen, Outfits en Shoppen. Het rek open je door op Start op je outfit te tikken. Jouw gegevens zitten achter het poppetje rechtsboven.
+- **Je kast in de balk onderin.** Start, Kast, toevoegen, Outfits en Shoppen. Het rek open je met de grote knop op Start. Jouw gegevens zitten achter het poppetje rechtsboven.
 - **Shoppen.** Een eigen tabblad voor als je in de winkel staat of online kijkt. Scan het label, maak een foto, plak een link of typ
   de stijlcode (zoals DD1391-100), en het stuk hangt op proef. Closeth legt het naast je eigen kleren en zegt
   Doen, Twijfel, Laat maar hangen of Heb je al zoiets, met hoeveel van je stukken het samengaat, de mooiste outfit ermee en

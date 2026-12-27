@@ -15,6 +15,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Closeth" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <script>
+      // De app begint altijd op Start, ook als je hem op een ander tabblad had achtergelaten.
+      if (/^\/(closet|rek|outfits|shop)\/?$/.test(location.pathname)) history.replaceState(null, "", "/");
+    </script>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
     <style id="expo-reset">

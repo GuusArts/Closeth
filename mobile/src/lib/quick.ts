@@ -33,6 +33,8 @@ export function openQuick(start: string | Grabbed = {}, place: Place = "kast") {
 // De inhoud blijft staan terwijl de lade dichtschuift.
 export const closeQuick = () => set({ ...now, open: false });
 
+export const quickOpen = () => now.open;
+
 export const useQuick = () =>
   useSyncExternalStore(
     (l) => {
