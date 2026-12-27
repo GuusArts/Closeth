@@ -8,11 +8,12 @@ import { freshen } from "@/lib/freshen";
 import { resumeIntake } from "@/lib/intake";
 import { quickOpen } from "@/lib/quick";
 import { colors } from "@/lib/theme";
+import { isOutdated, startOver } from "@/lib/version";
 
 /** Staat Start er, dan zetten we de andere tabbladen een voor een klaar: zo is er geen wit scherm als je ze voor het eerst opent. */
 const NEXT = ["/closet", "/rek", "/outfits", "/shop"] as const, AFTER = 1600, EACH = 450;
-/** Leg je de app zo lang weg, dan begin je daarna weer op Start. */
-const AWAY = 15 * 60_000;
+/** Leg je de app zo lang weg, dan begin je daarna weer op Start. En na even weg kijken we of er een nieuwe versie is. */
+const AWAY = 15 * 60_000, A_WHILE = 60_000;
 
 export default function TabsLayout() {
   const userId = useUserId();
@@ -26,16 +27,19 @@ export default function TabsLayout() {
     return () => timers.forEach(clearTimeout);
   }, []);
   const path = usePathname();
-  const back = useEffectEvent(() => {
-    // Alleen vanaf een ander tabblad: midden in een stuk, een scan of het toevoegen blijf je waar je was.
-    if ((NEXT as readonly string[]).includes(path) && !quickOpen()) router.navigate("/");
+  const back = useEffectEvent((away: number) => {
+    // Alleen vanaf een tabblad: midden in een stuk, een scan of het toevoegen blijf je waar je was.
+    const home = path === "/", tab = (NEXT as readonly string[]).includes(path);
+    if (quickOpen() || !(home || (tab && away > AWAY))) return;
+    if (tab) router.navigate("/");
+    isOutdated().then((old) => old && !quickOpen() && startOver());
   });
   useEffect(() => {
     let left = 0;
     const sub = AppState.addEventListener("change", (state) => {
       if (state !== "active") left ||= Date.now();
       else {
-        if (left && Date.now() - left > AWAY) back();
+        if (left && Date.now() - left > A_WHILE) back(Date.now() - left);
         left = 0;
       }
     });

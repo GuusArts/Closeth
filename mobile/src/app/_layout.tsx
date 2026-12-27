@@ -7,12 +7,15 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import { AlertHost } from "@/components/AlertHost";
 import { IconButton } from "@/components/IconButton";
+import { Oops } from "@/components/Oops";
 import { QuickAdd } from "@/components/QuickAdd";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { colors, fonts, PAGE } from "@/lib/theme";
 
 // Ook als je op een stuk begint (link, of opnieuw geladen in de browser) kun je terug naar het rek.
-export const unstable_settings = { anchor: "(tabs)" };
+// Lukt een scherm niet, dan staat er wat je kunt doen.
+export const unstable_settings = { anchor: "(tabs)", screenErrorBoundary: Oops };
+export { Oops as ErrorBoundary };
 
 SplashScreen.preventAutoHideAsync();
 

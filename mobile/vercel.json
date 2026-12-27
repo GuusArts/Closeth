@@ -4,7 +4,7 @@
   "installCommand": "npm ci --no-audit --no-fund",
   "buildCommand": "npx expo export -p web",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/:path*", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!_expo/|assets/|scan/v1/).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

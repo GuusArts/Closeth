@@ -16,6 +16,27 @@
     <meta name="apple-mobile-web-app-title" content="Closeth" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <script>
+      // Net een nieuwe versie online, en een stuk van de app is er (nog) niet? Haal het vers op en begin opnieuw,
+      // anders blijft het scherm wit. Zonder bereik doen we niets: dan zou opnieuw laden alles weghalen.
+      addEventListener(
+        "error",
+        function (e) {
+          var src = e.target && e.target.tagName === "SCRIPT" && e.target.src;
+          if (!src || src.indexOf("/_expo/") < 0) return;
+          try {
+            var was = JSON.parse(sessionStorage.getItem("closeth.opnieuw") || "{}"), now = Date.now();
+            var turn = now - (was.at || 0) < 60000 ? was.turn : 0;
+            if (turn >= 4) return;
+            sessionStorage.setItem("closeth.opnieuw", JSON.stringify({ at: now, turn: turn + 1 }));
+          } catch (_) {
+            return;
+          }
+          fetch(src, { cache: "reload" }).then(function () {
+            setTimeout(function () { location.reload(); }, turn * 2000);
+          }, function () {});
+        },
+        true,
+      );
       // De app begint altijd op Start, ook als je hem op een ander tabblad had achtergelaten.
       if (/^\/(closet|rek|outfits|shop)\/?$/.test(location.pathname)) history.replaceState(null, "", "/");
     </script>
