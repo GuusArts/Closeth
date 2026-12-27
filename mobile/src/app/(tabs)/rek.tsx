@@ -25,7 +25,8 @@ import { useWardrobeChanges } from "@/lib/changes";
 import { dayOf, layOut, localDay, putBack, setWash, tomorrow, unwear, washable, wear } from "@/lib/daily";
 import { useItems } from "@/lib/data";
 import { click, done } from "@/lib/feel";
-import { forgetIdeas, nextIdea } from "@/lib/ideas";
+import { forgetIdeas, hungToday, nextIdea } from "@/lib/ideas";
+import { kept } from "@/lib/keep";
 import { freshen, useFreshening } from "@/lib/freshen";
 import { forgetItem } from "@/lib/intake";
 import { plainName } from "@/lib/names";
@@ -67,6 +68,13 @@ export default function TodayScreen() {
   return <RailScreen key={useDate()} />;
 }
 
+/** Wat er vandaag al hing, als alles er nog is en schoon is. */
+function hungBefore() {
+  const ids = hungToday() ?? [], all = kept<ClothingItem[]>("items") ?? [], list = ids.flatMap((id) => all.find((i) => i.id === id && !i.in_wash) ?? []);
+  return list.length > 1 && list.length === ids.length ? hangUp(list) : undefined;
+}
+const perRail = (spots: Partial<Record<Spot, ClothingItem>>) => Object.fromEntries(SPOTS.map((spot) => [spot, spots[spot]?.id ?? null])) as Record<Spot, string | null>;
+
 /**
  * Het rek: je kast en je outfit in een, en de enige plek waar je outfits kiest.
  * Er hangt wat je vandaag aanhebt of had klaargelegd, en anders meteen een voorstel.
@@ -79,10 +87,12 @@ function RailScreen() {
   const insets = useSafeAreaInsets();
   const today = useToday();
   const request = useRackRequest();
+  // Het rek staat al klaar voor je het opent, met wat er op Start hangt.
+  const [first] = useState(hungBefore);
   /** Per rail het stuk dat in het midden hangt; null is de lege hanger. */
-  const [on, setOn] = useState<Partial<Record<Spot, string | null>>>({});
+  const [on, setOn] = useState<Partial<Record<Spot, string | null>>>(() => (first ? perRail(first.spots) : {}));
   const [pins, setPins] = useState<Spot[]>([]);
-  const [extraIds, setExtraIds] = useState<string[]>([]);
+  const [extraIds, setExtraIds] = useState<string[]>(() => first?.extras.map((i) => i.id) ?? []);
   /** Stukken uit de winkel die je aan het rek proeft. */
   const [guests, setGuests] = useState<ClothingItem[]>([]);
   const [sheet, setSheet] = useState<"add" | "today" | null>(null);
@@ -96,13 +106,14 @@ function RailScreen() {
   const [keeping, setKeeping] = useState(false);
   const [flying, setFlying] = useState<ClothingItem[] | null>(null);
   const cutting = useFreshening();
-  const greeted = useRef(false);
+  const greeted = useRef(Boolean(first)), visited = useRef(false);
 
   const items = useMemo(() => [...guests.filter((g) => !owned.some((i) => i.id === g.id)), ...owned], [guests, owned]);
 
   // Stukken die nog niet uitgeknipt zijn (bv. van voor deze versie) alsnog klaarmaken.
   useFocusEffect(
     useCallback(() => {
+      visited.current = true;
       freshen();
     }, []),
   );
@@ -160,7 +171,7 @@ function RailScreen() {
   const full = chosen.length >= MAX_PIECES;
 
   useEffect(() => {
-    if (greeted.current && complete && today.day === "vandaag") noteRack(chosenKey.split(","));
+    if (visited.current && greeted.current && complete && today.day === "vandaag") noteRack(chosenKey.split(","));
   }, [chosenKey, complete, today.day]);
 
   // De beste aanvulling, zolang die de outfit echt vooruit helpt.
@@ -187,7 +198,7 @@ function RailScreen() {
   /** Hangt een hele combinatie op: het eerste stuk van elke groep aan het rek, de rest erbij. */
   const hang = useCallback((list: ClothingItem[]) => {
     const { spots, extras: rest } = hangUp(list);
-    setOn(Object.fromEntries(SPOTS.map((spot) => [spot, spots[spot]?.id ?? null])));
+    setOn(perRail(spots));
     setExtraIds(rest.map((i) => i.id));
   }, []);
 
@@ -254,7 +265,8 @@ function RailScreen() {
   // Een ander scherm wil iets aan het rek zien.
   const answer = useEffectEvent((r: RackRequest) => {
     takeRackRequest();
-    if (r.ask) return setSheet("today");
+    if (r.ask) setSheet("today");
+    if (r.ask && !r.items.length) return;
     // Wat je op Start kiest is voor die dag, ook als het rek nog op morgen stond.
     const now = r.day && r.day !== today.day ? today.set({ day: r.day }) : today;
     if (r.day && !r.items.length && !r.build) {

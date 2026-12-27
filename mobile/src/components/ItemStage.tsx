@@ -36,7 +36,7 @@ export function ItemStage({ item, width, busy }: { item: ClothingItem; width: nu
   return (
     <View style={[styles.stage, { width, height }]}>
       {look === "photo" && <ItemImage path={item.image_path} color={item.primary_color} style={{ width, height }} turn={{ by: turn, width, height }} accessibilityLabel={name} />}
-      {look === "3d" && <Around item={item} width={width} height={height} name={name} />}
+      {look === "3d" && <Around key={item.cutout_path} item={item} width={width} height={height} name={name} />}
       {look === "hung" && (
         <View style={{ alignItems: "center" }} accessible accessibilityRole="image" accessibilityLabel={name}>
           {kind && (

@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSignedUrl } from "@/lib/storage";
 import type { ClothingItem } from "@/lib/types";
@@ -20,12 +21,17 @@ interface Props {
 /** Je eigen kledingstuk, uitgeknipt. Lukte dat niet, dan de foto zelf met ronde hoeken. */
 export function Cutout({ item, width, height, align = "center", later, onShown, style }: Props) {
   const url = useSignedUrl("wardrobe", item.cutout_path);
+  const uri = url && item.cutout_path ? url : undefined, next = uri ? { uri, cacheKey: `wardrobe/${item.cutout_path}/${item.fit_version ?? 0}` } : undefined;
+  // Is er net opnieuw geknipt, dan blijft de vorige uitsnede staan tot de nieuwe er is.
+  const [last, setLast] = useState({ id: item.id, source: next });
+  if (next && (last.id !== item.id || last.source?.uri !== next.uri)) setLast({ id: item.id, source: next });
+  const source = next ?? (last.id === item.id ? last.source : undefined);
   const justify = align === "top" ? "flex-start" : align === "bottom" ? "flex-end" : "center";
   if (item.cutout_path) {
     return (
       <View style={[{ width, height }, style]}>
         <Image
-          source={url ? { uri: url, cacheKey: `wardrobe/${item.cutout_path}/${item.fit_version ?? 0}` } : undefined}
+          source={source}
           style={{ width, height }}
           contentFit="contain"
           contentPosition={align === "center" ? "center" : align}

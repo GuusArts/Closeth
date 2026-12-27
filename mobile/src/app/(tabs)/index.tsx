@@ -18,7 +18,8 @@ import { useWardrobeChanges } from "@/lib/changes";
 import { dayOf, localDay, tomorrow, unwear, wear } from "@/lib/daily";
 import { useItems } from "@/lib/data";
 import { click, done } from "@/lib/feel";
-import { forgetIdeas, nextIdea } from "@/lib/ideas";
+import { forgetIdeas, hungToday, nextIdea, noteHung, thinkAhead } from "@/lib/ideas";
+import { keep, kept } from "@/lib/keep";
 import { plainName } from "@/lib/names";
 import { nudge } from "@/lib/nudge";
 import { openQuick } from "@/lib/quick";
@@ -43,14 +44,19 @@ function Start() {
   const { data: items, loading } = useItems();
   const today = useToday();
   const bottom = useSafeAreaInsets().bottom + TAB_BAR.height;
-  const [days, setDays] = useState<{ worn: string[]; plan: string[]; next: string[] }>();
+  const [days, setDays] = useState(() => {
+    const before = kept<Days>("dagen");
+    return before?.date === localDay() ? before : undefined;
+  });
   const loadDays = useCallback(async () => {
     const [a, b] = await Promise.all([dayOf(localDay()), dayOf(tomorrow())]);
-    setDays({ worn: a.worn, plan: a.plan?.item_ids ?? [], next: b.plan?.item_ids ?? [] });
+    const now: Days = { date: localDay(), worn: a.worn, plan: a.plan?.item_ids ?? [], next: b.plan?.item_ids ?? [] };
+    keep("dagen", now);
+    setDays(now);
   }, []);
   useFocusEffect(
     useCallback(() => {
-      loadDays().catch(() => setDays((v) => v ?? { worn: [], plan: [], next: [] }));
+      loadDays().catch(() => setDays((v) => v ?? { date: localDay(), worn: [], plan: [], next: [] }));
     }, [loadDays]),
   );
 
@@ -70,7 +76,7 @@ function Start() {
               {hello(new Date().getHours())}
             </Text>
             {able && (
-              <Pressable accessibilityRole="button" accessibilityLabel={`${plans || "Weer en plannen"}. Tik om te wijzigen`} hitSlop={12} onPress={() => openRack({ ask: true })} style={({ pressed }) => [styles.plans, pressed && { opacity: 0.5 }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${plans || "Weer en plannen"}. Tik om te wijzigen`} hitSlop={12} onPress={() => openRack({ ask: true, items: look.items })} style={({ pressed }) => [styles.plans, pressed && { opacity: 0.5 }]}>
                 <Text style={type.small}>{plans || "Wat ga je doen?"}</Text>
                 <Icon name="down" size={12} color={colors.muted} weight="bold" />
               </Pressable>
@@ -110,11 +116,14 @@ function Start() {
   );
 }
 
+/** Wat je op een dag aanhebt en wat er klaarligt, voor die dag en de dag erna. */
+interface Days { date: string; worn: string[]; plan: string[]; next: string[] }
 type Look = ReturnType<typeof useLook>;
+
 
 /** Wat er vandaag op Start hangt: wat je aanhebt, anders wat je klaarlegde, anders een voorstel. */
 function useLook(items: ClothingItem[], able: boolean, today: ReturnType<typeof useToday>, days?: { worn: string[]; plan: string[] }) {
-  const [idea, setIdea] = useState<string[]>();
+  const [idea, setIdea] = useState(() => hungToday(today.occasion));
   const [thinking, setThinking] = useState(false);
   const [open, setOpen] = useState(false);
   useFocusEffect(
@@ -131,7 +140,7 @@ function useLook(items: ClothingItem[], able: boolean, today: ReturnType<typeof 
     const list = ids.flatMap((id) => items.find((i) => i.id === id) ?? []);
     return list.length >= 2 && list.length === ids.length ? list : [];
   };
-  const wearing = find(days?.worn), planned = find(days?.plan), free = find(idea);
+  const wearing = find(days?.worn), planned = find(days?.plan), asked = find(idea), free = asked.some((i) => i.in_wash) ? [] : asked;
   // Vroeg je om iets anders, dan gaat dat voor.
   const list = free.length ? free : wearing.length ? wearing : planned;
   const is = (other: ClothingItem[]) => list.length > 0 && other.length === list.length && other.every((i) => list.includes(i));
@@ -159,8 +168,20 @@ function useLook(items: ClothingItem[], able: boolean, today: ReturnType<typeof 
   const [about, setAbout] = useState(today.occasion);
   if (about !== today.occasion) {
     setAbout(today.occasion);
-    setIdea(undefined);
+    setIdea(hungToday(today.occasion));
   }
+  useEffect(() => {
+    // Pas als bekend is waar je heen gaat; eerder zou wat er hing vergeten worden.
+    if (today.ready) noteHung(today.occasion, idea);
+  }, [idea, today.occasion, today.ready]);
+  // Hangt er al iets, dan bedenken we intussen het volgende.
+  const ahead = useEffectEvent(() => thinkAhead(wishFor(today.occasion, today.asked, today.weather, items)));
+  const idle = open && able && today.ready && list.length > 0 && !thinking;
+  useEffect(() => {
+    if (!idle) return;
+    const timer = setTimeout(ahead, 1500);
+    return () => clearTimeout(timer);
+  }, [idle]);
   return { items: list, kind, thinking, next, forget: () => setIdea(undefined) };
 }
 

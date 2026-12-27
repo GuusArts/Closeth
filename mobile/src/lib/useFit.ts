@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { errorMessage, rateOutfit, type FitFeedback } from "./api";
 import { useWardrobeChanges } from "./changes";
+import { localDay } from "./daily";
+import { keep, kept } from "./keep";
 
 interface FitState {
   feedback?: FitFeedback;
@@ -11,10 +13,23 @@ interface FitState {
 }
 
 const keyOf = (ids: string[]) => [...ids].sort().join(",");
-/** Oordelen die we al hebben; dan staat de score er meteen. */
-const known = new Map<string, FitFeedback>();
-export const rememberFit = (ids: string[], feedback: FitFeedback) => known.set(keyOf(ids), feedback);
-const forget = () => known.clear();
+/** Oordelen die we al hebben; dan staat de score er meteen. De laatste van vandaag weet de app na het openen nog. */
+const LAST = 24;
+let map: Map<string, FitFeedback> | undefined;
+function known() {
+  if (map) return map;
+  const before = kept<{ day: string; list: [string, FitFeedback][] }>("oordelen");
+  return (map = new Map(before?.day === localDay() ? before.list : []));
+}
+function know(key: string, feedback: FitFeedback) {
+  known().set(key, feedback);
+  keep("oordelen", { day: localDay(), list: [...known()].slice(-LAST) });
+}
+export const rememberFit = (ids: string[], feedback: FitFeedback) => know(keyOf(ids), feedback);
+const forget = () => {
+  known().clear();
+  keep("oordelen", null);
+};
 
 /** Vraagt het oordeel van het pasmodel op zodra de keuze even stil ligt. */
 export function useFit(itemIds: string[], outfitId?: string): FitState {
@@ -27,12 +42,12 @@ export function useFit(itemIds: string[], outfitId?: string): FitState {
   useEffect(() => {
     if (!enough) return;
     let cancelled = false;
-    const hit = outfitId ? undefined : known.get(key);
+    const hit = outfitId ? undefined : known().get(key);
     const timer = setTimeout(async () => {
       if (hit) return setState({ key, feedback: hit });
       try {
         const feedback = await rateOutfit(outfitId ? { outfit_id: outfitId } : { item_ids: key.split(",") }, () => cancelled);
-        if (feedback) known.set(key, feedback);
+        if (feedback) know(key, feedback);
         if (!cancelled && feedback) setState({ key, feedback });
       } catch (err) {
         if (!cancelled) setState({ key, error: errorMessage(err) });

@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OUTFIT_SELECT } from "./api";
 import { useWardrobeChanges } from "./changes";
+import { type Kept, keep, kept, keptText } from "./keep";
 import { supabase } from "./supabase";
 import type { ClothingItem, Outfit, Plan, Profile, Taste, TryOnResult, Wear } from "./types";
 
@@ -12,12 +13,22 @@ interface QueryState<T> {
   reload: () => Promise<void>;
 }
 
-/** Laadt data bij focus van het scherm (bv. terugkomen na toevoegen). */
-function useFocusQuery<T>(initial: T, fetcher: () => Promise<T>, key = ""): QueryState<T> {
-  const [data, setData] = useState<T>(initial);
-  const [loading, setLoading] = useState(true);
+interface Before<T> {
+  /** Onder deze naam bewaren voor de volgende keer. */
+  name?: Kept;
+  /** Wat we er al van weten, om meteen te laten zien. */
+  seed?: () => T | undefined;
+}
+const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined);
+
+/** Laadt data bij focus van het scherm (bv. terugkomen na toevoegen). Tot die er is, staat er wat we al wisten. */
+function useFocusQuery<T>(initial: T, fetcher: () => Promise<T>, key = "", { name, seed }: Before<T> = {}): QueryState<T> {
+  const [data, setData] = useState<T>(() => (name ? kept<T>(name) : seed?.()) ?? initial);
+  const [loading, setLoading] = useState(() => !filled(data));
   const [error, setError] = useState<string | null>(null);
   const fetcherRef = useRef(fetcher);
+  /** Wat er staat, als tekst: komt er hetzelfde terug, dan hoeft er niets opnieuw getekend te worden. */
+  const shown = useRef(name && keptText(name));
   useEffect(() => {
     fetcherRef.current = fetcher;
   });
@@ -25,7 +36,11 @@ function useFocusQuery<T>(initial: T, fetcher: () => Promise<T>, key = ""): Quer
   const reload = useCallback(async () => {
     try {
       setError(null);
-      setData(await fetcherRef.current());
+      const next = await fetcherRef.current(), text = JSON.stringify(next);
+      if (name) keep(name, next, text);
+      if (text === shown.current) return;
+      shown.current = text;
+      setData(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Laden mislukt");
     } finally {
@@ -45,8 +60,8 @@ function useFocusQuery<T>(initial: T, fetcher: () => Promise<T>, key = ""): Quer
 }
 
 /** Als useFocusQuery, maar ververst ook als er op de achtergrond iets klaar is. */
-function useWardrobeQuery<T>(initial: T, fetcher: () => Promise<T>, key = ""): QueryState<T> {
-  const query = useFocusQuery(initial, fetcher, key);
+function useWardrobeQuery<T>(initial: T, fetcher: () => Promise<T>, key = "", before?: Before<T>): QueryState<T> {
+  const query = useFocusQuery(initial, fetcher, key, before);
   useWardrobeChanges(query.reload);
   return query;
 }
@@ -61,7 +76,7 @@ export function useItems() {
       .order("created_at", { ascending: false });
     if (error) throw error;
     return (data ?? []) as ClothingItem[];
-  });
+  }, "", { name: "items" });
 }
 
 /** Online winkelsuggesties (owned = false). */
@@ -74,7 +89,7 @@ export function useShopItems() {
       .order("created_at", { ascending: false });
     if (error) throw error;
     return (data ?? []) as ClothingItem[];
-  });
+  }, "", { name: "winkel" });
 }
 
 export function useItem(id: string) {
@@ -87,6 +102,7 @@ export function useItem(id: string) {
       return data as ClothingItem | null;
     },
     id,
+    { seed: () => (["items", "winkel"] as const).flatMap((n) => kept<ClothingItem[]>(n) ?? []).find((i) => i.id === id) },
   );
 }
 
@@ -98,7 +114,7 @@ export function useOutfits() {
       .order("created_at", { ascending: false });
     if (error) throw error;
     return (data ?? []) as unknown as Outfit[];
-  });
+  }, "", { name: "outfits" });
 }
 
 /** De bewaarde outfits waar dit stuk in zit. */
@@ -127,6 +143,7 @@ export function useOutfit(id: string) {
       return data as unknown as Outfit | null;
     },
     id,
+    { seed: () => kept<Outfit[]>("outfits")?.find((o) => o.id === id) },
   );
 }
 
@@ -180,7 +197,7 @@ export function useProfile() {
       .maybeSingle();
     if (error) throw error;
     return data as Profile | null;
-  });
+  }, "", { name: "profiel" });
 }
 
 export function useTryOns() {

@@ -181,7 +181,7 @@ export default function ItemDetail() {
           ),
         }}
       />
-      {editing === null && <ItemStage key={`${item.id}${item.cutout_path}`} item={item} width={stage} busy={busy === "turn" || busy === "photo" || busy === "piece" || busy === "classify"} />}
+      {editing === null && <ItemStage key={item.id} item={item} width={stage} busy={busy === "turn" || busy === "photo" || busy === "piece" || busy === "classify"} />}
       <Sheet open={fixing} onClose={() => setFixing(false)}>
         <Text style={type.h2} accessibilityRole="header">
           Foto verbeteren
