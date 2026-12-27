@@ -51,6 +51,11 @@ export function WeatherField({ forecast: f, day = 0 }: { forecast: ReturnType<ty
         </View>
       )}
       {f.error && <Text style={[type.small, { color: colors.danger }]}>{f.error}</Text>}
+      {f.place && !weather && !f.loading && !changing && (
+        <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setChanging(true)} style={{ alignSelf: "flex-start" }}>
+          <Text style={styles.link}>{f.place.name}, wijzig</Text>
+        </Pressable>
+      )}
       {weather && <Text style={type.small}>Weergegevens: Open-Meteo.com (CC BY 4.0)</Text>}
     </View>
   );
