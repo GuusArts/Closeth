@@ -9,7 +9,7 @@
 // Volgorde aanpassen kan met AI_PROVIDERS, bijv. "claude,gemini".
 // Zonder sleutels draait de app in gratis modus (regelgenerator). Kleding
 // herkennen gaat via het eigen netwerk in cnn/, niet via deze laag.
-import { betaZodOutputFormat, z } from "./deps.ts";
+import { betaZodOutputFormat, z } from "./deps_ai.ts";
 import { anthropic, assertNotRefused, CLAUDE_MODEL, fallbackOptions } from "./claude.ts";
 import { HttpError } from "./http.ts";
 

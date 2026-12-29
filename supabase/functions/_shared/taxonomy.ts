@@ -1,4 +1,4 @@
-import { z } from "./deps.ts";
+import { z } from "./deps_ai.ts";
 
 // Gedeelde vocabulaire, gelijk aan mobile/src/lib/taxonomy.ts
 export const CATEGORIES = ["top", "bottom", "dress", "outerwear", "shoes", "accessory"] as const;

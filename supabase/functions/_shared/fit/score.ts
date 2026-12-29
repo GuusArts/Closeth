@@ -17,7 +17,7 @@ const f = (() => {
 })();
 
 const CUT_VERSION = 8;
-/** Pasmodel en uitsnede samen: verandert er een, dan bekijken we elke foto nog een keer. */
+/** Pasmodel en uitsnede samen: verandert er een, dan bekijken we elke foto nog een keer, op de achtergrond. */
 export const FIT_VERSION = spec.version * 100 + CUT_VERSION;
 export const FIT_LENGTH = spec.parts.reduce((n, p) => n + p.proj, 0);
 const CATEGORIES = ["top", "bottom", "dress", "outerwear", "shoes", "accessory"];
@@ -39,9 +39,11 @@ export function fitVector(s: Scores): number[] {
 
 export interface FitItem { category: string | null; fit_vector: number[] | null; fit_version?: number | null }
 
+/** Horen de getallen bij dit pasmodel? Een oudere uitsnede geeft niet: aan de getallen verandert die niets. */
+export const sameModel = (i: FitItem) => Math.floor((i.fit_version ?? 0) / 100) === spec.version;
 /** Kan dit stuk meedoen in de beoordeling? */
 export const canRate = (i: FitItem) =>
-  i.fit_version === FIT_VERSION && i.fit_vector?.length === FIT_LENGTH && CATEGORIES.includes(i.category ?? "");
+  sameModel(i) && i.fit_vector?.length === FIT_LENGTH && CATEGORIES.includes(i.category ?? "");
 
 /** [kleur, patroon, stijl] voor twee stukken. */
 export function pairScore(a: FitItem, b: FitItem): number[] {

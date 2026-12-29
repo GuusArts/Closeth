@@ -12,10 +12,10 @@
 import { additions, feedback, type FeedbackItem } from "../_shared/fit/feedback.ts";
 import { canRate, FIT_VERSION } from "../_shared/fit/score.ts";
 import { judge } from "../_shared/fit/judge.ts";
-import { ensureVectors, PER_REQUEST } from "../_shared/fit/vectors.ts";
+import { ensureVectors, PER_REQUEST, renew } from "../_shared/fit/fresh.ts";
 import { type Piece, suggest } from "../_shared/fit/suggest.ts";
 import { HttpError, serve } from "../_shared/http.ts";
-import { userClient } from "../_shared/supabase.ts";
+import { openClient, whenSure } from "../_shared/supabase.ts";
 import { loadTaste } from "../_shared/taste.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,27 +28,28 @@ const uuids = (list: unknown, max: number): string[] =>
 
 serve(async (req) => {
   const body = await req.json().catch(() => ({}));
-  const { supabase } = await userClient(req), auth = req.headers.get("Authorization")!;
+  const { supabase, user } = openClient(req), auth = req.headers.get("Authorization")!;
 
   if (body.prepare === true) {
+    await user;
     const { data, error } = await supabase
       .from("clothing_items").select("id, category, image_path, fit_vector, fit_version")
       .not("image_path", "is", null).or(`fit_version.is.null,fit_version.neq.${FIT_VERSION}`)
       .order("created_at", { ascending: false }).limit(50); // het nieuwste eerst: daar kijk je naar
     if (error) throw error;
     const items = (data ?? []) as Row[];
-    return { pending: await ensureVectors(supabase, auth, items), done: Math.min(items.length, PER_REQUEST) };
+    return { pending: await renew(auth, items), done: Math.min(items.length, PER_REQUEST) };
   }
 
   if (body.suggest === true) {
     const pins = uuids(body.pins, 12), avoid = new Set(uuids(body.avoid, 400));
     const want = (Array.isArray(body.want) ? body.want.slice(0, 5) : []).map((ids: unknown) => uuids(ids, 200)).filter((ids: string[]) => ids.length);
-    const [{ data, error }, liking] = await Promise.all([
+    const [{ data, error }, liking] = await whenSure(user, Promise.all([
       supabase.from("clothing_items").select(`${FIELDS}, warmth, last_worn`).not("category", "is", null)
         // Alleen eigen kleding, plus een winkelstuk dat je aan het rek proeft.
         .or(pins.length ? `owned.eq.true,id.in.(${pins.join(",")})` : "owned.eq.true").limit(400),
       loadTaste(supabase),
-    ]);
+    ]));
     if (error) throw error;
     const wardrobe = ((data ?? []) as unknown as Piece[]).filter((i) => pins.includes(i.id) || (!i.in_wash && !avoid.has(i.id)));
     const found = suggest(wardrobe, {
@@ -75,19 +76,20 @@ serve(async (req) => {
   if (Array.isArray(body.judge)) {
     const asked = uuids(body.judge, 4);
     if (!asked.length) return { verdicts: [] };
-    const [{ data, error }, liking] = await Promise.all([
+    const [{ data, error }, liking] = await whenSure(user, Promise.all([
       supabase.from("clothing_items").select(`${FIELDS}, warmth, last_worn, fabric`).not("category", "is", null)
         .or(`owned.eq.true,id.in.(${asked.join(",")})`).limit(400),
       loadTaste(supabase),
-    ]);
+    ]));
     if (error) throw error;
     const all = (data ?? []) as unknown as (Piece & Row)[], pieces = all.filter((i) => asked.includes(i.id));
-    const pending = await ensureVectors(supabase, auth, pieces);
+    const pending = await ensureVectors(auth, pieces);
     if (pending > 0) return { pending };
     const mine = all.filter((i) => i.owned !== false), season = SEASONS.includes(body.season) ? body.season : undefined;
     return { pending: 0, verdicts: pieces.map((p) => judge(p, mine, season, (ids) => (liking.forbidden(ids) ? undefined : liking.score(ids)))) };
   }
 
+  await user;
   let ids: string[] = Array.isArray(body.item_ids) ? body.item_ids : [];
   const outfitId = typeof body.outfit_id === "string" && UUID.test(body.outfit_id) ? body.outfit_id : undefined;
   if (outfitId) {
@@ -98,17 +100,18 @@ serve(async (req) => {
   ids = uuids(ids, 12);
   if (ids.length < 2) throw new HttpError(400, "Kies minstens twee stukken om te beoordelen");
 
-  const { data, error } = await supabase.from("clothing_items").select(FIELDS).in("id", ids);
+  const [{ data, error }, { data: wardrobe }] = await Promise.all([
+    supabase.from("clothing_items").select(FIELDS).in("id", ids),
+    supabase.from("clothing_items").select(FIELDS).eq("owned", true).not("fit_vector", "is", null).limit(300),
+  ]);
   if (error) throw error;
   const items = (data ?? []) as Row[];
-  const pending = await ensureVectors(supabase, auth, items);
+  const pending = await ensureVectors(auth, items);
   if (pending > 0) return { pending };
 
   const rated = items.filter(canRate);
   if (rated.length < 2) throw new HttpError(422, "Van deze stukken is geen bruikbare foto, dus ik kan ze niet beoordelen");
 
-  const { data: wardrobe } = await supabase
-    .from("clothing_items").select(FIELDS).eq("owned", true).not("fit_vector", "is", null).limit(300);
   const all = (wardrobe ?? []) as Row[];
   const result = { ...feedback(rated, all), adds: additions(rated, all) };
   if (outfitId) await supabase.from("outfits").update({ score: result.score }).eq("id", outfitId);

@@ -5,7 +5,7 @@ import { Platform } from "react-native";
 import { filesOf } from "./fabric";
 import { shrink } from "./shrink";
 import type { Bucket } from "./storage";
-import { supabase } from "./supabase";
+import { FUNCTIONS, supabase } from "./supabase";
 import type { Category, Season } from "./taxonomy";
 import type { ClothingItem, ItemPhoto, TryOnResult, Piece } from "./types";
 
@@ -24,6 +24,21 @@ export function errorMessage(err: unknown): string {
 
 export type PickSource = "camera" | "library";
 
+const awake = new Map<string, number>();
+/**
+ * Maakt functies op de server alvast wakker, terwijl jij nog kiest of een foto nog onderweg is. Na een halve minuut stilte
+ * slapen ze weer, en opstarten duurt een tot drie seconden. Lukt het niet, dan starten ze gewoon bij het echte verzoek.
+ */
+export function wake(...names: string[]) {
+  for (const name of names) {
+    if (Date.now() - (awake.get(name) ?? 0) < 15_000) continue;
+    awake.set(name, Date.now());
+    fetch(`${FUNCTIONS}/${name}`, { method: "OPTIONS" }).catch(() => {});
+  }
+}
+/** Bekijken en uitknippen: allebei nodig voor een nieuwe foto. */
+export const wakeEyes = () => wake("classify-item", "cut-photo");
+
 /** Laat de gebruiker een foto kiezen of maken. Geeft undefined bij annuleren. */
 export async function pickImage(source: PickSource): Promise<string | undefined> {
   return (await pickImages(source, 1))[0];
@@ -31,6 +46,7 @@ export async function pickImage(source: PickSource): Promise<string | undefined>
 
 /** Als pickImage, maar uit de galerij kun je er meerdere tegelijk kiezen. Leeg bij annuleren. */
 export async function pickImages(source: PickSource, max: number): Promise<string[]> {
+  wakeEyes();
   // In een browser opent de tik zelf de camera; eerst iets vragen kost de tik zijn geldigheid.
   if (source === "camera" && Platform.OS !== "web") {
     const perm = await ImagePicker.requestCameraPermissionsAsync();

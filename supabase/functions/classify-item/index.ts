@@ -2,12 +2,13 @@
 // Draait volledig in deze twee functies: geen sleutel, geen quotum en geen externe
 // dienst die je foto te zien krijgt. Model en training: zie ml/README.md.
 //
-// POST { item_id: string, keep_fields?: boolean, turn?: true, iron?: true, piece?: string }
+// POST { item_id: string, keep_fields?: boolean, turn?: true, iron?: true, refresh?: true, piece?: string }
 // Een stuk kan meerdere foto's hebben. Per verzoek bekijken we er een (rekentijd);
 // zolang er foto's over zijn is het antwoord { ok, pending } en roept de app opnieuw aan.
 // Daarna tellen alle foto's samen mee en wordt de mooiste uitsnede de definitieve foto.
 // keep_fields: alleen foto's bijwerken, ingevulde kenmerken met rust laten.
 // turn: draai de gekozen foto een kwartslag verder en knip hem opnieuw uit. Dan is dat alles wat er gebeurt.
+// refresh: bekijk de gekozen foto opnieuw na een verbetering van het netwerk; geeft terug wat er bewaard is. Dit vraagt rate-outfit (fit/fresh.ts).
 // iron: strijk de gekozen foto opnieuw, bijvoorbeeld omdat je een andere stof hebt gekozen.
 // piece: neem een ander stuk van de gekozen foto (cnn/parts.ts), bijvoorbeeld de broek in plaats van de schoen.
 // POST { see: string } -> { piece?, others, pieces: { piece, box }[] }: welke stukken er op deze JPEG-foto staan (base64). Er wordt niets bewaard.
@@ -22,18 +23,27 @@ import type { Turn } from "../_shared/cnn/turn.ts";
 import { FIT_VERSION, fitVector } from "../_shared/fit/score.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { readTitle, tidyTitle } from "../_shared/title.ts";
-import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";
+import { logUsage, openClient, usageLast24h, whenSure } from "../_shared/supabase.ts";
 
 const DAILY_CLASSIFY_LIMIT = Number(Deno.env.get("DAILY_CLASSIFY_LIMIT") ?? "500");
 const MAX_PHOTOS = 5, MAX_SEE = 1_500_000;
 
 serve(async (req) => {
-  const { item_id, keep_fields, turn, iron, piece, see } = await req.json().catch(() => ({}));
+  const { item_id, keep_fields, turn, iron, refresh, piece, see } = await req.json().catch(() => ({}));
   if (typeof item_id !== "string" && typeof see !== "string") throw new HttpError(400, "item_id ontbreekt");
 
-  const { supabase, userId } = await userClient(req), auth = req.headers.get("Authorization")!;
+  const { supabase, user } = openClient(req), auth = req.headers.get("Authorization")!;
+  const [used, { data: item, error }] = await whenSure(user, Promise.all([
+    usageLast24h(supabase, "classify"),
+    typeof see === "string" ? { data: null, error: null } : supabase
+      .from("clothing_items")
+      .select("id, image_path, cutout_path, photos, ai_status, shop_title, brand, category, subcategory, name, materials, warmth, primary_color, fabric, fabric_by_hand")
+      .eq("id", item_id)
+      .single(),
+  ])), userId = await user;
 
-  if ((await usageLast24h(supabase, "classify")) >= DAILY_CLASSIFY_LIMIT) {
+  // Opnieuw bekijken na een verbetering vraag je niet zelf; dat telt niet mee.
+  if (refresh !== true && used >= DAILY_CLASSIFY_LIMIT) {
     throw new HttpError(429, "Daglimiet voor classificeren bereikt");
   }
 
@@ -43,15 +53,11 @@ serve(async (req) => {
     return piecesOn(new Uint8Array(Buffer.from(see, "base64")));
   }
 
-  const { data: item, error } = await supabase
-    .from("clothing_items")
-    .select("id, image_path, cutout_path, photos, ai_status, shop_title, brand, category, subcategory, name, materials, warmth, primary_color, fabric, fabric_by_hand")
-    .eq("id", item_id)
-    .single();
   if (error || !item) throw new HttpError(404, "Kledingstuk niet gevonden");
 
-  if (turn === true || iron === true || isPiece(piece)) {
+  if (turn === true || iron === true || refresh === true || isPiece(piece)) {
     if (!item.image_path) throw new HttpError(404, "Foto niet gevonden");
+    if (refresh === true) return { ok: true, pending: 0, seen: await relook(supabase, auth, item_id, item.image_path) };
     await relook(supabase, auth, item_id, item.image_path, isPiece(piece) ? { piece } : turn === true ? { turn: (now) => ((now + 1) % 4) as Turn } : {});
     await logUsage(supabase, userId, "classify");
     return { ok: true, pending: 0 };

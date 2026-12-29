@@ -1,5 +1,5 @@
 // Van JPEG naar het vierkante, genormaliseerde beeld dat het netwerk verwacht.
-import { jpeg } from "../deps.ts";
+import { jpeg } from "../deps_photo.ts";
 
 const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
 

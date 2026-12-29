@@ -2,7 +2,7 @@
 // sneller, ook met weinig bereik. Zie ml/README.md, "Uitknippen".
 import decode, { init as initRead } from "npm:@jsquash/webp@1.5.0/decode.js";
 import encode, { init as initWrite } from "npm:@jsquash/webp@1.5.0/encode.js";
-import { bytes } from "./net.ts";
+import { bytes } from "./bytes.ts";
 import { CODE } from "./webp_write.ts";
 import type { Sheet } from "./wipe.ts";
 

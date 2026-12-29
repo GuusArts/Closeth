@@ -7,6 +7,12 @@ import { HttpError } from "./http.ts";
  * kan via deze functies nooit bij andermans kleding of foto's.
  */
 export async function userClient(req: Request): Promise<{ supabase: SupabaseClient; userId: string }> {
+  const { supabase, user } = openClient(req);
+  return { supabase, userId: await user };
+}
+
+/** Hetzelfde, maar zonder te wachten op de controle van de sessie. Lees alvast wat je nodig hebt met whenSure. */
+export function openClient(req: Request): { supabase: SupabaseClient; user: Promise<string> } {
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) throw new HttpError(401, "Niet ingelogd");
 
@@ -16,9 +22,18 @@ export async function userClient(req: Request): Promise<{ supabase: SupabaseClie
     { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } },
   );
 
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) throw new HttpError(401, "Ongeldige sessie");
-  return { supabase, userId: data.user.id };
+  const user = supabase.auth.getUser().then(({ data, error }) => {
+    if (error || !data.user) throw new HttpError(401, "Ongeldige sessie");
+    return data.user.id;
+  });
+  return { supabase, user };
+}
+
+/** Wat er gelezen is, zodra zeker is dat de sessie klopt. Lezen terwijl we dat nog nakijken mag: RLS bewaakt de gegevens zelf. */
+export async function whenSure<T>(user: Promise<string>, reading: Promise<T>): Promise<T> {
+  reading.catch(() => {}); // gaat er iets mis, dan telt eerst of de sessie klopte
+  await user;
+  return reading;
 }
 
 /** Telt hoe vaak een gebruiker een AI-actie in de laatste 24 uur heeft gedaan. */

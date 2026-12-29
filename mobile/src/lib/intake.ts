@@ -5,7 +5,7 @@
 // klaar was, gaat de volgende keer vanzelf verder (resumeIntake).
 import { randomUUID } from "expo-crypto";
 import { useSyncExternalStore } from "react";
-import { AppError, classifyItem, errorMessage, MAX_PHOTOS, type UncertainField, uploadImage } from "./api";
+import { AppError, classifyItem, errorMessage, MAX_PHOTOS, type UncertainField, uploadImage, wakeEyes } from "./api";
 import { wardrobeChanged } from "./changes";
 import { done as buzz } from "./feel";
 import { fetchPhoto, keepPhoto, shotsOf } from "./find";
@@ -59,6 +59,7 @@ async function store(uri: string, shop: boolean): Promise<ItemPhoto> {
 
 async function work(id: string) {
   patch(id, { state: "busy", error: undefined });
+  wakeEyes();
   try {
     let job = find(id);
     if (job?.product && !job.item && job.sent === 0) {

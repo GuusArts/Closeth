@@ -1,5 +1,6 @@
 // Voegt samen wat het netwerk op meerdere foto's van hetzelfde kledingstuk zag.
-import { type Scores, spec } from "./net.ts";
+import { spec } from "./namer.ts";
+import type { Scores } from "./net.ts";
 
 /** Compacte, bewaarbare vorm van wat er op een foto te zien was (kansen in plaats van ruwe scores). */
 export interface Seen { types: number[]; colors: number[]; patterns: number[]; materials: number[]; embedding: number[]; chroma: number }

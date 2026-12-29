@@ -83,7 +83,7 @@ venv/bin/python evaluate.py run data && venv/bin/python export.py run
 ## Online zetten
 
 De getallen van de netwerken zijn samen 14 MB en Supabase neemt zonder Docker maar 5 MB per upload aan. Daarom gaan ze
-niet mee: `net.ts`, `scissors.ts`, `kinds.ts` en `points.ts` halen hun getallen van GitHub, op een vaste commit. Na het trainen:
+niet mee: `namer.ts`, `scissors.ts`, `kinds.ts` en `points.ts` halen hun getallen van GitHub, op een vaste commit. Na het trainen:
 
 1. Commit en push het nieuwe `weights.ts`, `scissors_weights.ts`, `kinds_weights.ts` of `points_weights.ts`.
 2. Zet de code van die commit in de importregel bovenin het bijbehorende bestand.

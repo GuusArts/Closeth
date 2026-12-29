@@ -19,7 +19,7 @@ import { type Turn, turnPhoto } from "../_shared/cnn/turn.ts";
 import { webp } from "../_shared/cnn/webp.ts";
 import { isStrokes, readCutout, wipe } from "../_shared/cnn/wipe.ts";
 import { HttpError, serve } from "../_shared/http.ts";
-import { userClient } from "../_shared/supabase.ts";
+import { openClient, userClient, whenSure } from "../_shared/supabase.ts";
 
 /** Veegt weg wat jij niet bij het stuk vindt horen, en hangt het resultaat in de plaats van de oude uitsnede. */
 async function sweep(req: Request) {
@@ -50,8 +50,8 @@ serve(async (req) => {
   if (!path) throw new HttpError(400, "path ontbreekt");
   const mask = unpackMask(await req.arrayBuffer());
   if (!mask) throw new HttpError(400, "Geen geldige omtrek");
-  const { supabase } = await userClient(req);
-  const { data: file } = await supabase.storage.from("wardrobe").download(path);
+  const { supabase, user } = openClient(req);
+  const { data: file } = await whenSure(user, supabase.storage.from("wardrobe").download(path));
   if (!file) throw new HttpError(404, "Foto niet gevonden");
 
   const turn = (Number(q.get("turn")) & 3) as Turn, whole = decode(new Uint8Array(await file.arrayBuffer()));

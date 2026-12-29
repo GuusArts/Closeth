@@ -1,4 +1,4 @@
-import { Anthropic } from "./deps.ts";
+import { Anthropic } from "./deps_ai.ts";
 import { HttpError } from "./http.ts";
 
 const API_KEY = Deno.env.get("ANTHROPIC_API_KEY");

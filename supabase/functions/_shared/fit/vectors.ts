@@ -1,16 +1,14 @@
 // Bekijkt foto's een keer en bewaart wat de rest van de app nodig heeft:
 // de getallen voor het pasmodel en het uitgeknipte kledingstuk.
 import type { SupabaseClient } from "../deps.ts";
+import { call } from "../call.ts";
 import { HttpError } from "../http.ts";
 import { packMask } from "../cnn/mask.ts";
 import { fits, type Piece } from "../cnn/parts.ts";
 import { categoryOf, interpret, type Look, look, materialsOf, pieceFor, pressFor, type Wanted } from "../cnn/recognize.ts";
 import type { Turn } from "../cnn/turn.ts";
 import { type Fabric, fabricOf, filesOf } from "../fabric.ts";
-import { FIT_VERSION, type FitItem, fitVector } from "./score.ts";
-
-/** Een foto kost een halve seconde rekentijd, of een hele als er meer stukken op staan. Een tegelijk: de grens is twee seconden, en die tijd kan optellen over verzoeken. */
-export const PER_REQUEST = 1;
+import { FIT_VERSION, fitVector } from "./score.ts";
 
 export interface Photo {
   path: string; cutout_path?: string | null; cutout_ratio?: number | null; quality?: number;
@@ -42,19 +40,7 @@ export async function requestCut(auth: string, path: string, seen: Look, categor
   const hang = !guess.uncertain.includes("category") && guess.category === kind;
   const { fabric = null, shop = false } = known, { print, white } = pressFor(seen, fabric, known.color ?? guess.primary_color);
   const ask = { path, kind, hang: hang ? "1" : "0", turn: String(seen.turn), mark: String(FIT_VERSION), print: print ? "1" : "0", white: String(white), ...(fabric && { fabric }), ...(shop && { shop: "1" }), ...(seen.crop && { crop: [seen.crop.x, seen.crop.y, seen.crop.w, seen.crop.h].join(), piece: seen.piece! }) };
-  const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/cut-photo?${new URLSearchParams(ask)}`;
-  const headers = { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY")!, "Content-Type": "application/octet-stream" };
-  const body = packMask(seen.mask);
-  // Als twee foto's toevallig op dezelfde server landen kan de rekentijd op raken; even later gaat het wel.
-  for (let turn = 0; turn < 4; turn++) {
-    if (turn) await new Promise((r) => setTimeout(r, 300 + Math.random() * 900 * turn));
-    const res = await fetch(url, { method: "POST", headers, body });
-    if (res.ok) return await res.json();
-    const why = await res.text();
-    console.error("uitknippen mislukt", res.status, path, why.slice(0, 200));
-    if (res.status < 500 && res.status !== 429) break;
-  }
-  throw new HttpError(503, "Uitknippen lukte niet. Probeer het zo nog eens");
+  return await call<Cut>("cut-photo", auth, packMask(seen.mask), { query: ask, sorry: "Uitknippen lukte niet. Probeer het zo nog eens" });
 }
 
 /** Ruimt uitsnedes op die door een nieuwe vervangen zijn. Pas doen als de nieuwe in de database staat. */
@@ -123,16 +109,4 @@ export async function relook(supabase: SupabaseClient, auth: string, id: string,
   if (error) throw error;
   if ("cutout_path" in seen) await dropCuts(supabase, [row.cutout_path], [seen.cutout_path as string | null]);
   return seen;
-}
-
-/** Vult aan wat ontbreekt. Geeft terug hoeveel stukken nog moeten in een volgend verzoek. */
-export async function ensureVectors(
-  supabase: SupabaseClient,
-  auth: string,
-  items: (FitItem & { id: string; image_path: string | null })[],
-  limit = PER_REQUEST,
-): Promise<number> {
-  const missing = items.filter((i) => i.fit_version !== FIT_VERSION && i.image_path);
-  for (const item of missing.slice(0, limit)) Object.assign(item, await relook(supabase, auth, item.id, item.image_path!));
-  return Math.max(0, missing.length - limit);
 }

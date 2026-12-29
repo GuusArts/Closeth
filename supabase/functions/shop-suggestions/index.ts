@@ -4,7 +4,7 @@
 //
 // Met AI (gratis Gemini/OpenRouter of Claude), anders met eenvoudige regels. Hier wordt niets
 // gekocht, gezocht of bewaard: de app zoekt pas bij winkels (find-product) als je op een idee tikt.
-import { z } from "../_shared/deps.ts";
+import { z } from "../_shared/deps_ai.ts";
 import { aiConfigured, generateStructured } from "../_shared/ai.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { logUsage, usageLast24h, userClient } from "../_shared/supabase.ts";

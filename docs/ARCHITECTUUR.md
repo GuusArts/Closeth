@@ -83,6 +83,22 @@ staat in de bestanden die eindigen op `.web.ts` of `.web.tsx`:
 Gemeten op een 4x vertraagde processor met 4G, het midden van drie keer: eerste keer op een dag van 1,37 naar 0,92 seconde tot je de knoppen
 ziet, helemaal nieuw van 2,05 naar 1,91. Zonder bereik bleef het scherm leeg; nu staat Start er meteen.
 
+### Zo wordt de server snel wakker
+
+Een functie die twintig tot vijfenveertig seconden niets te doen heeft, valt in slaap. Wakker een outfit bedenken duurde op de
+server in Ierland een kwart seconde, na een korte stilte een tot anderhalve seconde en de eerste keer op een dag ruim twee.
+
+- Elke functie laadt alleen wat ze zelf gebruikt. `rate-outfit` laadt geen netwerken voor foto's meer: moet er een foto opnieuw
+  bekeken worden, dan vraagt hij dat aan `classify-item` (`_shared/fit/fresh.ts`). De taalmodellen (`deps_ai.ts`), het lezen
+  van foto's (`deps_photo.ts`) en de gewichten (`cnn/namer.ts` en de andere netwerken) staan apart. Opstarten kost zo minder
+  rekentijd, hier gemeten: `rate-outfit` van 310 naar 100 ms, `cut-photo` van 240 naar 120, `classify-item` van 310 naar 220. Die tijd
+  gaat van dezelfde twee seconden af.
+- De app maakt `classify-item` en `cut-photo` alvast wakker als je een foto kiest en als hij uploadt (`wakeEyes` in `api.ts`).
+- Nakijken wie je bent en je kleding lezen gebeurt tegelijk (`whenSure` in `_shared/supabase.ts`); RLS bewaakt de gegevens zelf.
+- De browser onthoudt twee uur dat hij de functies mag aanroepen, dat scheelt bij elk verzoek een keer heen en weer.
+- Verandert alleen het uitknippen (`CUT_VERSION`), dan blijft de oude getallenrij meetellen. Eerst viel een stuk uit de
+  beoordeling tot het opnieuw bekeken was, en waren de voorstellen zolang slechter.
+
 ## AI-providers en terugval
 
 Een foto gaat door twee functies, want de gratis server stopt een functie na twee seconden rekentijd en alles samen

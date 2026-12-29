@@ -25,6 +25,9 @@ export const supabase = createClient(url, anonKey, {
   },
 });
 
+/** Hier staan de edge functions. */
+export const FUNCTIONS = `${url}/functions/v1`;
+
 /** Kan iemand hier een nieuw account maken? Dat staat uit (supabase/config.toml), en dan hoort er ook geen knop voor te staan. */
 export const signupOpen = (): Promise<boolean> =>
   fetch(`${url}/auth/v1/settings`, { headers: { apikey: anonKey } })

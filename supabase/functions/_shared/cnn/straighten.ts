@@ -6,7 +6,7 @@
 // 3. De vormenbibliotheek (ml/shapes.py) trekt die een beetje naar nette stukken met dezelfde vorm.
 // 4. De eigen stof wordt zacht in die omtrek getrokken; de print blijft zo rustig mogelijk.
 // Rekt de stof te veel, of lijkt de vorm nergens op, dan blijft de uitsnede zoals hij was.
-import { bytes } from "./net.ts";
+import { bytes } from "./bytes.ts";
 import { findPoints, type Found, type Point } from "./points.ts";
 import { SEGMENTS, SHAPES, SHAPES_INT8 } from "./shapes.ts";
 import { dropSleeves, type Sleeve, spreadOut } from "./sleeves.ts";

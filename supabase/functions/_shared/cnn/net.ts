@@ -1,13 +1,13 @@
 // Kleine rekenkern voor de eigen kledingherkenner (MobileNetV3), zonder
-// afhankelijkheden. Voert de lagenlijst uit die ml/export.py wegschrijft.
+// afhankelijkheden. Voert de lagenlijst uit die ml/export.py wegschrijft. De gewichten zelf staan hier niet: zo laadt elke
+// functie alleen de netwerken die ze gebruikt (namer.ts, scissors.ts, kinds.ts, points.ts).
+import { bytes } from "./bytes.ts";
 import { pointwiseFast, spatialFast } from "./kernel.ts";
-// Van GitHub en niet uit deze map: te groot om te uploaden. Opnieuw getraind? Zie ml/README.md, "Online zetten".
-import { FLOATS, SPEC, WEIGHTS_INT8 } from "https://raw.githubusercontent.com/GuusArts/Closeth/c498c406f347bbbebff72de23fdb0a442ed78e25/supabase/functions/_shared/cnn/weights.ts";
 
 type WeightRef = [offset: number, size: number, scale: number];
 export interface Dense { in: number; out: number; act: string; w: WeightRef; b: number }
 export interface Conv extends Dense { k: number; s: number; dw: boolean }
-type Layer =
+export type Layer =
   | (Conv & { op: "conv" })
   | { op: "push" | "pop"; res: boolean }
   | { op: "se"; a: Dense; b: Dense }
@@ -15,27 +15,8 @@ type Layer =
   | { op: "tap" }
   | (Dense & { op: "fc" });
 
-interface Spec {
-  input: number; types: string[]; colors: string[]; patterns: string[]; materials: string[]; layers: Layer[];
-}
 /** Beeld of tussenresultaat: kanalen achter elkaar, vierkant van n bij n. */
 export interface Tensor { data: Float32Array; c: number; n: number }
-
-export const spec: Spec = JSON.parse(SPEC);
-
-export function bytes(b64: string): Uint8Array {
-  // Ingebouwd waar dat kan; anders zelf, in blokken van vier tekens (sneller dan atob bij megabytes).
-  const native = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
-  if (native) return native.call(Uint8Array, b64);
-  const text = new TextEncoder().encode(b64), code = new Uint8Array(128);
-  for (let i = 0; i < 64; i++) code["ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".charCodeAt(i)] = i;
-  const pad = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0, out = new Uint8Array(text.length / 4 * 3 - pad);
-  for (let i = 0, o = 0; i < text.length; i += 4) {
-    const v = code[text[i]] << 18 | code[text[i + 1]] << 12 | code[text[i + 2]] << 6 | code[text[i + 3]];
-    out[o++] = v >> 16; out[o++] = v >> 8; out[o++] = v;
-  }
-  return out;
-}
 
 /** Gewichten van een netwerk: 8 bits per getal, met een schaal per kanaal. */
 export type Bank = (d: Dense) => { w: Float32Array; b: Float32Array };
@@ -53,8 +34,6 @@ export function bank(int8: string, floats: string): Bank {
     return { w, b: store.f.subarray(d.b, d.b + d.out) };
   };
 }
-const main = bank(WEIGHTS_INT8, FLOATS);
-
 function activate(x: Float32Array, act: string) {
   if (act === "re") {
     for (let i = 0; i < x.length; i++) if (x[i] < 0) x[i] = 0;
@@ -180,7 +159,7 @@ function decode(taps: Tensor[], d: Decoder, from: Bank): Mask {
 }
 
 /** Loopt de lagen van een MobileNet af. */
-function walk(layers: Layer[], from: Bank, x: Tensor) {
+export function walk(layers: Layer[], from: Bank, x: Tensor) {
   let saved: Tensor | undefined;
   let v: Float32Array = new Float32Array();
   let embedding: number[] = [];
@@ -221,15 +200,4 @@ function walk(layers: Layer[], from: Bank, x: Tensor) {
 /** Een MobileNet dat alleen een masker maakt, of meer maskers achter elkaar (kinds.ts). */
 export function runMask(net: { input: number; layers: Layer[]; decoder: Decoder }, from: Bank, input: Float32Array): Mask {
   return decode(walk(net.layers, from, { data: input, c: 3, n: net.input }).taps, net.decoder, from);
-}
-
-/** input: genormaliseerd RGB-beeld (3 x n x n). Geeft ruwe scores per onderdeel. */
-export function run(input: Float32Array): Scores {
-  const { v, embedding } = walk(spec.layers, main, { data: input, c: 3, n: spec.input });
-  const all = Array.from(v);
-  const take = (n: number) => all.splice(0, n);
-  return {
-    types: take(spec.types.length), colors: take(spec.colors.length),
-    patterns: take(spec.patterns.length), materials: take(spec.materials.length), embedding,
-  };
 }
