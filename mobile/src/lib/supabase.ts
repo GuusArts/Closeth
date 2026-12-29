@@ -12,8 +12,12 @@ if (!url || !anonKey) {
   );
 }
 
+/** Waar je login op dit toestel staat. Dezelfde naam als supabase-js zelf kiest: zo blijft iedereen ingelogd. */
+export const SESSION_KEY = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+
 export const supabase = createClient(url, anonKey, {
   auth: {
+    storageKey: SESSION_KEY,
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,

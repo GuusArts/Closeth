@@ -122,6 +122,10 @@ heeft per foto zo'n 9 seconden en gigabytes geheugen nodig: te zwaar voor de gra
 Daarom omlijnt het grote model eenmalig een stapel telefoonfoto's (`teacher_masks.py`), en
 leert ons kleine model die omlijning na te doen. Je foto's gaan dus nog steeds nergens anders heen.
 
+De uitsnede wordt bewaard als WebP (`_shared/cnn/webp.ts`, libwebp als WebAssembly via `@jsquash/webp`; de kern staat als tekst in
+`webp_write.ts` en `webp_read.ts`, gemaakt door `wasm/webp.mjs`). Zeven proeffoto's gingen van 3260 KB als PNG naar 500 KB, zonder
+zichtbaar verschil (midden 41 dB) en zonder extra rekentijd: 35 ms per stuk.
+
 Overlap met de omlijning van het grote model, op 50 telefoonfoto's van mensen die niet in de training zitten:
 
 | | Oud | Nieuw |

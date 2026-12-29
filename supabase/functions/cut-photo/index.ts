@@ -8,7 +8,7 @@
 // crop=<x>,<y>,<breedte>,<hoogte>&piece=<stuk>: alleen dit deel van de foto; de omtrek gaat dan ook alleen daarover.
 // POST { item_id, wipe: Stroke[] } -> { ok }: veeg iets van de uitsnede die er al is (cnn/wipe.ts). Dit vraagt de app zelf.
 // turn: zoveel kwartslagen moet de foto eerst met de klok mee; de omtrek is al gedraaid.
-import { cutout, png } from "../_shared/cnn/cutout.ts";
+import { cutout } from "../_shared/cnn/cutout.ts";
 import { decode } from "../_shared/cnn/image.ts";
 import { care, type Fabric, filesOf, flatOf, isFabric } from "../_shared/fabric.ts";
 import { unpackMask } from "../_shared/cnn/mask.ts";
@@ -16,6 +16,7 @@ import { crop, isPiece } from "../_shared/cnn/parts.ts";
 import { onPlain } from "../_shared/cnn/plain.ts";
 import { refine } from "../_shared/cnn/refine.ts";
 import { type Turn, turnPhoto } from "../_shared/cnn/turn.ts";
+import { webp } from "../_shared/cnn/webp.ts";
 import { isStrokes, readCutout, wipe } from "../_shared/cnn/wipe.ts";
 import { HttpError, serve } from "../_shared/http.ts";
 import { userClient } from "../_shared/supabase.ts";
@@ -32,8 +33,8 @@ async function sweep(req: Request) {
   if (!sheet) throw new HttpError(415, "Deze foto is niet bij te werken. Tik eerst op Bekijk hem opnieuw");
   const left = wipe(sheet, strokes);
   if (!left) throw new HttpError(422, "Dan blijft er niets over");
-  const path = `${old.replace(/(-w[a-z0-9]+)?(_h)?\.png$/, "")}-w${Date.now().toString(36)}.png`, ratio = Math.round((left.width / left.height) * 1000) / 1000;
-  const { error } = await bucket.upload(path, await png(left.raw, left.width, left.height), { contentType: "image/png" });
+  const path = `${old.replace(/(-w[a-z0-9]+)?(_h)?\.(png|webp)$/, "")}-w${Date.now().toString(36)}.webp`, ratio = Math.round((left.width / left.height) * 1000) / 1000;
+  const { error } = await bucket.upload(path, await webp(left), { contentType: "image/webp" });
   if (error) throw new HttpError(502, "Bewaren lukte niet. Probeer het zo nog eens");
   const cut = { cutout_path: path, cutout_ratio: ratio }, photos = (item.photos ?? []) as { path: string }[];
   const { error: saveError } = await supabase.from("clothing_items")
@@ -67,9 +68,9 @@ serve(async (req) => {
   const [folder, ...rest] = path.split("/");
   // De versie, de stand en de stof in de naam: een telefoon die de vorige uitsnede nog bewaart, haalt zo toch de nieuwe op.
   const mark = q.get("mark")?.replace(/\D/g, "").slice(0, 8);
-  const target = `${folder}/cutout/${rest.at(-1)!.replace(/\.\w+$/, "")}${mark ? `-${mark}${turn}` : ""}${w && isPiece(piece) ? `-${piece}` : ""}${fabric ? `-${fabric}` : ""}${cut.spread ? "_h" : ""}.png`;
-  const save = (to: string, png: Uint8Array) => supabase.storage.from("wardrobe").upload(to, png, { contentType: "image/png", upsert: true });
-  const done = await Promise.all([save(target, cut.png), ...(cut.spread ? [save(flatOf(target), cut.spread)] : [])]), error = done.find((d) => d.error)?.error;
+  const target = `${folder}/cutout/${rest.at(-1)!.replace(/\.\w+$/, "")}${mark ? `-${mark}${turn}` : ""}${w && isPiece(piece) ? `-${piece}` : ""}${fabric ? `-${fabric}` : ""}${cut.spread ? "_h" : ""}.webp`;
+  const save = (to: string, file: Uint8Array) => supabase.storage.from("wardrobe").upload(to, file, { contentType: "image/webp", upsert: true });
+  const done = await Promise.all([save(target, cut.file), ...(cut.spread ? [save(flatOf(target), cut.spread)] : [])]), error = done.find((d) => d.error)?.error;
   if (error) {
     console.error("uitknippen niet bewaard", path, error.message);
     return none;

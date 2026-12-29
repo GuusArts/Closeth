@@ -63,7 +63,7 @@ verkleinen en uploaden, regel aanmaken, `classify-item` aanroepen. Sluit je de a
 
 ## In de browser en op het beginscherm
 
-Dezelfde code draait als webapp (`npx expo export -p web`, instellingen in `mobile/vercel.json`). Wat daar anders is,
+Dezelfde code draait als webapp (`npm run build:web`, instellingen in `mobile/vercel.json`). Wat daar anders is,
 staat in de bestanden die eindigen op `.web.ts` of `.web.tsx`:
 
 - `alert.web.ts` en `AlertHost.web.tsx`: vragen en meldingen als lade van onderen; `Alert` van React Native doet in een browser niets.
@@ -71,6 +71,17 @@ staat in de bestanden die eindigen op `.web.ts` of `.web.tsx`:
 - `shrink.web.ts`: verkleint een foto in één keer, want een grote iPhonefoto past in Safari niet op een canvas.
 - `storage.ts` onthoudt de adressen van foto's 30 dagen, zodat de browser je kast niet steeds opnieuw ophaalt.
 - Trillen en bladeren in een winkel binnen de app kan een browser niet; winkels gaan ernaast open.
+
+### Zo staat Start er snel
+
+- `scripts/voorladen.mjs` zet na het bouwen in `index.html` wat Start nodig heeft (drie stukjes code, drie letters, de verbinding
+  met Supabase). De browser haalt dat dan tegelijk op in plaats van na elkaar.
+- `auth.tsx` wacht niet op de server. Je login geldt een uur, dus bij de eerste keer openen op een dag moet hij ververst worden;
+  dat gebeurt terwijl je kast er al staat. Heb je geen bereik, dan blijf je ingelogd en zie je wat de app nog wist (`keep.ts`).
+- Uitsneden zijn WebP (`_shared/cnn/webp.ts`), ruim vijf keer zo licht als de PNG's van eerder.
+
+Gemeten op een 4x vertraagde processor met 4G, het midden van drie keer: eerste keer op een dag van 1,37 naar 0,92 seconde tot je de knoppen
+ziet, helemaal nieuw van 2,05 naar 1,91. Zonder bereik bleef het scherm leeg; nu staat Start er meteen.
 
 ## AI-providers en terugval
 

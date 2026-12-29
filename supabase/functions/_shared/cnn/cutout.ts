@@ -1,14 +1,15 @@
-// Knipt het kledingstuk uit de foto: PNG met doorzichtige achtergrond, strak bijgesneden.
+// Knipt het kledingstuk uit de foto: WebP met doorzichtige achtergrond, strak bijgesneden.
 import type { Pixels } from "./image.ts";
 import { iron, type Press } from "./iron.ts";
 import { light } from "./light.ts";
 import type { Mask } from "./net.ts";
 import { straighten } from "./straighten.ts";
+import { webp } from "./webp.ts";
 
 const MAX_SIDE = 960;
 
 export interface CutoutResult {
-  png: Uint8Array; ratio: number;
+  file: Uint8Array; ratio: number;
   /** Hetzelfde stuk met de mouwen wijd, voor 3D. Alleen als dat iets anders is. */
   spread?: Uint8Array;
   /** 0-1: hoe netjes is deze uitsnede? Om uit meerdere foto's de beste te kiezen. */
@@ -188,53 +189,10 @@ export async function cutout(photo: Pixels, mask: Mask, cloth?: "top" | "bottom"
   const flat = { raw, width: ow, height: oh }, { hung: neat, spread } = (cloth && hang && straighten(flat, cloth === "bottom", note)) || { hung: flat };
   if (cloth) light(neat, press?.body ?? 0.35);
   return {
-    png: await png(neat.raw, neat.width, neat.height),
+    file: await webp(neat),
     // In 3D valt er al licht op de stof, dus dat hoeft er hier niet bij.
-    ...(spread && { spread: await png(spread.raw, spread.width, spread.height) }),
+    ...(spread && { spread: await webp(spread) }),
     ratio: Math.round(neat.width / neat.height * 1000) / 1000,
     quality: judge(photo, mask, keep, area, share, { l: left, r: left + w, t: top, b: top + h }),
   };
-}
-
-const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c;
-});
-
-/**
- * Bewaart per rij het verschil met de rij erboven (PNG-filter 2) en rondt kleuren af op vieren. Dat zie je
- * niet, maar de uitsnede wordt ruim twee keer zo klein, en je hele rek staat dus sneller op je scherm.
- */
-function byRow(raw: Uint8Array, width: number): Uint8Array {
-  const line = 1 + width * 4, out = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) if ((i % line) % 4) raw[i] = raw[i] > 253 ? 255 : (raw[i] + 2) & 252;
-  for (let a = 0; a < raw.length; a += line) {
-    out[a] = 2;
-    for (let i = a + 1; i < a + line; i++) out[i] = raw[i] - (a ? raw[i - line] : 0);
-  }
-  return out;
-}
-
-export async function png(pixels: Uint8Array, width: number, height: number): Promise<Uint8Array> {
-  const raw = byRow(pixels, width);
-  const packed = new Uint8Array(await new Response(new Blob([raw as BlobPart]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
-  const chunk = (type: string, body: Uint8Array) => {
-    const out = new Uint8Array(body.length + 12), view = new DataView(out.buffer);
-    view.setUint32(0, body.length);
-    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
-    out.set(body, 8);
-    let c = 0xffffffff;
-    for (let i = 4; i < out.length - 4; i++) c = CRC[(c ^ out[i]) & 255] ^ (c >>> 8);
-    view.setUint32(out.length - 4, (c ^ 0xffffffff) >>> 0);
-    return out;
-  };
-  const head = new Uint8Array(13), view = new DataView(head.buffer);
-  view.setUint32(0, width); view.setUint32(4, height);
-  head[8] = 8; head[9] = 6; // 8 bits, RGBA
-  const parts = [Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", packed), chunk("IEND", new Uint8Array())];
-  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
 }

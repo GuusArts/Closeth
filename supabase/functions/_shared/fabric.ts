@@ -86,6 +86,6 @@ export function care(f: Fabric | null | undefined, shop = false): Care {
 export const isFabric = (v: unknown): v is Fabric => FABRICS.includes(v as Fabric);
 
 /** Van een trui met hangende mouwen ligt er een uitsnede naast met de mouwen wijd: die gebruikt 3D. Anders is het dezelfde. */
-export const flatOf = (cutout: string) => cutout.replace(/_h\.png$/, "_p.png");
+export const flatOf = (cutout: string) => cutout.replace(/_h\.(png|webp)$/, "_p.$1");
 /** Alle bestanden die bij deze foto's en uitsnedes horen, om op te ruimen. */
 export const filesOf = (paths: (string | null | undefined)[]) => [...new Set(paths.flatMap((p) => (p ? [p, flatOf(p)] : [])))];

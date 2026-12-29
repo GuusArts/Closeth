@@ -1,9 +1,10 @@
 // Haalt weg wat je met je vinger van een uitsnede veegt: een sok in een schoen, een hand, een donker hoekje.
-// Leest alleen onze eigen uitsneden (cutout.ts): 8 bits RGBA, zonder tussenlijntjes.
+// Leest alleen onze eigen uitsneden (cutout.ts): WebP, of van eerder een PNG met 8 bits RGBA, zonder tussenlijntjes.
+import { isWebp, readWebp } from "./webp.ts";
 
 /** Een veeg: hoe dik, en langs welke punten (x, y, x, y, ...). Alles gemeten in breedtes van de uitsnede. */
 export interface Stroke { r: number; at: number[] }
-/** raw: elke rij begint met een byte voor het PNG-filter, net als in cutout.ts. */
+/** raw: elke rij begint met een byte die niet meetelt (bij PNG het filter), net als in cutout.ts. */
 export interface Sheet { raw: Uint8Array; width: number; height: number }
 
 const MAX_STROKES = 80, MAX_NUMBERS = 8000;
@@ -13,6 +14,7 @@ export const isStrokes = (v: unknown): v is Stroke[] =>
 
 /** undefined als dit geen uitsnede van ons is. */
 export async function readCutout(png: Uint8Array): Promise<Sheet | undefined> {
+  if (isWebp(png)) return readWebp(png).catch(() => undefined);
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
   if (png.length < 45 || view.getUint32(0) !== 0x89504e47) return undefined;
   const width = view.getUint32(16), height = view.getUint32(20), body: Uint8Array[] = [];

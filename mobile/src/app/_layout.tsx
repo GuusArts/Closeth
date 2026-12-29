@@ -30,7 +30,8 @@ function RootNavigator() {
     HankenGrotesk_600SemiBold,
   });
 
-  const ready = fontsLoaded && !loading;
+  // In een browser is de letter er al bijna (index.html haalt hem vooruit); daar hoeft het scherm niet op te wachten.
+  const ready = (fontsLoaded || Platform.OS === "web") && !loading;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
