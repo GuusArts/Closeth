@@ -1,6 +1,6 @@
 import { router, usePathname } from "expo-router";
 import { Tabs } from "expo-router/tabs";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { AppState } from "react-native";
 import { TabBar } from "@/components/TabBar";
 import { useUserId } from "@/lib/auth";
@@ -22,15 +22,24 @@ export default function TabsLayout() {
     resumeIntake(userId).catch(() => undefined);
     freshen();
   }, [userId]);
+  const path = usePathname(), start = path === "/";
+  // Alleen als Start echt in beeld is. Ligt er een ander scherm overheen, dan zou prefetch er een hele nieuwe app onder zetten,
+  // die 1,6 s later weer hetzelfde doet, en zo door.
+  const ready = useRef(new Set<string>());
   useEffect(() => {
-    const timers = NEXT.map((href, i) => setTimeout(() => router.prefetch(href), AFTER + i * EACH));
+    if (!start) return;
+    const timers = NEXT.filter((href) => !ready.current.has(href)).map((href, i) =>
+      setTimeout(() => {
+        ready.current.add(href);
+        router.prefetch(href);
+      }, AFTER + i * EACH),
+    );
     return () => timers.forEach(clearTimeout);
-  }, []);
-  const path = usePathname();
+  }, [start]);
   const back = useEffectEvent((away: number) => {
     // Alleen vanaf een tabblad: midden in een stuk, een scan of het toevoegen blijf je waar je was.
-    const home = path === "/", tab = (NEXT as readonly string[]).includes(path);
-    if (quickOpen() || !(home || (tab && away > AWAY))) return;
+    const tab = (NEXT as readonly string[]).includes(path);
+    if (quickOpen() || !(start || (tab && away > AWAY))) return;
     if (tab) router.navigate("/");
     isOutdated().then((old) => old && !quickOpen() && startOver());
   });
