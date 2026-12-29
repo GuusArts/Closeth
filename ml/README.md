@@ -232,7 +232,7 @@ In de app:
 - Ribstof en breisels wisselen ook zacht, maar regelmatig. Herhaalt de structuur zich overal, dan blijft die staan.
 - Een tiende van de vorm blijft staan, anders lijkt het van karton. Schoenen en accessoires worden niet gestreken.
 - Een ruit of brede streep krijgt de voorzichtige stand (`print` in `pressFor`): gewoon strijken maakte er een effen vlak van. Naast elkaar gelegd
-  op 37 geruite en gestreepte stukken was voorzichtig nooit slechter, ook niet voor de kreukels.
+  op 44 geruite en gestreepte stukken zag voorzichtig er nooit slechter uit, ook niet qua kreukels.
 - Wit wordt alleen opgelicht als het netwerk zeker genoeg is van wit, en niet bij een fijne ruit of als een andere kleur bijna even waarschijnlijk is.
   Een mintgroene trui of een pepita-broek werd anders bijna wit. Gekleurde stukken die ten onrechte oplichtten: van 2,5% naar 1,3%.
 
