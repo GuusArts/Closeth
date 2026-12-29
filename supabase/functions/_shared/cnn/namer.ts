@@ -3,7 +3,7 @@
 // Een eigen netwerk (ml/train.py), met de laag eronder als vingerafdruk voor het pasmodel (fit/score.ts).
 import { bank, type Layer, type Scores, walk } from "./net.ts";
 // Van GitHub en niet uit deze map: te groot om te uploaden. Opnieuw getraind? Zie ml/README.md, "Online zetten".
-import { FLOATS, SPEC, WEIGHTS_INT8 } from "https://raw.githubusercontent.com/GuusArts/Closeth/c498c406f347bbbebff72de23fdb0a442ed78e25/supabase/functions/_shared/cnn/weights.ts";
+import { FLOATS, SPEC, WEIGHTS_INT8 } from "https://raw.githubusercontent.com/GuusArts/Closeth/50dda5568d2a2feb0d44c2ca88884cb0f6b95481/supabase/functions/_shared/cnn/weights.ts";
 
 interface Spec {
   input: number; types: string[]; colors: string[]; patterns: string[]; materials: string[]; layers: Layer[];

@@ -31,16 +31,35 @@ Gemeten op foto's die het netwerk nooit zag, met de 8-bits gewichten die de app 
 
 | Testfoto's | Categorie goed | Type goed |
 |---|---|---|
-| Telefoonfoto's van onbekende mensen (823), het eerlijkst | 91,9% | 84,1% |
-| Tweedehands, plat gefotografeerd | 91,2% | 75,6% |
-| Productfoto's van schoenen en accessoires | 97,0% | 89,2% |
-| Geen kleding herkend als geen kleding | 99,0% | |
+| Telefoonfoto's van onbekende mensen (823), het eerlijkst | 93,0% | 84,8% |
+| Tweedehands, plat gefotografeerd | 92,0% | 76,0% |
+| Productfoto's van schoenen en accessoires | 98,3% | 92,1% |
+| Geen kleding herkend als geen kleding | 98,8% | |
 
-Hoofdkleur 79,5%, patroon 71,4%, materiaal 63,4% (daarom vult de app materiaal alleen in
-als het netwerk zeker genoeg is). Laarzen: 87,5% goed (80 stuks). Zegt het netwerk zwart, grijs of wit terwijl de stof
+Hoofdkleur 81,5%, patroon 72,4%, materiaal 63,3% (daarom vult de app materiaal alleen in
+als het netwerk zeker genoeg is). Laarzen: 87% goed (106 stuks). Zegt het netwerk zwart, grijs of wit terwijl de stof
 duidelijk gekleurd is, dan wint de gemeten kleur; dat scheelt vooral bij donkerrood.
 
-Zwakke plekken: hoodies, blazers en het verschil tussen soorten jassen. Marineblauw wordt soms zwart.
+### Winkelfoto's
+
+De meeste kleding komt inmiddels van een winkelfoto: strak, op wit. De eerste rondes zagen zulke foto's haast alleen met een
+andere achtergrond erachter. `shop_data.py` maakt van 63.000 winkelfoto's oefenstof, met de soort, kleur, patroon en stof die de
+winkel er zelf bij schrijft, en `shop_train.py` leert daarvan. Een vijfde van het oude netwerk gaat er aan het eind weer doorheen.
+Gemeten op foto's die niet in de training zaten (`evaluate_shop.py`):
+
+| Winkelfoto's | Eerst | Nu |
+|---|---|---|
+| Herenkleding, soort goed (796) | 92,5% | 96,2% |
+| Alle producten, soort goed (2828) | 89,5% | 93,4% |
+| Losse stukken uit Polyvore, soort goed (3172) | 65,1% | 83,1% |
+| Hoofdkleur (4670) | 66,3% | 72,2% |
+| Patroon, elke soort even zwaar (1136) | 56,8% | 71,2% |
+| Stof, elke soort even zwaar (1073) | 35,3% | 60,9% |
+
+In de hele keten van de app, met zeventig herenstukken uit winkels: soort goed van 86% naar 97%, en de app vraagt nog bij 3% of het
+klopt in plaats van bij 11%.
+
+Zwakke plekken: vesten en hoodies (vaak trui genoemd), blouses en viscose. Marineblauw wordt soms zwart of grijs.
 
 ## Trainingsdata
 
@@ -48,7 +67,7 @@ Zwakke plekken: hoodies, blazers en het verschil tussen soorten jassen. Marinebl
 |---|---|---|
 | [Clothing dataset](https://github.com/alexeygrigorev/clothing-dataset) (Alexey Grigorev e.a.) | telefoonfoto's van gewone mensen; ook de eerlijke test | vrij te gebruiken, ook commercieel |
 | [Clothing dataset for second-hand fashion](https://huggingface.co/datasets/wargoninnovation/clothingdatasetsecondhand) (Wargön Innovation, [origineel](https://zenodo.org/records/13788681)) | type, patroon, kleur en materiaal | CC BY 4.0 (naamsvermelding) |
-| [Fashion Product Images](https://huggingface.co/datasets/benitomartin/fashion-product-images-small-384x512) | schoenen en accessoires | herkomst webwinkelfoto's, geen licentie vermeld op deze kopie |
+| [Fashion Product Images](https://huggingface.co/datasets/benitomartin/fashion-product-images-small-384x512) | schoenen, accessoires en winkelfoto's van kleding | herkomst webwinkelfoto's, geen licentie vermeld op deze kopie |
 | [Maryland Polyvore](https://github.com/xthan/polyvore-dataset) (Han e.a., 2017) | complete outfits: het pasmodel en laarzen | Apache 2.0 op de dataset; de productfoto's zelf komen van webwinkels |
 | [Fashionpedia](https://fashionpedia.github.io/home/) (Jia e.a., 2020) | welk soort kleding ergens zit, op foto's van mensen | annotaties CC BY 4.0; de foto's komen van Flickr en andere sites, met per foto een eigen licentie, ook niet-commerciële |
 | [Imagenette](https://github.com/fastai/imagenette) | voorbeelden van "geen kleding" en achtergronden | deelverzameling van ImageNet, voor onderzoek |
@@ -212,6 +231,10 @@ In de app:
 - Alleen de zachte verschillen worden opgeteld tot een schaduwkaart, en die delen we eruit.
 - Ribstof en breisels wisselen ook zacht, maar regelmatig. Herhaalt de structuur zich overal, dan blijft die staan.
 - Een tiende van de vorm blijft staan, anders lijkt het van karton. Schoenen en accessoires worden niet gestreken.
+- Een ruit of brede streep krijgt de voorzichtige stand (`print` in `pressFor`): gewoon strijken maakte er een effen vlak van. Naast elkaar gelegd
+  op 37 geruite en gestreepte stukken was voorzichtig nooit slechter, ook niet voor de kreukels.
+- Wit wordt alleen opgelicht als het netwerk zeker genoeg is van wit, en niet bij een fijne ruit of als een andere kleur bijna even waarschijnlijk is.
+  Een mintgroene trui of een pepita-broek werd anders bijna wit. Gekleurde stukken die ten onrechte oplichtten: van 2,5% naar 1,3%.
 
 Hoe hard elk van die stappen werkt, hangt af van de stof (zie hieronder). Bij effen stof gaat het nog een stap verder: alles
 wat dezelfde kleur heeft en alleen lichter of donkerder is, wordt gelijkgetrokken (`level` in `iron.ts`).
@@ -248,8 +271,10 @@ Een productfoto is scherper en rechter dan een foto van je bed, dus daar gaat he
 - **Kleur:** een winkel schrijft zelf op welke foto bij welke kleur hoort. Foto's van een andere kleur doen niet mee (`readFile`). Van 76 stukken
   die in meer kleuren te koop zijn, zat er eerst bij 42 een verkeerde kleur tussen de gekozen foto's, nu bij geen.
 - **Patroon:** het netwerk leerde van gewone foto's en ziet op een gladde productfoto te vaak iets wat er niet is. De naam van de winkel
-  gaat daarom voor ("gestreept", "ruit"); zonder zo'n woord telt het netwerk alleen als het minstens 60% zeker is (`shopPattern`), en anders
+  gaat daarom voor ("gestreept", "ruit"); zonder zo'n woord telt het netwerk alleen als het minstens 75% zeker is (`shopPattern`), en anders
   is het effen. Op 129 winkelfoto's kregen eerst 20 van de 48 effen stukken een patroon, nu 2. Van de stukken mét patroon klopt nu 72 van de 81, dat was 60.
+  Dat was met het vorige netwerk en een grens van 60%. Het netwerk van de winkelfoto's ziet zonder hulp van de naam 64% van de patronen (dat was 41%)
+  en verzint er minder bij effen stukken (3,9%, dat was 6,6%).
 
 ## Welke kant is boven
 
@@ -316,9 +341,9 @@ kan de app precies zeggen wélk paar en wélk aspect wringt, zonder taalmodel.
 
 | Test | Resultaat | Gokken |
 |---|---|---|
-| Echte outfit tegenover dezelfde outfit met een verwisseld stuk van dezelfde soort | 83,6% | 50% |
-| Het ontbrekende stuk kiezen uit vier | 54,7% | 25% |
-| Herenoutfits (maar 65 teststuks) | 73,9% | 50% |
+| Echte outfit tegenover dezelfde outfit met een verwisseld stuk van dezelfde soort | 83,3% | 50% |
+| Het ontbrekende stuk kiezen uit vier | 56,4% | 25% |
+| Herenoutfits (maar 65 teststuks) | 73,2% | 50% |
 
 Deze cijfers zijn niet te vergelijken met die uit wetenschappelijke artikelen: een deel van de
 oude Polyvore-foto's ontbreekt.
@@ -412,6 +437,16 @@ venv/bin/python prepare_outfits.py data
 venv/bin/python train_joint.py data run run2 && venv/bin/python train_outfits.py data run2
 ```
 
+Daarna de ronde met winkelfoto's (ongeveer drie kwartier). Het pasmodel gebruikt de vingerafdruk van de herkenner en moet dus mee:
+
+```bash
+venv/bin/python shop_data.py data && venv/bin/python shop_train.py data run2 run3 && venv/bin/python evaluate_shop.py data run2 run3
+```
+
+```bash
+venv/bin/python features.py run3 data && venv/bin/python train_outfits.py data run3
+```
+
 ```bash
 venv/bin/python train_cutout.py data run2 && venv/bin/python real_masks.py data run2 && venv/bin/python train_cutout.py data run2
 ```
@@ -421,7 +456,7 @@ venv/bin/python teacher_masks.py birefnet_lite.onnx ../clothing-dataset maskers 
 ```
 
 ```bash
-venv/bin/python export.py run2 && venv/bin/python export_outfits.py run2 data 3
+venv/bin/python export.py run3 && venv/bin/python export_outfits.py run3 data 4
 ```
 
 Hoog het laatste getal (de versie) elke keer op: de app bekijkt je kleding dan vanzelf opnieuw.

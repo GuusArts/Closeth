@@ -84,7 +84,7 @@ const ADJECTIVE: Record<string, string> = {
 };
 
 // Grenzen gekozen op de validatiefoto's (zie ml/README.md).
-export const LIMITS = { notClothing: 0.85, category: 0.6, type: 0.5, color: 0.4, secondColor: 0.7, pattern: 0.5, otherPattern: 0.6, material: 0.65, shopPattern: 0.6 };
+export const LIMITS = { notClothing: 0.85, category: 0.6, type: 0.5, color: 0.4, secondColor: 0.7, pattern: 0.5, otherPattern: 0.6, material: 0.65, shopPattern: 0.75 };
 
 export type Recognition = Classification & {
   confidence: number;
@@ -223,13 +223,16 @@ export function materialsOf(s: Scores): Record<string, number> {
   return Object.fromEntries(spec.materials.map((m, i) => [m, p[i]]));
 }
 
+const PALE = ["wit", "beige", "grijs"];
 /** Zo strijken we dit stuk: naar de stof, voorzichtig bij een opdruk, en wit wordt echt wit. */
 export function pressFor(s: Scores, fabric: Fabric | null, color?: string | null, shop = false): Press {
   const patterns = softmax(s.patterns), p = (n: string) => patterns[spec.patterns.indexOf(n)] ?? 0, c = (n: string) => sigmoid(s.colors[spec.colors.indexOf(n)] ?? -9);
-  // Een ruit is weer regelmatig; die herkent het strijken zelf, behalve als hij heel duidelijk is.
-  const print = p("checked") >= 0.9 || (p("solid") < 0.12 && p("striped") < 0.4 && p("checked") <= 0.2);
-  // Weten we dat het lichtblauw is, dan is het niet wit, hoe licht de foto ook is.
-  const other = color && !["wit", "beige", "grijs"].includes(color);
+  // Gewoon strijken maakt van een ruit of brede streep een effen vlak; voorzichtig strijken laat hem heel.
+  const lines = p("checked") + p("striped"), print = lines >= 0.5 || p("solid") < 0.12;
+  // Weten we dat het lichtblauw is, dan is het niet wit, hoe licht de foto ook is. Twijfelt het netwerk tussen wit en mintgroen,
+  // dan ook niet. Bij een fijne ruit of streep is wit maar een van de kleuren: oplichten maakt een pepita-broek wit.
+  const tint = Math.max(...spec.colors.map((n, i) => (n === "zwart" || PALE.includes(n) ? 0 : sigmoid(s.colors[i]))));
+  const other = (color && !PALE.includes(color)) || lines >= 0.5 || tint >= c("wit") - 0.2;
   const white = other || c("wit") < 0.4 ? 0 : Math.max(0, Math.min(1, (c("wit") / (c("wit") + c("grijs") + c("beige") / 2) - 0.38) / 0.08));
   return { ...care(fabric, shop), print, white: Math.round(white * 100) / 100 };
 }
